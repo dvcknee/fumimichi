@@ -3,6 +3,8 @@ import {
   type CurriculumBundle,
   type Lesson,
   type LevelId,
+  type MockExamLevelId,
+  type MockExamPaper,
   type StudyCard,
 } from '../domain/types';
 import { getLessonOutlineById, LEVEL_METAS, PLACEMENT_TESTS } from './manifest';
@@ -20,6 +22,7 @@ export interface DictionaryEntry {
 }
 
 const volumeCache = new Map<LevelId, Promise<Lesson[]>>();
+const examBankCache = new Map<MockExamLevelId, Promise<MockExamPaper>>();
 let allLessonsPromise: Promise<Lesson[]> | null = null;
 let allCardsPromise: Promise<StudyCard[]> | null = null;
 let dictionaryPromise: Promise<DictionaryEntry[]> | null = null;
@@ -109,6 +112,39 @@ export function loadKanjiStrokesModule() {
   return import('./kanji_strokes');
 }
 
+async function fetchExamBankRaw(level: MockExamLevelId): Promise<MockExamPaper> {
+  switch (level) {
+    case 'n5': {
+      const mod = await import('./exams/n5');
+      return mod.N5_MOCK_EXAM_BANK;
+    }
+    case 'n4': {
+      const mod = await import('./exams/n4');
+      return mod.N4_MOCK_EXAM_BANK;
+    }
+    case 'n3': {
+      const mod = await import('./exams/n3');
+      return mod.N3_MOCK_EXAM_BANK;
+    }
+    case 'n2': {
+      const mod = await import('./exams/n2');
+      return mod.N2_MOCK_EXAM_BANK;
+    }
+    case 'n1': {
+      const mod = await import('./exams/n1');
+      return mod.N1_MOCK_EXAM_BANK;
+    }
+  }
+}
+
+export function loadMockExamBankByLevel(level: MockExamLevelId): Promise<MockExamPaper> {
+  const cached = examBankCache.get(level);
+  if (cached) return cached;
+  const pending = fetchExamBankRaw(level);
+  examBankCache.set(level, pending);
+  return pending;
+}
+
 export function loadMockExamsModule() {
   return import('./mock_exams');
 }
@@ -118,11 +154,12 @@ export function loadConjugationBankModule() {
 }
 
 export async function preloadAllOfflineVolumes(): Promise<number> {
+  const examLevels: readonly MockExamLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'];
   const [lessons] = await Promise.all([
     loadAllLessons(),
     loadKanaChartModule(),
     loadKanjiStrokesModule(),
-    loadMockExamsModule(),
+    Promise.all(examLevels.map((lvl) => loadMockExamBankByLevel(lvl))),
     loadConjugationBankModule(),
   ]);
   return lessons.length;

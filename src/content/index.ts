@@ -20,6 +20,7 @@ export {
   loadKanaChartModule,
   loadKanjiStrokesModule,
   loadLessonById,
+  loadMockExamBankByLevel,
   loadMockExamsModule,
   loadVolumeLessons,
   preloadAllOfflineVolumes,

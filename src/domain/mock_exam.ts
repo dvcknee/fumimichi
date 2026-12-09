@@ -1,8 +1,128 @@
 import type {
+  MockExamMode,
   MockExamPaper,
+  MockExamQuestion,
   MockExamRecord,
   MockExamSectionId,
 } from './types';
+
+export interface MockExamModeSpec {
+  id: MockExamMode;
+  labelVi: string;
+  descriptionVi: string;
+  questionsPerSection: number;
+  durationMinutes: number;
+  bonusXp: number;
+}
+
+export const MOCK_EXAM_MODE_SPECS: readonly MockExamModeSpec[] = [
+  {
+    id: 'set_a',
+    labelVi: 'Đề số 1 · Bộ đề tiêu chuẩn A (18 câu · 25 phút)',
+    descriptionVi: '6 câu Từ vựng · 6 câu Ngữ pháp/Đọc · 6 câu Nghe hiểu thuộc Bộ đề A, đảo vị trí đáp án chống học vẹt.',
+    questionsPerSection: 6,
+    durationMinutes: 25,
+    bonusXp: 180,
+  },
+  {
+    id: 'set_b',
+    labelVi: 'Đề số 2 · Bộ đề nâng cao B (18 câu · 25 phút)',
+    descriptionVi: '18 câu khảo thí độc lập hoàn toàn với Bộ đề A, bao quát bẫy ngữ pháp ★ và phản xạ nghe tức thời.',
+    questionsPerSection: 6,
+    durationMinutes: 25,
+    bonusXp: 180,
+  },
+  {
+    id: 'random_18',
+    labelVi: 'Đề rút ngẫu nhiên từ Ngân hàng (18 câu · 25 phút)',
+    descriptionVi: 'Rút ngẫu nhiên 6 câu mỗi phần từ kho 36 câu của cấp độ và trộn thứ tự phương án ở mỗi lượt thi.',
+    questionsPerSection: 6,
+    durationMinutes: 25,
+    bonusXp: 200,
+  },
+  {
+    id: 'full_36',
+    labelVi: 'Đề tổng lực toàn Ngân hàng (36 câu · 45 phút)',
+    descriptionVi: 'Làm trọn vẹn 36 câu (12 Từ vựng · 12 Ngữ pháp/Đọc · 12 Nghe hiểu) kiểm tra sức bền toàn diện.',
+    questionsPerSection: 12,
+    durationMinutes: 45,
+    bonusXp: 300,
+  },
+] as const;
+
+export function getMockExamModeSpec(mode: MockExamMode): MockExamModeSpec {
+  return MOCK_EXAM_MODE_SPECS.find((m) => m.id === mode) ?? MOCK_EXAM_MODE_SPECS[0];
+}
+
+function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+export function shuffleQuestionOptions(
+  question: MockExamQuestion,
+  rng: () => number = Math.random
+): MockExamQuestion {
+  const indexed = question.options.map((opt, idx) => ({
+    opt,
+    isCorrect: idx === question.correctIndex,
+  }));
+  const shuffled = shuffleWithRng(indexed, rng);
+  const newCorrectIndex = shuffled.findIndex((item) => item.isCorrect);
+  return {
+    ...question,
+    options: shuffled.map((item) => item.opt),
+    correctIndex: newCorrectIndex >= 0 ? newCorrectIndex : 0,
+  };
+}
+
+export function assembleMockExamPaper(
+  bankPaper: MockExamPaper,
+  mode: MockExamMode,
+  rng: () => number = Math.random
+): MockExamPaper {
+  const spec = getMockExamModeSpec(mode);
+  const sectionIds: MockExamSectionId[] = ['vocab', 'grammar_reading', 'listening'];
+  const selectedQuestions: MockExamQuestion[] = [];
+
+  for (const sec of sectionIds) {
+    const pool = bankPaper.questions.filter((q) => q.section === sec);
+    let chosen: MockExamQuestion[];
+
+    if (mode === 'set_a') {
+      const explicitA = pool.filter((q) => q.paperSet === 'A');
+      chosen = explicitA.length >= spec.questionsPerSection
+        ? explicitA.slice(0, spec.questionsPerSection)
+        : pool.slice(0, spec.questionsPerSection);
+    } else if (mode === 'set_b') {
+      const explicitB = pool.filter((q) => q.paperSet === 'B');
+      chosen = explicitB.length >= spec.questionsPerSection
+        ? explicitB.slice(0, spec.questionsPerSection)
+        : pool.slice(-spec.questionsPerSection);
+    } else if (mode === 'random_18') {
+      chosen = shuffleWithRng(pool, rng).slice(0, Math.min(spec.questionsPerSection, pool.length));
+    } else {
+      chosen = pool;
+    }
+
+    for (const q of chosen) {
+      selectedQuestions.push(shuffleQuestionOptions(q, rng));
+    }
+  }
+
+  return {
+    ...bankPaper,
+    durationMinutes: spec.durationMinutes,
+    bonusXp: spec.bonusXp,
+    questions: selectedQuestions,
+  };
+}
 
 export interface SectionScoreBreakdown {
   section: MockExamSectionId;

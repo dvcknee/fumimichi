@@ -147,13 +147,24 @@ export type MockExamLevelId = Exclude<LevelId, 'kana'>;
 
 export type MockExamSectionId = 'vocab' | 'grammar_reading' | 'listening';
 
+export type MockExamMode = 'set_a' | 'set_b' | 'random_18' | 'full_36';
+
+export interface MockExamAudioTurn {
+  role: 'A' | 'B';
+  speaker?: string;
+  text: string;
+}
+
 export interface MockExamQuestion {
   id: string;
   section: MockExamSectionId;
+  paperSet?: 'A' | 'B';
+  subType?: string;
   prompt: string;
   contextPassageJp?: string;
   audioScriptJp?: string;
   audioRole?: 'A' | 'B';
+  audioTurns?: MockExamAudioTurn[];
   options: string[];
   correctIndex: number;
   explanation: string;

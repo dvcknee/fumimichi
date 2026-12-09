@@ -6,6 +6,7 @@ import {
   PLACEMENT_TESTS,
 } from '../content/index';
 import {
+  createEmptyProgress,
   deleteCardFromProgress,
   isBetterDojoKataRecord,
   isLessonUnlocked,
@@ -48,21 +49,27 @@ import { RoadmapView } from './components/RoadmapView';
 import {
   apiFetchSession,
   apiSyncProgress,
+  clearGuestProgress,
+  clearLegacySharedProgress,
   getTodayYmd,
-  isSyncDirty,
-  loadLocalProgress,
+  isUserSyncDirty,
+  loadGuestProgress,
+  loadInitialScopedProgress,
   loadStoredTheme,
-  saveLocalProgress,
+  loadUserProgressCache,
+  saveActiveStorageOwner,
+  saveGuestProgress,
   saveSessionAdminPin,
   saveStoredTheme,
-  setSyncDirty,
+  saveUserProgressCache,
+  setUserSyncDirty,
   type AuthUser,
   type ThemeMode,
 } from './storage';
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
-  const [progress, setProgress] = useState<UserProgressState>(() => loadLocalProgress());
+  const [progress, setProgress] = useState<UserProgressState>(() => loadInitialScopedProgress());
   const [user, setUser] = useState<AuthUser | null>(null);
   const [turnstileSitekey, setTurnstileSitekey] = useState<string | null>(() =>
     typeof window !== 'undefined' && window.location.hostname === 'fumimichi.fumimichi.workers.dev'
@@ -85,6 +92,8 @@ export function App() {
   const syncTimerRef = useRef<number | null>(null);
   const latestProgressRef = useRef<UserProgressState>(progress);
   latestProgressRef.current = progress;
+  const activeUserRef = useRef<AuthUser | null>(user);
+  activeUserRef.current = user;
 
   useEffect(() => {
     saveStoredTheme(theme);
@@ -136,9 +145,11 @@ export function App() {
     setRoute(nextRoute);
   }
 
-  // Restore session and flush any pending dirty offline progress
+  // Restore session and load strictly the authenticated account's progress (never mixing accounts on shared browsers)
   useEffect(() => {
     let cancelled = false;
+    clearLegacySharedProgress();
+
     (async () => {
       try {
         const session = await apiFetchSession();
@@ -146,25 +157,34 @@ export function App() {
         if (session.turnstileSitekey !== undefined) {
           setTurnstileSitekey(session.turnstileSitekey);
         }
-        if (!session.user) return;
+        if (!session.user) {
+          saveActiveStorageOwner('guest');
+          setUser(null);
+          setProgress(loadGuestProgress());
+          setSyncStatus('Bản lưu cục bộ trên máy');
+          return;
+        }
+
+        const uid = session.user.id;
+        saveActiveStorageOwner(uid);
         setUser(session.user);
 
-        const localNow = latestProgressRef.current;
-        const baseMerged = session.progress
-          ? mergeProgressStates(localNow, session.progress, new Date().toISOString())
-          : localNow;
+        const cachedForUser = loadUserProgressCache(uid);
+        const dirtyForUser = isUserSyncDirty(uid);
 
-        saveLocalProgress(baseMerged);
-        setProgress(baseMerged);
-
-        if (isSyncDirty()) {
+        if (dirtyForUser && cachedForUser) {
+          const baseMerged = session.progress
+            ? mergeProgressStates(cachedForUser, session.progress, new Date().toISOString())
+            : cachedForUser;
+          saveUserProgressCache(uid, baseMerged);
+          setProgress(baseMerged);
           setSyncStatus('Đang đồng bộ bản lưu ngoại tuyến...');
           try {
             const synced = await apiSyncProgress(baseMerged);
-            if (!cancelled) {
-              saveLocalProgress(synced);
+            if (!cancelled && activeUserRef.current?.id === uid) {
+              saveUserProgressCache(uid, synced);
               setProgress(synced);
-              setSyncDirty(false);
+              setUserSyncDirty(uid, false);
               setSyncStatus('Đã đồng bộ đám mây');
             }
           } catch {
@@ -173,10 +193,14 @@ export function App() {
             }
           }
         } else {
+          const authoritative =
+            session.progress ?? cachedForUser ?? createEmptyProgress(new Date().toISOString());
+          saveUserProgressCache(uid, authoritative);
+          setProgress(authoritative);
           setSyncStatus('Đã đồng bộ đám mây');
         }
       } catch {
-        // Offline guest fallback
+        // Offline fallback preserves the scoped owner cache loaded at startup
       }
     })();
     return () => {
@@ -184,18 +208,21 @@ export function App() {
     };
   }, []);
 
-  // Auto-flush dirty progress when network comes back online
+  // Auto-flush dirty progress when network comes back online for the active user only
   useEffect(() => {
     if (!user) return;
+    const uid = user.id;
     const onOnline = async () => {
-      if (!isSyncDirty()) return;
+      if (!isUserSyncDirty(uid)) return;
       setSyncStatus('Đang đồng bộ lại...');
       try {
         const synced = await apiSyncProgress(latestProgressRef.current);
-        saveLocalProgress(synced);
-        setProgress(synced);
-        setSyncDirty(false);
-        setSyncStatus('Đã đồng bộ đám mây');
+        if (activeUserRef.current?.id === uid) {
+          saveUserProgressCache(uid, synced);
+          setProgress(synced);
+          setUserSyncDirty(uid, false);
+          setSyncStatus('Đã đồng bộ đám mây');
+        }
       } catch {
         setSyncStatus('Lưu tạm trên máy · Chờ mạng');
       }
@@ -207,10 +234,12 @@ export function App() {
   function commitProgress(updater: (prev: UserProgressState) => UserProgressState) {
     setProgress((prev) => {
       const next = updater(prev);
-      saveLocalProgress(next);
+      const currentUser = activeUserRef.current;
 
-      if (user) {
-        setSyncDirty(true);
+      if (currentUser) {
+        const targetUid = currentUser.id;
+        saveUserProgressCache(targetUid, next);
+        setUserSyncDirty(targetUid, true);
         setSyncStatus('Đang đồng bộ...');
         if (syncTimerRef.current !== null) {
           window.clearTimeout(syncTimerRef.current);
@@ -218,13 +247,19 @@ export function App() {
         syncTimerRef.current = window.setTimeout(async () => {
           try {
             const synced = await apiSyncProgress(next);
-            saveLocalProgress(synced);
-            setSyncDirty(false);
-            setSyncStatus('Đã đồng bộ đám mây');
+            if (activeUserRef.current?.id === targetUid) {
+              saveUserProgressCache(targetUid, synced);
+              setUserSyncDirty(targetUid, false);
+              setSyncStatus('Đã đồng bộ đám mây');
+            }
           } catch {
-            setSyncStatus('Lưu tạm trên máy · Chờ mạng');
+            if (activeUserRef.current?.id === targetUid) {
+              setSyncStatus('Lưu tạm trên máy · Chờ mạng');
+            }
           }
         }, 450);
+      } else {
+        saveGuestProgress(next);
       }
 
       return next;
@@ -804,22 +839,44 @@ export function App() {
         <AuthModal
           user={user}
           progress={progress}
+          guestProgress={user ? createEmptyProgress(new Date().toISOString()) : loadGuestProgress()}
           syncStatus={syncStatus}
           theme={theme}
           turnstileSitekey={turnstileSitekey}
           onClose={() => setAuthModalOpen(false)}
-          onAuthSuccess={(authedUser, mergedProgress) => {
+          onAuthSuccess={(authedUser, mergedProgress, consumedGuestProgress) => {
+            if (syncTimerRef.current !== null) {
+              window.clearTimeout(syncTimerRef.current);
+              syncTimerRef.current = null;
+            }
+            clearLegacySharedProgress();
+            if (consumedGuestProgress) {
+              clearGuestProgress();
+            }
+            saveActiveStorageOwner(authedUser.id);
+            saveUserProgressCache(authedUser.id, mergedProgress);
+            setUserSyncDirty(authedUser.id, false);
+            activeUserRef.current = authedUser;
             setUser(authedUser);
             setProgress(mergedProgress);
-            saveLocalProgress(mergedProgress);
-            setSyncDirty(false);
             setSyncStatus('Đã đồng bộ đám mây');
           }}
           onLoggedOut={() => {
+            if (syncTimerRef.current !== null) {
+              window.clearTimeout(syncTimerRef.current);
+              syncTimerRef.current = null;
+            }
             saveSessionAdminPin(null);
+            clearLegacySharedProgress();
+            saveActiveStorageOwner('guest');
+            const cleanGuest = loadGuestProgress();
+            activeUserRef.current = null;
             setUser(null);
-            setSyncDirty(false);
+            setProgress(cleanGuest);
             setSyncStatus('Bản lưu cục bộ trên máy');
+            if (route.view === 'admin') {
+              navigate({ view: 'home' });
+            }
           }}
           onImportProgress={(imported) => {
             commitProgress((prev) => mergeProgressStates(imported, prev, new Date().toISOString()));

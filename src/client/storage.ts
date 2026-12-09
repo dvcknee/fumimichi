@@ -3,9 +3,13 @@ import { createEmptyProgress } from '../domain/progress';
 import { sanitizeProgressPayload } from '../domain/schema';
 import type { UserProgressState } from '../domain/types';
 
-const PROGRESS_STORAGE_KEY = 'fumimichi_progress_v1';
+const LEGACY_PROGRESS_STORAGE_KEY = 'fumimichi_progress_v1';
+const LEGACY_DIRTY_SYNC_STORAGE_KEY = 'fumimichi_dirty_sync_v1';
+const GUEST_PROGRESS_STORAGE_KEY = 'fumimichi_guest_progress_v2';
+const USER_PROGRESS_KEY_PREFIX = 'fumimichi_user_progress_v2:';
+const USER_DIRTY_SYNC_KEY_PREFIX = 'fumimichi_user_dirty_v2:';
+const ACTIVE_OWNER_STORAGE_KEY = 'fumimichi_active_owner_v2';
 const THEME_STORAGE_KEY = 'fumimichi_theme_v1';
-const DIRTY_SYNC_STORAGE_KEY = 'fumimichi_dirty_sync_v1';
 const ADMIN_PIN_SESSION_KEY = 'fumimichi_admin_pin_session_v1';
 
 export type ThemeMode = 'light' | 'dark';
@@ -40,10 +44,44 @@ export function saveStoredTheme(mode: ThemeMode): void {
   document.documentElement.setAttribute('data-theme', mode);
 }
 
-export function loadLocalProgress(): UserProgressState {
+function getUserProgressKey(userId: string): string {
+  return `${USER_PROGRESS_KEY_PREFIX}${userId}`;
+}
+
+function getUserDirtyKey(userId: string): string {
+  return `${USER_DIRTY_SYNC_KEY_PREFIX}${userId}`;
+}
+
+export function clearLegacySharedProgress(): void {
+  try {
+    window.localStorage.removeItem(LEGACY_PROGRESS_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_DIRTY_SYNC_STORAGE_KEY);
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function loadActiveStorageOwner(): string {
+  try {
+    const owner = window.localStorage.getItem(ACTIVE_OWNER_STORAGE_KEY);
+    return owner && owner.trim() ? owner.trim() : 'guest';
+  } catch {
+    return 'guest';
+  }
+}
+
+export function saveActiveStorageOwner(owner: string): void {
+  try {
+    window.localStorage.setItem(ACTIVE_OWNER_STORAGE_KEY, owner.trim() || 'guest');
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function loadGuestProgress(): UserProgressState {
   const nowIso = new Date().toISOString();
   try {
-    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(GUEST_PROGRESS_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       const clean = sanitizeProgressPayload(parsed);
@@ -57,28 +95,69 @@ export function loadLocalProgress(): UserProgressState {
   return createEmptyProgress(nowIso);
 }
 
-export function saveLocalProgress(state: UserProgressState): void {
+export function saveGuestProgress(state: UserProgressState): void {
   try {
-    window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(GUEST_PROGRESS_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore quota error
   }
 }
 
-export function isSyncDirty(): boolean {
+export function clearGuestProgress(): void {
   try {
-    return window.localStorage.getItem(DIRTY_SYNC_STORAGE_KEY) === '1';
+    window.localStorage.removeItem(GUEST_PROGRESS_STORAGE_KEY);
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function loadUserProgressCache(userId: string): UserProgressState | null {
+  if (!userId.trim()) return null;
+  try {
+    const raw = window.localStorage.getItem(getUserProgressKey(userId));
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      return sanitizeProgressPayload(parsed);
+    }
+  } catch {
+    // Return null on corrupted cache
+  }
+  return null;
+}
+
+export function saveUserProgressCache(userId: string, state: UserProgressState): void {
+  if (!userId.trim()) return;
+  try {
+    window.localStorage.setItem(getUserProgressKey(userId), JSON.stringify(state));
+  } catch {
+    // Ignore quota error
+  }
+}
+
+export function loadInitialScopedProgress(): UserProgressState {
+  const owner = loadActiveStorageOwner();
+  if (owner !== 'guest') {
+    return loadUserProgressCache(owner) ?? createEmptyProgress(new Date().toISOString());
+  }
+  return loadGuestProgress();
+}
+
+export function isUserSyncDirty(userId: string): boolean {
+  if (!userId.trim()) return false;
+  try {
+    return window.localStorage.getItem(getUserDirtyKey(userId)) === '1';
   } catch {
     return false;
   }
 }
 
-export function setSyncDirty(dirty: boolean): void {
+export function setUserSyncDirty(userId: string, dirty: boolean): void {
+  if (!userId.trim()) return;
   try {
     if (dirty) {
-      window.localStorage.setItem(DIRTY_SYNC_STORAGE_KEY, '1');
+      window.localStorage.setItem(getUserDirtyKey(userId), '1');
     } else {
-      window.localStorage.removeItem(DIRTY_SYNC_STORAGE_KEY);
+      window.localStorage.removeItem(getUserDirtyKey(userId));
     }
   } catch {
     // Ignore quota error

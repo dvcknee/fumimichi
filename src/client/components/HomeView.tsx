@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
 import { computeStreakDays, computeTotalXp, getTreeStage, TREE_STAGES } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
@@ -66,6 +66,9 @@ export function HomeView({
   const unlockedVolumesCount = LEVEL_METAS.filter((m) => progress.unlockedLevels[m.id]).length;
   const totalSrsCardsCount = Object.keys(progress.srsDeck).length;
   const [previewStage, setPreviewStage] = useState<1 | 2 | 3 | 4 | 5 | 6 | null>(null);
+  useEffect(() => {
+    setPreviewStage(null);
+  }, [tree.currentXp, progress.updatedAt]);
   const displayStageNum = previewStage ?? tree.stageNumber;
   const displayMeta =
     TREE_STAGES.find((s) => s.stageNumber === displayStageNum) ?? TREE_STAGES[0];

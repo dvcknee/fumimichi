@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyProgress } from '../src/domain/progress';
+import { LESSON_OUTLINES } from '../src/content/index';
+import {
+  clearLegacySharedProgress,
+  loadGuestProgress,
+  loadInitialScopedProgress,
+  loadUserProgressCache,
+  saveActiveStorageOwner,
+  saveUserProgressCache,
+} from '../src/client/storage';
+import { computeTotalXp, createEmptyProgress } from '../src/domain/progress';
 import { createApiApp } from '../src/server/app';
 import { createNodeSqliteDatabase } from '../src/server/node_sqlite';
 
@@ -244,5 +253,115 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
       { DB: db }
     );
     expect(badPayloadSync.status).toBe(400);
+  });
+
+  it('isolates Nhanh muc tich luy (XP & Bonsai progress) strictly per account on a shared browser', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+
+    // Mock window.localStorage for client-side storage scoping assertions
+    const memStore = new Map<string, string>();
+    const prevWindow = (globalThis as unknown as { window?: unknown }).window;
+    (globalThis as unknown as { window: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => memStore.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          memStore.set(k, v);
+        },
+        removeItem: (k: string) => {
+          memStore.delete(k);
+        },
+      },
+    };
+
+    try {
+      // Seed legacy shared v1 key to verify clearLegacySharedProgress purges cross-account bleed
+      memStore.set('fumimichi_progress_v1', '{"polluted":true}');
+      clearLegacySharedProgress();
+      expect(memStore.has('fumimichi_progress_v1')).toBe(false);
+
+      // 1. Account A registers and earns 120 XP (placement n5 pass)
+      const regA = await app.request(
+        'http://localhost/api/auth/register',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: 'reader-a@example.com',
+            password: 'securePasswordA1',
+            displayName: 'Reader A',
+          }),
+        },
+        { DB: db }
+      );
+      expect(regA.status).toBe(201);
+      const cookieA = extractSessionCookie(regA);
+      const bodyA = (await regA.json()) as {
+        user: { id: string };
+        progress: ReturnType<typeof createEmptyProgress>;
+      };
+
+      const progressA = structuredClone(bodyA.progress);
+      progressA.placementPassed['n5'] = {
+        score: 90,
+        passedAt: '2026-12-09T10:00:00.000Z',
+      };
+      progressA.updatedAt = '2026-12-09T10:00:00.000Z';
+
+      const syncA = await app.request(
+        'http://localhost/api/progress/sync',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+          body: JSON.stringify({ progress: progressA }),
+        },
+        { DB: db }
+      );
+      expect(syncA.status).toBe(200);
+      saveActiveStorageOwner(bodyA.user.id);
+      saveUserProgressCache(bodyA.user.id, progressA);
+      expect(computeTotalXp(loadInitialScopedProgress(), LESSON_OUTLINES)).toBe(120);
+
+      // 2. Account A logs out on the browser -> active owner switches to 'guest' (0 XP)
+      saveActiveStorageOwner('guest');
+      expect(computeTotalXp(loadGuestProgress(), LESSON_OUTLINES)).toBe(0);
+      expect(computeTotalXp(loadInitialScopedProgress(), LESSON_OUTLINES)).toBe(0);
+
+      // 3. Account B registers on the same browser -> starts cleanly at 0 XP (no bleed from Account A!)
+      const regB = await app.request(
+        'http://localhost/api/auth/register',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: 'reader-b@example.com',
+            password: 'securePasswordB2',
+            displayName: 'Reader B',
+          }),
+        },
+        { DB: db }
+      );
+      expect(regB.status).toBe(201);
+      const bodyB = (await regB.json()) as {
+        user: { id: string };
+        progress: ReturnType<typeof createEmptyProgress>;
+      };
+      saveActiveStorageOwner(bodyB.user.id);
+      saveUserProgressCache(bodyB.user.id, bodyB.progress);
+
+      expect(computeTotalXp(bodyB.progress, LESSON_OUTLINES)).toBe(0);
+      expect(computeTotalXp(loadInitialScopedProgress(), LESSON_OUTLINES)).toBe(0);
+
+      // 4. Switching back to Account A restores Account A's exact 120 XP
+      saveActiveStorageOwner(bodyA.user.id);
+      const restoredA = loadUserProgressCache(bodyA.user.id)!;
+      expect(computeTotalXp(restoredA, LESSON_OUTLINES)).toBe(120);
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as unknown as { window?: unknown }).window;
+      } else {
+        (globalThis as unknown as { window: unknown }).window = prevWindow;
+      }
+    }
   });
 });

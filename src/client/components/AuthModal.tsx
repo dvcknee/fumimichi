@@ -79,11 +79,16 @@ function countLocalProgressSummary(progress: UserProgressState): {
 interface AuthModalProps {
   user: AuthUser | null;
   progress: UserProgressState;
+  guestProgress: UserProgressState;
   syncStatus: string;
   theme: ThemeMode;
   turnstileSitekey: string | null;
   onClose: () => void;
-  onAuthSuccess: (user: AuthUser, mergedProgress: UserProgressState) => void;
+  onAuthSuccess: (
+    user: AuthUser,
+    mergedProgress: UserProgressState,
+    consumedGuestProgress: boolean
+  ) => void;
   onLoggedOut: () => void;
   onImportProgress: (imported: UserProgressState) => void;
   onOpenAdmin: () => void;
@@ -92,6 +97,7 @@ interface AuthModalProps {
 export function AuthModal({
   user,
   progress,
+  guestProgress,
   syncStatus,
   theme,
   turnstileSitekey,
@@ -105,7 +111,7 @@ export function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  // Safe default: OFF when logging into an existing account (protects shared PCs), ON when registering a new account
+  // Safe default: OFF on both login and register so every account keeps strictly isolated XP unless guest import is explicitly ticked
   const [mergeLocalOnAuth, setMergeLocalOnAuth] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [backupJson, setBackupJson] = useState('');
@@ -119,7 +125,8 @@ export function AuthModal({
   const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
 
-  const localSummary = useMemo(() => countLocalProgressSummary(progress), [progress]);
+  // Only inspect unauthenticated guest progress (never a previously logged-in user's data)
+  const localSummary = useMemo(() => countLocalProgressSummary(guestProgress), [guestProgress]);
 
   useEffect(() => {
     if (user || !turnstileSitekey) {
@@ -178,7 +185,7 @@ export function AuthModal({
 
   function switchAuthTab(nextTab: 'login' | 'register') {
     setTab(nextTab);
-    setMergeLocalOnAuth(nextTab === 'register');
+    setMergeLocalOnAuth(false);
     setError(null);
   }
 
@@ -198,10 +205,10 @@ export function AuthModal({
         email,
         password,
         displayName: tab === 'register' ? displayName : undefined,
-        guestProgress: shouldSendGuest ? progress : undefined,
+        guestProgress: shouldSendGuest ? guestProgress : undefined,
         turnstileToken: turnstileSitekey ? turnstileToken : undefined,
       });
-      onAuthSuccess(result.user, result.progress);
+      onAuthSuccess(result.user, result.progress, shouldSendGuest);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Xác thực chưa thành công.');
@@ -443,8 +450,8 @@ export function AuthModal({
                   onChange={(e) => setMergeLocalOnAuth(e.target.checked)}
                 />
                 <label htmlFor="auth-merge-local-checkbox" className="text-xs">
-                  Gộp tiến độ đang lưu trên trình duyệt này ({localSummary.chapters} chương,{' '}
-                  {localSummary.cards} thẻ SRS) vào tài khoản. Bỏ chọn nếu bạn đang ngồi máy tính công cộng.
+                  Gộp tiến độ học thử khi chưa đăng nhập trên trình duyệt này ({localSummary.chapters} chương,{' '}
+                  {localSummary.cards} thẻ SRS) vào tài khoản này. Để trống nếu đây là tài khoản độc lập mới.
                 </label>
               </div>
             )}

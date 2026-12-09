@@ -16,9 +16,9 @@ export const N4_READING_LESSON: Lesson = {
       '<ruby>当日<rt>とうじつ</rt></ruby>は「<ruby>自分<rt>じぶん</rt></ruby>の<ruby>町<rt>まち</rt></ruby>の<ruby>紹介<rt>しょうかい</rt></ruby>」というテーマで<ruby>発表<rt>はっぴょう</rt></ruby>します。<ruby>写真<rt>しゃしん</rt></ruby>を<ruby>見<rt>み</rt></ruby>せられるように、スマートフォンかタブレットを<ruby>持<rt>も</rt></ruby>ってきてください。<ruby>遅<rt>おく</rt></ruby>れる<ruby>場合<rt>ばあい</rt></ruby>は、<ruby>五時<rt>ごじ</rt></ruby>までにメールで<ruby>連絡<rt>れんらく</rt></ruby>してください。',
     ],
     keyTerms: [
-      { term: '工事', reading: 'こうじ', meaningVi: 'Thi công, sửa chữa công trình' },
-      { term: '普段', reading: 'ふだん', meaningVi: 'Ngày thường, thông thường' },
-      { term: '発表', reading: 'はっぴょう', meaningVi: 'Thuyết trình, phát biểu' },
+      { term: '工事', reading: 'こうじ', sinoViet: 'CÔNG SỰ', pitchAccent: 0, meaningVi: 'Thi công, sửa chữa công trình' },
+      { term: '普段', reading: 'ふだん', sinoViet: 'PHỔ ĐOẠN', pitchAccent: 1, meaningVi: 'Ngày thường, thông thường' },
+      { term: '発表', reading: 'はっぴょう', sinoViet: 'PHÁT BIỂU', pitchAccent: 0, meaningVi: 'Thuyết trình, phát biểu' },
     ],
   },
   quiz: [

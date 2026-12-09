@@ -4,6 +4,7 @@ import { romajiToHiragana } from '../../domain/romaji';
 import type { UserProgressState } from '../../domain/types';
 import { speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
+import { PitchDiagram } from './PitchDiagram';
 
 interface NotebookViewProps {
   progress: UserProgressState;
@@ -16,6 +17,15 @@ interface NotebookViewProps {
 }
 
 const PAGE_SIZE = 40;
+
+function stripViAccents(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
 
 export function NotebookView({
   progress,
@@ -37,17 +47,23 @@ export function NotebookView({
 
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const qPlain = stripViAccents(q);
     const hiraQ = q ? romajiToHiragana(q) : '';
     return allEntries.filter((entry) => {
       if (levelFilter !== 'ALL' && entry.level !== levelFilter) {
         return false;
       }
       if (!q) return true;
+      const sinoMatch = entry.sinoViet
+        ? entry.sinoViet.toLowerCase().includes(q) || stripViAccents(entry.sinoViet).includes(qPlain)
+        : false;
       return (
         entry.headword.toLowerCase().includes(q) ||
         entry.reading.toLowerCase().includes(q) ||
+        sinoMatch ||
         (hiraQ.length > 0 && entry.reading.includes(hiraQ)) ||
-        entry.meaningVi.toLowerCase().includes(q)
+        entry.meaningVi.toLowerCase().includes(q) ||
+        stripViAccents(entry.meaningVi).includes(qPlain)
       );
     });
   }, [allEntries, query, levelFilter]);
@@ -86,7 +102,7 @@ export function NotebookView({
             <div>
               <span className="kicker">索引 · BẢNG CHỈ MỤC TỪ VỰNG TOÀN KHÓA</span>
               <h1 className="title-section mt-xs">
-                Tra cứu chữ Hán & thuật ngữ ({filteredEntries.length} mục)
+                Tra cứu chữ Hán, Âm Hán Việt & Trọng âm ({filteredEntries.length} mục)
               </h1>
             </div>
             {totalPages > 1 && (
@@ -104,7 +120,7 @@ export function NotebookView({
 
           <div className="split-2">
             <div className="field">
-              <label htmlFor="notebook-search-input">Tìm theo chữ Hán, Hiragana, Romaji hoặc nghĩa tiếng Việt</label>
+              <label htmlFor="notebook-search-input">Tìm theo chữ Hán, Âm Hán Việt, Hiragana, Romaji hoặc nghĩa Việt</label>
               <input
                 id="notebook-search-input"
                 className="input"
@@ -142,10 +158,11 @@ export function NotebookView({
                     {item.level}
                   </div>
                   <div className="stack-sm">
-                    <div>
-                      <strong className="jp-serif dict-headword">{item.headword}</strong>{' '}
-                      <span className="text-muted jp-sans">({item.reading})</span> ·{' '}
-                      <strong>{item.meaningVi}</strong>
+                    <div className="row-wrap">
+                      <strong className="jp-serif dict-headword">{item.headword}</strong>
+                      <PitchDiagram reading={item.reading} downstep={item.pitchAccent} />
+                      {item.sinoViet && <span className="sino-tag">[{item.sinoViet}]</span>}
+                      <strong>· {item.meaningVi}</strong>
                     </div>
                     <div className="text-muted jp-serif text-sm">
                       {item.examplePlain} <span className="kicker">({item.lessonTitle})</span>

@@ -1,7 +1,11 @@
 import type { SrsCardState } from './types';
 
-// Deterministic SRS box intervals in days: Box 0 (immediate/same day), Box 1 (1d), Box 2 (3d), Box 3 (7d), Box 4 (14d), Box 5 (30d)
 export const SRS_BOX_INTERVALS_DAYS = [0, 1, 3, 7, 14, 30] as const;
+export const SRS_LEECH_LAPSE_THRESHOLD = 3;
+
+export function isSrsLeech(card: SrsCardState): boolean {
+  return card.lapses >= SRS_LEECH_LAPSE_THRESHOLD;
+}
 
 export function createInitialSrsCard(cardId: string, nowIso: string): SrsCardState {
   if (!cardId.trim()) {
@@ -28,7 +32,6 @@ export function scheduleSrsReview(
   }
 
   if (!remembered) {
-    // Reset to Box 0 and schedule 10 minutes later for active re-drill
     const retryDue = new Date(nowMs + 10 * 60 * 1000).toISOString();
     return {
       cardId: current.cardId,
@@ -41,7 +44,12 @@ export function scheduleSrsReview(
   }
 
   const nextBox = Math.min(current.box + 1, SRS_BOX_INTERVALS_DAYS.length - 1);
-  const intervalDays = SRS_BOX_INTERVALS_DAYS[nextBox];
+  const baseDays = SRS_BOX_INTERVALS_DAYS[nextBox];
+  // Throttle interval expansion by 50% for leech cards (lapses >= 3) so frequently missed words are reinforced sooner
+  const intervalDays =
+    current.lapses >= SRS_LEECH_LAPSE_THRESHOLD && baseDays > 1
+      ? Math.max(1, Math.ceil(baseDays * 0.5))
+      : baseDays;
   const dueAt = new Date(nowMs + intervalDays * 24 * 60 * 60 * 1000).toISOString();
 
   return {

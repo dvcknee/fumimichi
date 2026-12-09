@@ -88,6 +88,151 @@ body::before {
   visibility: hidden;
 }
 
+[data-furigana='adaptive'] ruby.ruby-known rt {
+  visibility: hidden;
+}
+
+/* Tokyo Pitch Accent Contour Diagram */
+.pitch-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.pitch-track {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.pitch-mora {
+  display: inline-block;
+  padding: 0.1rem 0.12rem 0.05rem;
+  border-top: 1.8px solid transparent;
+  border-bottom: 1.5px solid transparent;
+}
+
+.pitch-mora.is-high {
+  border-top-color: var(--accent);
+}
+
+.pitch-mora.is-low {
+  border-bottom-color: var(--border);
+}
+
+.pitch-mora.has-drop {
+  border-right: 1.8px solid var(--accent);
+}
+
+.pitch-code {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* Genkouyoushi (原稿用紙) Kanji Calligraphy Breakdown Grid */
+.kanji-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.75rem;
+}
+
+.kanji-breakdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+.genko-box {
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--ink-rule);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+
+.genko-box::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--border);
+  pointer-events: none;
+}
+
+.genko-box::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--border);
+  pointer-events: none;
+}
+
+.kanji-glyph {
+  position: relative;
+  z-index: 1;
+}
+
+/* Satori-style Inline Dokkai Clickable Glossing */
+.inline-gloss-btn {
+  background: none;
+  border: none;
+  border-bottom: 1.5px dotted var(--accent);
+  padding: 0 0.06rem;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  line-height: inherit;
+}
+
+.inline-gloss-btn:hover,
+.inline-gloss-btn.active {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  border-bottom-style: solid;
+}
+
+.nudge-notice {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-left: 2.5px solid var(--accent);
+  padding: 0.5rem 0.85rem;
+}
+
+.leech-tag {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  padding: 0.06rem 0.42rem;
+  border-radius: 1px;
+}
+
+.sino-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.73rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--danger);
+}
+
 .app-shell {
   min-height: 100dvh;
   display: flex;

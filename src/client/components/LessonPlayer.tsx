@@ -1,11 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { getCourseDictionary, LEVEL_METAS } from '../../content/index';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { getAllCourseCards, getCourseDictionary, LEVEL_METAS } from '../../content/index';
 import { evaluateQuizStars } from '../../domain/progress';
-import { checkActiveRecallAnswer, romajiToHiragana } from '../../domain/romaji';
+import { shuffleQuizOptions } from '../../domain/quiz';
+import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
+import { isSrsLeech } from '../../domain/srs';
 import type { Lesson, PlacementTest, StudyCard, UserProgressState } from '../../domain/types';
 import { speakJapanese } from '../storage';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
-import { RubyText } from './RubyText';
+import { PitchDiagram } from './PitchDiagram';
+import { RubyText, type GlossaryTerm } from './RubyText';
+
+type FuriganaMode = 'on' | 'adaptive' | 'off';
 
 interface LessonPlayerProps {
   lesson: Lesson | null;
@@ -33,6 +38,12 @@ const TIER_SEAL_NAME: Record<1 | 2 | 3, string> = {
   3: '極 (100%)',
 };
 
+const FURIGANA_LABELS: Record<FuriganaMode, string> = {
+  on: 'Furigana: Bật',
+  adaptive: 'Furigana: Ẩn chữ thuộc',
+  off: 'Furigana: Ẩn',
+};
+
 export function LessonPlayer({
   lesson,
   placementTest,
@@ -53,24 +64,54 @@ export function LessonPlayer({
   const levelMeta = LEVEL_METAS.find((m) => m.id === activeLevelId) ?? LEVEL_METAS[0];
 
   const [mode, setMode] = useState<'learn' | 'quiz'>(placementTest ? 'quiz' : initialMode);
-  const [furiganaOn, setFuriganaOn] = useState<boolean>(levelMeta.defaultFurigana);
+  const [furiganaMode, setFuriganaMode] = useState<FuriganaMode>(
+    levelMeta.defaultFurigana ? 'on' : 'off'
+  );
   const [notebookOpen, setNotebookOpen] = useState<boolean>(false);
   const [dictQuery, setDictQuery] = useState<string>('');
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
+  const [activeGloss, setActiveGloss] = useState<GlossaryTerm | null>(null);
 
   const [cardIndex, setCardIndex] = useState<number>(0);
   const [flipped, setFlipped] = useState<boolean>(false);
   const [recallInput, setRecallInput] = useState<string>('');
-  const [recallChecked, setRecallChecked] = useState<{ correct: boolean; expected: string } | null>(null);
+  const [recallOutcome, setRecallOutcome] = useState<RecallAttemptOutcome | null>(null);
 
   const [quizTier, setQuizTier] = useState<1 | 2 | 3>(initialTier);
+  const [attemptSeed, setAttemptSeed] = useState<number>(1);
   const [qIndex, setQIndex] = useState<number>(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [clozeInput, setClozeInput] = useState<string>('');
+  const [clozeOutcome, setClozeOutcome] = useState<RecallAttemptOutcome | null>(null);
   const [correctCount, setCorrectCount] = useState<number>(0);
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
 
   const noteKey = lesson ? lesson.id : placementTest ? `placement-${placementTest.level}` : 'general';
   const [noteDraft, setNoteDraft] = useState<string>(progress.notes[noteKey]?.text ?? '');
+
+  // Build set of Kanji / word bases the learner has mastered (SRS box >= 2)
+  const knownBases = useMemo(() => {
+    const set = new Set<string>();
+    const allCourseCards = getAllCourseCards();
+    const cardById = new Map(allCourseCards.map((c) => [c.id, c.headword]));
+    for (const c of progress.customCards) {
+      cardById.set(c.id, c.headword);
+    }
+    for (const [cardId, srs] of Object.entries(progress.srsDeck)) {
+      if (srs.box >= 2) {
+        const hw = cardById.get(cardId);
+        if (hw) {
+          set.add(hw);
+          for (const ch of hw) {
+            if (/[\u4e00-\u9faf]/.test(ch)) {
+              set.add(ch);
+            }
+          }
+        }
+      }
+    }
+    return set;
+  }, [progress.srsDeck, progress.customCards]);
 
   function playAudio(text: string) {
     const res = speakJapanese(text);
@@ -79,16 +120,23 @@ export function LessonPlayer({
     }
   }
 
+  function cycleFuriganaMode() {
+    setFuriganaMode((prev) => (prev === 'on' ? 'adaptive' : prev === 'adaptive' ? 'off' : 'on'));
+  }
+
   useEffect(() => {
-    setFuriganaOn(levelMeta.defaultFurigana);
+    setFuriganaMode(levelMeta.defaultFurigana ? 'on' : 'off');
     setMode(placementTest ? 'quiz' : initialMode);
     setQuizTier(initialTier);
+    setActiveGloss(null);
     setCardIndex(0);
     setFlipped(false);
     setRecallInput('');
-    setRecallChecked(null);
+    setRecallOutcome(null);
     setQIndex(0);
     setSelectedOption(null);
+    setClozeInput('');
+    setClozeOutcome(null);
     setCorrectCount(0);
     setQuizFinished(false);
     setNoteDraft(progress.notes[noteKey]?.text ?? '');
@@ -96,6 +144,7 @@ export function LessonPlayer({
 
   const cards: StudyCard[] = lesson?.cards ?? [];
   const currentCard: StudyCard | undefined = cards[cardIndex];
+  const currentCardSrs = currentCard ? progress.srsDeck[currentCard.id] : undefined;
 
   useEffect(() => {
     if (mode !== 'learn' || !currentCard) return;
@@ -116,6 +165,14 @@ export function LessonPlayer({
 
   const questions = placementTest ? placementTest.questions : lesson?.quiz ?? [];
   const currentQuestion = questions[qIndex];
+  const isClozeQuestion = Boolean(!placementTest && currentQuestion?.clozeAnswer);
+
+  const shuffledMcView = useMemo(() => {
+    if (!currentQuestion) {
+      return { options: [], correctShuffledIndex: 0 };
+    }
+    return shuffleQuizOptions(currentQuestion, attemptSeed);
+  }, [currentQuestion, attemptSeed]);
 
   function switchToLearn() {
     setMode('learn');
@@ -124,9 +181,12 @@ export function LessonPlayer({
 
   function startQuizDirectly(tier: 1 | 2 | 3) {
     setQuizTier(tier);
+    setAttemptSeed((s) => s + 1);
     setMode('quiz');
     setQIndex(0);
     setSelectedOption(null);
+    setClozeInput('');
+    setClozeOutcome(null);
     setCorrectCount(0);
     setQuizFinished(false);
     onModeChange('quiz', tier);
@@ -135,8 +195,8 @@ export function LessonPlayer({
   function handleCheckRecall(e: FormEvent) {
     e.preventDefault();
     if (!currentCard) return;
-    const res = checkActiveRecallAnswer(recallInput, currentCard.reading, currentCard.romaji);
-    setRecallChecked({ correct: res.correct, expected: currentCard.reading });
+    const outcome = evaluateActiveRecallAttempt(recallInput, currentCard.reading, currentCard.romaji);
+    setRecallOutcome(outcome);
   }
 
   function advanceCard(remembered: boolean) {
@@ -147,7 +207,7 @@ export function LessonPlayer({
     }
     setFlipped(false);
     setRecallInput('');
-    setRecallChecked(null);
+    setRecallOutcome(null);
     if (cardIndex + 1 < cards.length) {
       setCardIndex(cardIndex + 1);
     } else {
@@ -158,15 +218,33 @@ export function LessonPlayer({
   function handleSelectQuizOption(optIdx: number) {
     if (selectedOption !== null || !currentQuestion) return;
     setSelectedOption(optIdx);
-    const isRight = optIdx === currentQuestion.correctIndex;
-    const nextCorrect = isRight ? correctCount + 1 : correctCount;
-    setCorrectCount(nextCorrect);
+    const isRight = optIdx === shuffledMcView.correctShuffledIndex;
+    if (isRight) {
+      setCorrectCount((c) => c + 1);
+    }
+  }
+
+  function handleSubmitCloze(e: FormEvent) {
+    e.preventDefault();
+    if (!currentQuestion?.clozeAnswer) return;
+    if (clozeOutcome && clozeOutcome.status !== 'nudge') return;
+
+    const outcome = evaluateActiveRecallAttempt(clozeInput, currentQuestion.clozeAnswer);
+    setClozeOutcome(outcome);
+    if (outcome.status === 'nudge') {
+      return;
+    }
+    if (outcome.correct) {
+      setCorrectCount((c) => c + 1);
+    }
   }
 
   function handleNextQuestion() {
     if (qIndex + 1 < questions.length) {
       setQIndex(qIndex + 1);
       setSelectedOption(null);
+      setClozeInput('');
+      setClozeOutcome(null);
       return;
     }
     setQuizFinished(true);
@@ -187,6 +265,7 @@ export function LessonPlayer({
           return (
             item.headword.toLowerCase().includes(q) ||
             item.reading.toLowerCase().includes(q) ||
+            (item.sinoViet && item.sinoViet.toLowerCase().includes(q)) ||
             (romajiToHiragana(q).length > 0 && item.reading.includes(romajiToHiragana(q))) ||
             item.meaningVi.toLowerCase().includes(q)
           );
@@ -198,8 +277,20 @@ export function LessonPlayer({
     ? romajiToHiragana(recallInput, { finalizeTrailingN: false })
     : '';
 
+  const liveClozePreview = clozeInput.trim()
+    ? romajiToHiragana(clozeInput, { finalizeTrailingN: false })
+    : '';
+
+  const quizQuestionAnswered = isClozeQuestion
+    ? Boolean(clozeOutcome && clozeOutcome.status !== 'nudge')
+    : selectedOption !== null;
+
+  const quizQuestionWasRight = isClozeQuestion
+    ? Boolean(clozeOutcome?.correct)
+    : selectedOption === shuffledMcView.correctShuffledIndex;
+
   return (
-    <div className="book-spread" data-furigana={furiganaOn ? 'on' : 'off'}>
+    <div className="book-spread" data-furigana={furiganaMode}>
       <aside className="book-spine" aria-hidden="true">
         <span>文道・精読学習頁</span>
         <span className="book-spine-accent">{placementTest ? '昇級試験' : levelMeta.code}</span>
@@ -234,10 +325,10 @@ export function LessonPlayer({
           <div className="row-wrap">
             <button
               type="button"
-              className={`btn btn-sm ${furiganaOn ? 'btn-soft' : ''}`}
-              onClick={() => setFuriganaOn((v) => !v)}
+              className={`btn btn-sm ${furiganaMode !== 'off' ? 'btn-soft' : ''}`}
+              onClick={cycleFuriganaMode}
             >
-              Furigana: {furiganaOn ? 'Bật' : 'Ẩn'}
+              {FURIGANA_LABELS[furiganaMode]}
             </button>
             <button
               type="button"
@@ -267,7 +358,7 @@ export function LessonPlayer({
             <div className="split-2">
               <div className="stack-sm">
                 <div className="field">
-                  <label htmlFor="inline-dict-search">Tra nhanh mục từ trong sách (Nhật / Romaji / Việt)</label>
+                  <label htmlFor="inline-dict-search">Tra nhanh mục từ (Chữ Nhật / Hán Việt / Romaji / Việt)</label>
                   <input
                     id="inline-dict-search"
                     className="input"
@@ -282,7 +373,8 @@ export function LessonPlayer({
                       <div key={entry.id} className="row-between ruled-compact-row">
                         <div>
                           <strong className="jp-serif">{entry.headword}</strong>{' '}
-                          <span className="text-muted">({entry.reading})</span> · {entry.meaningVi}
+                          <span className="text-muted">({entry.reading})</span>{' '}
+                          {entry.sinoViet && <span className="sino-tag">[{entry.sinoViet}]</span>} · {entry.meaningVi}
                         </div>
                         <span className="kicker">{entry.level}</span>
                       </div>
@@ -315,7 +407,12 @@ export function LessonPlayer({
             <div className="row-between hairline-bottom">
               <div className="row-wrap">
                 <span className="rubric-tag">{currentCard.pos}</span>
-                <span className="text-muted text-sm">{lesson.title}</span>
+                {currentCard.sinoViet && (
+                  <span className="sino-tag">HÁN VIỆT: {currentCard.sinoViet}</span>
+                )}
+                {currentCardSrs && isSrsLeech(currentCardSrs) && (
+                  <span className="leech-tag">Hay nhầm · Quên {currentCardSrs.lapses} lần</span>
+                )}
               </div>
               <span className="mono-folio kicker">
                 THẺ {String(cardIndex + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
@@ -345,7 +442,7 @@ export function LessonPlayer({
             {!flipped ? (
               <div className="row-between hairline-top">
                 <span className="text-muted text-sm">
-                  Nhẩm lại âm đọc và nghĩa tiếng Việt trong đầu trước khi mở mặt sau thẻ từ.
+                  Nhẩm lại âm đọc, trọng âm và nghĩa tiếng Việt trước khi mở mặt sau thẻ từ.
                 </span>
                 <button
                   type="button"
@@ -358,13 +455,35 @@ export function LessonPlayer({
             ) : (
               <div className="stack-lg hairline-top">
                 <div className="stack-sm">
-                  <div className="title-section">{currentCard.meaningVi}</div>
+                  <div className="row-between">
+                    <div className="title-section">{currentCard.meaningVi}</div>
+                    <PitchDiagram reading={currentCard.reading} downstep={currentCard.pitchAccent} />
+                  </div>
                   {currentCard.note && (
                     <div className="text-muted text-sm">
                       {currentCard.note}
                     </div>
                   )}
                 </div>
+
+                {currentCard.kanjiBreakdown && currentCard.kanjiBreakdown.length > 0 && (
+                  <div className="kanji-breakdown-grid" aria-label="Chiết tự và số nét chữ Hán">
+                    {currentCard.kanjiBreakdown.map((kb) => (
+                      <div key={kb.kanji} className="kanji-breakdown-item">
+                        <div className="genko-box" aria-hidden="true">
+                          <span className="kanji-glyph">{kb.kanji}</span>
+                        </div>
+                        <div className="stack-sm">
+                          <div className="row-wrap">
+                            <span className="sino-tag">{kb.sinoViet}</span>
+                            <span className="mono-folio text-xs text-muted">{kb.strokes} nét</span>
+                          </div>
+                          <div className="text-xs text-muted">{kb.components}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <form className="stack-sm" onSubmit={handleCheckRecall}>
                   <div className="field">
@@ -381,7 +500,7 @@ export function LessonPlayer({
                           value={recallInput}
                           onChange={(e) => {
                             setRecallInput(e.target.value);
-                            setRecallChecked(null);
+                            setRecallOutcome(null);
                           }}
                         />
                       </div>
@@ -397,18 +516,22 @@ export function LessonPlayer({
                   )}
                 </form>
 
-                {recallChecked && (
-                  <div className={`font-semibold ${recallChecked.correct ? 'text-success' : 'text-danger'}`}>
-                    {recallChecked.correct
+                {recallOutcome?.status === 'nudge' && (
+                  <div className="nudge-notice">{recallOutcome.nudgeMessage}</div>
+                )}
+
+                {recallOutcome && recallOutcome.status !== 'nudge' && (
+                  <div className={`font-semibold ${recallOutcome.correct ? 'text-success' : 'text-danger'}`}>
+                    {recallOutcome.correct
                       ? `Chính xác: ${currentCard.reading} (${currentCard.romaji})`
-                      : `Âm đọc chuẩn: ${recallChecked.expected} (${currentCard.romaji})`}
+                      : `Âm đọc chuẩn: ${recallOutcome.normalizedExpected} (${currentCard.romaji})`}
                   </div>
                 )}
 
                 <div className="ruled-callout stack-sm">
                   <div className="row-between">
                     <div className="jp-serif jp-ruby example-ruby-line">
-                      <RubyText markup={currentCard.exampleRubyHtml} />
+                      <RubyText markup={currentCard.exampleRubyHtml} knownBases={knownBases} />
                     </div>
                     <button
                       type="button"
@@ -433,7 +556,7 @@ export function LessonPlayer({
                           setCardIndex(cardIndex - 1);
                           setFlipped(false);
                           setRecallInput('');
-                          setRecallChecked(null);
+                          setRecallOutcome(null);
                         }}
                       >
                         ← Tờ thẻ trước
@@ -482,7 +605,7 @@ export function LessonPlayer({
                   <div key={ex.plainJp} className="ruled-callout stack-sm">
                     <div className="row-between">
                       <div className="jp-serif jp-ruby example-ruby-line">
-                        <RubyText markup={ex.rubyHtml} />
+                        <RubyText markup={ex.rubyHtml} knownBases={knownBases} />
                       </div>
                       <button
                         type="button"
@@ -514,7 +637,7 @@ export function LessonPlayer({
               <div>
                 <div className="title-item">Chuyển sang phần khảo thí</div>
                 <div className="text-muted text-sm">
-                  Vào thẳng Câu hỏi 01 để đóng dấu hoàn thành bài học này.
+                  Bao gồm cả trắc nghiệm ngữ cảnh và câu điền khuyết gõ trực tiếp cấu trúc tiếng Nhật.
                 </div>
               </div>
               <div className="row-wrap">
@@ -539,25 +662,85 @@ export function LessonPlayer({
               </p>
             </header>
 
+            {activeGloss && (
+              <aside className="ruled-callout stack-sm" aria-label="Chú giải từ tại dòng đang chọn">
+                <div className="row-between">
+                  <div className="row-wrap">
+                    <span className="kicker">傍注 · CHÚ GIẢI TẠI DÒNG</span>
+                    <strong className="jp-serif dict-headword">{activeGloss.term}</strong>
+                    <PitchDiagram reading={activeGloss.reading} downstep={activeGloss.pitchAccent} />
+                    {activeGloss.sinoViet && (
+                      <span className="sino-tag">[{activeGloss.sinoViet}]</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="link-action"
+                    onClick={() => setActiveGloss(null)}
+                  >
+                    Đóng chú giải
+                  </button>
+                </div>
+                <div className="row-between">
+                  <span className="font-semibold">{activeGloss.meaningVi}</span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => playAudio(activeGloss.term)}
+                    >
+                      <IconVolume size={13} /> Phát âm
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      onClick={() =>
+                        onBookmarkCard(`${lesson.id}-${activeGloss.term}`, {
+                          headword: activeGloss.term,
+                          reading: activeGloss.reading,
+                          meaningVi: activeGloss.meaningVi,
+                          examplePlain: lesson.reading?.title ?? '',
+                        })
+                      }
+                    >
+                      {progress.srsDeck[`${lesson.id}-${activeGloss.term}`]
+                        ? 'Đã kẹp trong Sổ ôn'
+                        : '+ Kẹp vào Sổ ôn'}
+                    </button>
+                  </div>
+                </div>
+              </aside>
+            )}
+
             <div className="stack-lg reading-column">
               {lesson.reading.paragraphsRubyHtml.map((para, idx) => (
                 <p key={idx} className="jp-serif jp-ruby reading-paragraph">
-                  <RubyText markup={para} />
+                  <RubyText
+                    markup={para}
+                    knownBases={knownBases}
+                    glossary={lesson.reading?.keyTerms}
+                    activeTerm={activeGloss?.term ?? null}
+                    onSelectTerm={(kt) =>
+                      setActiveGloss((prev) => (prev?.term === kt.term ? null : kt))
+                    }
+                  />
                 </p>
               ))}
             </div>
 
             <section className="stack-sm">
-              <h2 className="title-item">Chú giải từ vựng trọng tâm trong bài</h2>
+              <h2 className="title-item">Bảng từ khóa trọng tâm trong văn bản</h2>
               <div className="toc-list">
                 {lesson.reading.keyTerms.map((kt) => {
                   const customId = `${lesson.id}-${kt.term}`;
                   const saved = Boolean(progress.srsDeck[customId]);
                   return (
                     <div key={kt.term} className="row-between ruled-list-row">
-                      <div>
-                        <strong className="jp-serif dict-headword">{kt.term}</strong>{' '}
-                        <span className="text-muted jp-sans">({kt.reading})</span> · {kt.meaningVi}
+                      <div className="row-wrap">
+                        <strong className="jp-serif dict-headword">{kt.term}</strong>
+                        <PitchDiagram reading={kt.reading} downstep={kt.pitchAccent} />
+                        {kt.sinoViet && <span className="sino-tag">[{kt.sinoViet}]</span>}
+                        <span>· {kt.meaningVi}</span>
                       </div>
                       <div className="row-wrap">
                         <button
@@ -611,6 +794,9 @@ export function LessonPlayer({
                     ? `KHẢO THÍ VƯỢT CẤP ${placementTest.level.toUpperCase()}`
                     : `KHẢO THÍ ẤN ${TIER_SEAL_NAME[quizTier]}`}
                 </span>
+                {isClozeQuestion && (
+                  <span className="sino-tag">ĐIỀN KHUYẾT GÕ CHỦ ĐỘNG</span>
+                )}
               </div>
               <span className="mono-folio kicker">
                 CÂU {String(qIndex + 1).padStart(2, '0')} / {String(questions.length).padStart(2, '0')}
@@ -619,34 +805,84 @@ export function LessonPlayer({
 
             <h2 className="title-section jp-sans">{currentQuestion.prompt}</h2>
 
-            <div className="stack-sm">
-              {currentQuestion.options.map((opt, idx) => {
-                let cls = 'quiz-option jp-sans';
-                if (selectedOption !== null) {
-                  if (idx === currentQuestion.correctIndex) cls += ' correct';
-                  else if (idx === selectedOption) cls += ' wrong';
-                }
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    className={cls}
-                    disabled={selectedOption !== null}
-                    onClick={() => handleSelectQuizOption(idx)}
-                  >
-                    <strong className="mono-folio mr-xs">
-                      {String.fromCharCode(65 + idx)}.
-                    </strong>
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
+            {isClozeQuestion ? (
+              <form className="stack-md" onSubmit={handleSubmitCloze}>
+                {currentQuestion.clozeHint && (
+                  <div className="text-muted text-sm">Gợi ý: {currentQuestion.clozeHint}</div>
+                )}
+                <div className="field">
+                  <label htmlFor="quiz-cloze-input">
+                    Gõ trực tiếp đáp án tiếng Nhật bằng Hiragana hoặc Romaji
+                  </label>
+                  <div className="recall-input-row">
+                    <div className="flex-fill">
+                      <input
+                        id="quiz-cloze-input"
+                        className="ink-input jp-sans"
+                        type="text"
+                        autoFocus
+                        disabled={quizQuestionAnswered}
+                        value={clozeInput}
+                        onChange={(e) => {
+                          setClozeInput(e.target.value);
+                          if (clozeOutcome?.status === 'nudge') {
+                            setClozeOutcome(null);
+                          }
+                        }}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={quizQuestionAnswered}
+                    >
+                      Nộp đáp án
+                    </button>
+                  </div>
+                </div>
+                {liveClozePreview && !quizQuestionAnswered && (
+                  <div className="text-muted jp-sans text-xs">
+                    Hiragana nhận diện: <strong>{liveClozePreview}</strong>
+                  </div>
+                )}
+                {clozeOutcome?.status === 'nudge' && (
+                  <div className="nudge-notice">{clozeOutcome.nudgeMessage}</div>
+                )}
+              </form>
+            ) : (
+              <div className="stack-sm">
+                {shuffledMcView.options.map((opt, idx) => {
+                  let cls = 'quiz-option jp-sans';
+                  if (selectedOption !== null) {
+                    if (idx === shuffledMcView.correctShuffledIndex) cls += ' correct';
+                    else if (idx === selectedOption) cls += ' wrong';
+                  }
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      className={cls}
+                      disabled={selectedOption !== null}
+                      onClick={() => handleSelectQuizOption(idx)}
+                    >
+                      <strong className="mono-folio mr-xs">
+                        {String.fromCharCode(65 + idx)}.
+                      </strong>
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-            {selectedOption !== null && (
+            {quizQuestionAnswered && (
               <div className="ruled-callout stack-sm">
-                <strong className={selectedOption === currentQuestion.correctIndex ? 'text-success' : 'text-danger'}>
-                  {selectedOption === currentQuestion.correctIndex ? 'Chính xác' : 'Chưa chính xác'}
+                <strong className={quizQuestionWasRight ? 'text-success' : 'text-danger'}>
+                  {quizQuestionWasRight
+                    ? 'Chính xác'
+                    : isClozeQuestion
+                      ? `Chưa chính xác · Đáp án chuẩn: ${currentQuestion.clozeAnswer}`
+                      : 'Chưa chính xác'}
                 </strong>
                 <p className="prose-measure text-sm">{currentQuestion.explanation}</p>
                 <div className="row-between pt-xs">
@@ -707,7 +943,7 @@ export function LessonPlayer({
                 Về mục lục quyển
               </button>
               <button type="button" className="btn" onClick={() => startQuizDirectly(quizTier)}>
-                Khảo thí lại bậc này
+                Khảo thí lại (đảo đề)
               </button>
               {lesson && quizTier < 3 && (
                 <button

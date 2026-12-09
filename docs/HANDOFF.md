@@ -1,32 +1,27 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v1.3 - Phase A Complete (URL Routing, Tombstone Sync, Zero Inline Styles & Okuzuke Colophon)
+**Current Milestone:** v1.4 - Phase B Complete (Sino-Vietnamese, Pitch Accent, Kanji Breakdown, Cloze Drills & Interactive Dokkai)
 
 ## Verified & Working
 
-- **Phase A Production Foundation (`src/domain/router.ts`, `src/domain/progress.ts`, `src/client/`):**
-  - Full History API routing (`/`, `/roadmap/:level`, `/lesson/:id`, `/lesson/:id/quiz/:tier`, `/placement/:level`, `/review`, `/notebook`, `/colophon`, plus branded Bunkobon 404 and locked-chapter guard) supporting F5 reload, browser Back/Forward, and direct deep links.
-  - Tombstone card deletion (`deletedCardIds` + `deleteCardFromProgress`) preventing deleted custom cards or unbookmarked SRS cards from resurrecting across multi-device sync, plus persistent `fumimichi_dirty_sync_v1` offline recovery queue on reload and `online` event.
-  - 100% zero inline `style={{ ... }}` across all React `.tsx` components (mechanically enforced by `scripts/verify.mjs`), subtle `180ms` Hanko ink-press animation, 40-item dictionary pagination, `ja-JP` TTS voice detection notice, and `奥付 (Okuzuke)` commercial-safe open licensing colophon (`ColophonView.tsx`).
-- **Security & Core Verification Gate:**
-  - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (5 suites, 20/20 tests passed) + `node scripts/verify.mjs` (28 source files audited, 0 violations).
+- **Phase B Japanese Pedagogical Engine (`src/domain/pitch.ts`, `src/domain/quiz.ts`, `src/domain/romaji.ts`, `src/domain/srs.ts`, `src/content/`, `src/client/`):**
+  - **Sino-Vietnamese & Kanji Genkouyoushi Breakdown:** Added `sinoViet` readings (`[TÍCH TRÙNG]`, `[MÂU THUẪN]`, `[VÕNG LA]`, etc.) searchable with or without Vietnamese tone marks, plus 4-quadrant `原稿用紙` calligraphy boxes showing stroke counts and radical/component decompositions.
+  - **Tokyo Pitch Accent Contours:** Mora-accurate Yoon glide splitter (`べ・ん・きょ・う`) and visual high-low pitch contour diagrams (`平板 [0]`, `頭高 [1]`, `中高 [n]`, `尾高`) across cards, Dokkai glosses, SRS reviews, and the course index.
+  - **Smart Romaji & WaniKani-Style Mistype Guard:** Added loanword long-vowel equivalence (`koohii` / `kouhii` / `ko-hi-` -> `こーひー`), modern foreign digraphs (`thi`, `dhi`, `she`, `che`, `je`), and gentle non-penalizing nudges when a learner enters Kanji or Vietnamese text into a Hiragana prompt.
+  - **Bunpro-Style Cloze Typing & SRS Leech Throttling:** Added active Japanese typing cloze questions alongside deterministically shuffled multiple-choice options, plus SRS Leech tagging (`lapses >= 3`) with 50% interval throttling.
+  - **Satori-Style Dokkai Reader:** Added clickable inline dotted-underline word glosses (`傍注`) right inside reading paragraphs and a 3-mode Furigana toggle (`Bật` / `Ẩn chữ thuộc` for SRS `box >= 2` / `Ẩn`).
+- **Verification & Build Gate:**
+  - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (6 suites, 25/25 tests passed) + `node scripts/verify.mjs` (31 source files audited, 0 violations).
   - `npm run build` -> Vite production bundle built cleanly in `dist/`.
 
 ## In Progress / Blockers
 
-- Phase A complete. Ready to proceed sequentially into **Phase B** (Japanese Pedagogical Engine Upgrades).
+- Phase A and Phase B complete. Ready to proceed into **Phase C** (Lazy-Loaded Per-Volume Architecture & Commercial-Safe Open Data Import Pipeline).
 
 ## Next Concrete Steps
 
-1. **Phase B (Japanese Pedagogical Upgrades):**
-   - Add Sino-Vietnamese readings (`Âm Hán Việt`), Pitch Accent notation (`ꜛꜜ`), and SVG stroke-order diagrams (`KanjiVG`-compatible) to Kanji/Vocabulary slips.
-   - Upgrade `romaji.ts` for loanword long-vowel equivalence (`koohii <-> こーひー`), extended Katakana digraphs (`ti/di/she/che/je`), and WaniKani-style gentle warning when Kanji is typed into a Hiragana reading prompt.
-   - Add Bunpro-style Cloze Grammar typing questions, option shuffling, SRS Leech detection (`lapses >= 3`), and Satori-style inline clickable Dokkai glosses + Known-Kanji adaptive Furigana mode.
-2. **Phase C (Commercial-Safe Open Data Pipeline):**
-   - Split curriculum into lazy-loaded per-volume chunks and create `scripts/import-curriculum.mjs` for `JMdict` / `KANJIDIC2` / `KanjiVG` / `Tatoeba` / `Aozora Bunko` (`CC BY-SA` & `Public Domain`).
-
-## Architectural Decisions (Mini-ADR)
-
-- **2026-12-09 | Commercial-Safe Open Data Policy:** Restricted curriculum pipeline exclusively to commercial-compatible licenses (`JMdict`/`KANJIDIC2` CC BY-SA 4.0, `KanjiVG` CC BY-SA 3.0, `Tatoeba` CC BY 2.0 FR/CC0, `Joyo Kanji` & `Aozora Bunko` Public Domain) documented in `/colophon`.
-- **2026-12-09 | Pure Domain Router & Zero Inline Styles:** Kept route parsing pure in `src/domain/router.ts` for unit testability and banned inline JSX styles in `scripts/verify.mjs` to preserve typographic discipline.
+1. **Phase C (Scalable Curriculum & Open Dataset Importer):**
+   - Split curriculum volumes (`kana..n1`) into lazy-loaded chunks and build `scripts/import-curriculum.mjs` to expand lessons from `JMdict`, `KANJIDIC2`, `KanjiVG`, `Tatoeba`, and `Aozora Bunko`.
+2. **Cloudflare Live Deployment:**
+   - Provision Cloudflare D1 (`npx wrangler d1 create fumimichi-db`), apply `migrations/0001_init.sql`, and deploy via `npx wrangler deploy`.

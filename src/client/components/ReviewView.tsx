@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { getAllCourseCards } from '../../content/index';
 import { parseBulkCustomCards } from '../../domain/progress';
-import { checkActiveRecallAnswer, romajiToHiragana } from '../../domain/romaji';
-import { getDueSrsCards } from '../../domain/srs';
+import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
+import { getDueSrsCards, isSrsLeech } from '../../domain/srs';
 import type { CustomSrsCard, UserProgressState } from '../../domain/types';
 import { speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
+import { PitchDiagram } from './PitchDiagram';
 
 interface ReviewViewProps {
   progress: UserProgressState;
@@ -18,10 +19,13 @@ interface UnifiedReviewCard {
   id: string;
   headword: string;
   reading: string;
+  sinoViet?: string;
+  pitchAccent?: number;
   meaningVi: string;
   examplePlain: string;
   box: number;
-  intervalDays: number;
+  lapses: number;
+  leech: boolean;
 }
 
 export function ReviewView({
@@ -32,7 +36,7 @@ export function ReviewView({
 }: ReviewViewProps) {
   const [recallInput, setRecallInput] = useState('');
   const [revealed, setRevealed] = useState(false);
-  const [checkResult, setCheckResult] = useState<boolean | null>(null);
+  const [outcome, setOutcome] = useState<RecallAttemptOutcome | null>(null);
   const [voiceMissing, setVoiceMissing] = useState(false);
 
   const [headword, setHeadword] = useState('');
@@ -44,11 +48,23 @@ export function ReviewView({
   const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const cardLookup = useMemo(() => {
-    const map = new Map<string, { headword: string; reading: string; meaningVi: string; examplePlain: string }>();
+    const map = new Map<
+      string,
+      {
+        headword: string;
+        reading: string;
+        sinoViet?: string;
+        pitchAccent?: number;
+        meaningVi: string;
+        examplePlain: string;
+      }
+    >();
     for (const c of getAllCourseCards()) {
       map.set(c.id, {
         headword: c.headword,
         reading: c.reading,
+        sinoViet: c.sinoViet,
+        pitchAccent: c.pitchAccent,
         meaningVi: c.meaningVi,
         examplePlain: c.examplePlain,
       });
@@ -74,7 +90,8 @@ export function ReviewView({
           id: st.cardId,
           ...meta,
           box: st.box,
-          intervalDays: st.intervalDays,
+          lapses: st.lapses,
+          leech: isSrsLeech(st),
         });
       }
     }
@@ -82,8 +99,10 @@ export function ReviewView({
   }, [progress.srsDeck, cardLookup]);
 
   const activeCard = dueQueue[0];
-  const totalDeckCount = Object.keys(progress.srsDeck).length;
-  const masteredCount = Object.values(progress.srsDeck).filter((s) => s.box >= 3).length;
+  const allSrsStates = Object.values(progress.srsDeck);
+  const totalDeckCount = allSrsStates.length;
+  const masteredCount = allSrsStates.filter((s) => s.box >= 3).length;
+  const leechCount = allSrsStates.filter((s) => isSrsLeech(s)).length;
 
   function playAudio(text: string) {
     if (speakJapanese(text) === 'missing_voice') {
@@ -94,9 +113,11 @@ export function ReviewView({
   function handleCheck(e: FormEvent) {
     e.preventDefault();
     if (!activeCard) return;
-    const res = checkActiveRecallAnswer(recallInput, activeCard.reading);
-    setCheckResult(res.correct);
-    setRevealed(true);
+    const res = evaluateActiveRecallAttempt(recallInput, activeCard.reading);
+    setOutcome(res);
+    if (res.status !== 'nudge') {
+      setRevealed(true);
+    }
   }
 
   function handleGrade(remembered: boolean) {
@@ -104,7 +125,7 @@ export function ReviewView({
     onReviewCardResult(activeCard.id, remembered);
     setRecallInput('');
     setRevealed(false);
-    setCheckResult(null);
+    setOutcome(null);
   }
 
   function handleRemoveActiveCard() {
@@ -112,7 +133,7 @@ export function ReviewView({
     onDeleteCard(activeCard.id);
     setRecallInput('');
     setRevealed(false);
-    setCheckResult(null);
+    setOutcome(null);
   }
 
   function handleAddSingle(e: FormEvent) {
@@ -171,7 +192,7 @@ export function ReviewView({
             </h1>
           </div>
           <div className="mono-folio text-muted text-xs">
-            Đến hạn: <strong>{dueQueue.length}</strong> · Tổng kẹp: {totalDeckCount} · Nhớ sâu: {masteredCount}
+            Đến hạn: <strong>{dueQueue.length}</strong> · Tổng kẹp: {totalDeckCount} · Nhớ sâu: {masteredCount} · Hay nhầm: {leechCount}
           </div>
         </header>
 
@@ -184,7 +205,15 @@ export function ReviewView({
         {activeCard ? (
           <section className="paper-sheet stack-lg">
             <div className="row-between">
-              <span className="kicker">HỘP NHỚ BẬC {activeCard.box}</span>
+              <div className="row-wrap">
+                <span className="kicker">HỘP NHỚ BẬC {activeCard.box}</span>
+                {activeCard.sinoViet && (
+                  <span className="sino-tag">HÁN VIỆT: {activeCard.sinoViet}</span>
+                )}
+                {activeCard.leech && (
+                  <span className="leech-tag">Hay nhầm · Quên {activeCard.lapses} lần</span>
+                )}
+              </div>
               <div className="row-wrap">
                 <button
                   type="button"
@@ -215,7 +244,12 @@ export function ReviewView({
                       className="ink-input jp-sans"
                       type="text"
                       value={recallInput}
-                      onChange={(e) => setRecallInput(e.target.value)}
+                      onChange={(e) => {
+                        setRecallInput(e.target.value);
+                        if (outcome?.status === 'nudge') {
+                          setOutcome(null);
+                        }
+                      }}
                     />
                   </div>
                   <button type="submit" className="btn btn-soft">
@@ -230,15 +264,20 @@ export function ReviewView({
               )}
             </form>
 
+            {outcome?.status === 'nudge' && (
+              <div className="nudge-notice">{outcome.nudgeMessage}</div>
+            )}
+
             {revealed && (
               <div className="stack-md hairline-top">
-                {checkResult !== null && (
-                  <strong className={checkResult ? 'text-success' : 'text-danger'}>
-                    {checkResult ? 'Gõ chính xác' : `Âm đọc chuẩn: ${activeCard.reading}`}
+                {outcome && outcome.status !== 'nudge' && (
+                  <strong className={outcome.correct ? 'text-success' : 'text-danger'}>
+                    {outcome.correct ? 'Gõ chính xác' : `Âm đọc chuẩn: ${activeCard.reading}`}
                   </strong>
                 )}
-                <div className="title-item">
-                  {activeCard.reading} · {activeCard.meaningVi}
+                <div className="row-between">
+                  <div className="title-item">{activeCard.meaningVi}</div>
+                  <PitchDiagram reading={activeCard.reading} downstep={activeCard.pitchAccent} />
                 </div>
                 {activeCard.examplePlain && (
                   <div className="ruled-callout jp-serif">{activeCard.examplePlain}</div>
@@ -248,7 +287,7 @@ export function ReviewView({
                     Chưa thuộc (Về Hộp 0)
                   </button>
                   <button type="button" className="btn btn-primary" onClick={() => handleGrade(true)}>
-                    Đã thuộc (Giãn chu kỳ ôn)
+                    Đã thuộc ({activeCard.leech ? 'Ôn dày hơn cho từ hay nhầm' : 'Giãn chu kỳ ôn'})
                   </button>
                 </div>
               </div>

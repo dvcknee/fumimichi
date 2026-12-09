@@ -13,6 +13,13 @@ export interface LevelMeta {
 
 export type LessonKind = 'kana' | 'vocab' | 'kanji' | 'grammar' | 'reading';
 
+export interface KanjiBreakdownItem {
+  kanji: string;
+  sinoViet: string;
+  strokes: number;
+  components: string;
+}
+
 export interface StudyCard {
   id: string;
   headword: string;
@@ -20,6 +27,9 @@ export interface StudyCard {
   romaji: string;
   meaningVi: string;
   pos: string;
+  sinoViet?: string;
+  pitchAccent?: number;
+  kanjiBreakdown?: KanjiBreakdownItem[];
   note?: string;
   exampleRubyHtml: string;
   examplePlain: string;
@@ -47,6 +57,8 @@ export interface ReadingPassage {
   keyTerms: Array<{
     term: string;
     reading: string;
+    sinoViet?: string;
+    pitchAccent?: number;
     meaningVi: string;
   }>;
 }
@@ -58,6 +70,8 @@ export interface QuizQuestion {
   promptRubyHtml?: string;
   options: string[];
   correctIndex: number;
+  clozeAnswer?: string;
+  clozeHint?: string;
   explanation: string;
 }
 

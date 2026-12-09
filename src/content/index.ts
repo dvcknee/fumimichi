@@ -71,6 +71,8 @@ export interface DictionaryEntry {
   level: string;
   headword: string;
   reading: string;
+  sinoViet?: string;
+  pitchAccent?: number;
   meaningVi: string;
   examplePlain: string;
   lessonTitle: string;
@@ -96,6 +98,8 @@ export function getCourseDictionary(): DictionaryEntry[] {
           level: lesson.level.toUpperCase(),
           headword: card.headword,
           reading: card.reading,
+          sinoViet: card.sinoViet,
+          pitchAccent: card.pitchAccent,
           meaningVi: card.meaningVi,
           examplePlain: card.examplePlain,
           lessonTitle: lesson.title,
@@ -109,6 +113,8 @@ export function getCourseDictionary(): DictionaryEntry[] {
           level: lesson.level.toUpperCase(),
           headword: kt.term,
           reading: kt.reading,
+          sinoViet: kt.sinoViet,
+          pitchAccent: kt.pitchAccent,
           meaningVi: kt.meaningVi,
           examplePlain: lesson.reading.title,
           lessonTitle: lesson.title,

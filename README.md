@@ -17,7 +17,7 @@ Online Japanese self-study publication structured from Kana fundamentals to JLPT
 ## Study Method
 
 - **Active-Recall Word Slips (`単語帳`) & Stroke Order (`筆順`):** Type readings in Hiragana or Romaji directly on the ink line, inspect animated Japanese stroke order diagrams, and study pitch accent contours alongside Sino-Vietnamese readings.
-- **Grammar, Conjugation, Reading & Listening (`文法・活用・読解・聴解`):** Washi-paper layout with Furigana toggles, active conjugation drills across eight core forms, inline word glosses, multi-turn JLPT listening dialogues with adjustable playback speed and hidden transcripts, plus distraction-free **Zen** mode.
+- **Grammar, 17-Form Conjugation Dojo, Reading & Listening (`文法・活用道場・読解・聴解`):** Washi-paper layout with Furigana toggles, over 1,080 active conjugation drills across 77 verbs and adjectives spanning 17 grammatical forms from N5 through classical N2 (`〜ざるを得ない`), 10-bout ranked Kata challenges, full per-word paradigm tables, inline word glosses, multi-turn JLPT listening dialogues with adjustable playback speed and hidden transcripts, plus distraction-free **Zen** mode.
 - **Hanko Completion Seals (`判子`), Mastery Analytics & TSV Export:** Earn vermilion seals across three tiers (`可 80%`, `良 85%`, `極 100%`), track per-volume mastery and card maturity, and export personal vocabulary decks to `.tsv` spreadsheets for Anki or Excel.
 - **Offline Reading & Personal Study Record:** Save all six volumes to read without an internet connection, search vocabulary across the full index, keep margin notes per chapter, switch between **Daylight Book** and **Night Reading** themes, and sync study records across devices.
 

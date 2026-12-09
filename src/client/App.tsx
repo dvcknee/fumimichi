@@ -311,19 +311,31 @@ export function App() {
     commitProgress((prev) => {
       const nextDeck = { ...prev.srsDeck };
       const nextDeleted = { ...(prev.deletedCardIds ?? {}) };
+      const incomingIds = new Set<string>();
       for (const c of cards) {
-        nextDeck[c.id] = createInitialSrsCard(c.id, nowIso);
+        incomingIds.add(c.id);
+        nextDeck[c.id] = prev.srsDeck[c.id] ?? createInitialSrsCard(c.id, nowIso);
         delete nextDeleted[c.id];
       }
+      const keptExisting = prev.customCards.filter((c) => !incomingIds.has(c.id));
       return {
         ...prev,
         srsDeck: nextDeck,
-        customCards: [...prev.customCards, ...cards],
+        customCards: [...keptExisting, ...cards],
         deletedCardIds: nextDeleted,
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
     });
+  }
+
+  function handleRecordStudyActivity() {
+    const nowIso = new Date().toISOString();
+    commitProgress((prev) => ({
+      ...prev,
+      studyDays: recordStudyToday(prev.studyDays),
+      updatedAt: nowIso,
+    }));
   }
 
   function handleSaveNote(noteKey: string, text: string) {
@@ -622,7 +634,12 @@ export function App() {
             onBookmarkCard={handleBookmarkCard}
           />
         ) : route.view === 'conjugation' ? (
-          <ConjugationView onBackHome={() => navigate({ view: 'home' })} />
+          <ConjugationView
+            progress={progress}
+            onBackHome={() => navigate({ view: 'home' })}
+            onAddCustomCards={handleAddCustomCards}
+            onRecordStudyActivity={handleRecordStudyActivity}
+          />
         ) : route.view === 'mock_exam' ? (
           <MockExamView
             selectedLevel={route.level}

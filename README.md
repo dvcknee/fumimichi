@@ -2,6 +2,8 @@
 
 Online Japanese self-study publication structured from Kana fundamentals to JLPT N1 reading, typeset in the tradition of Japanese Bunkobon (`文庫本`) pocket editions with Vietnamese explanations.
 
+**Read Online:** [fumimichi.fumimichi.workers.dev](https://fumimichi.fumimichi.workers.dev)
+
 ## Six Volumes (`零` to `五`)
 
 - **Volume 零 · Kana Foundations:** Hiragana, Katakana, voiced consonants, geminate stops (`っ`), and long vowels for learners starting from zero.

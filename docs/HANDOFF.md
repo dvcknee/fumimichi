@@ -1,9 +1,13 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v1.5 - Phase C Complete (Per-Volume Lazy Chunking, Aozora Bunko Classics & Commercial-Safe Open Data Gate)
+**Current Milestone:** v1.5 Live - Phase C Complete & Deployed to Cloudflare Edge (`https://fumimichi.fumimichi.workers.dev`)
 
 ## Verified & Working
+
+- **Live Production Deployment (`wrangler.jsonc`, Cloudflare Workers + Static Assets + D1 `fumimichi-db`):**
+  - Live URL: `https://fumimichi.fumimichi.workers.dev` (Worker startup: `7 ms`).
+  - Remote D1 SQLite database `fumimichi-db` (`8ebd850a-67b8-4ee4-93ee-fe625fea9732`, `APAC / SIN`) provisioned with `migrations/0001_init.sql` (`users`, `sessions`, `user_progress`, `rate_limits`).
 
 - **Phase C Scalable Curriculum & Open-Data Pipeline (`src/content/manifest.ts`, `src/content/loader.ts`, `src/content/volumes/*.ts`, `src/domain/license_gate.ts`, `scripts/import-curriculum.mjs`, `data/open-lexicon-sample.json`):**
   - **Per-Volume Dynamic Code Splitting:** Replaced monolithic curriculum bundles with a lightweight synchronous manifest (`LESSON_OUTLINES` - 23 chapters across 6 volumes) and cached dynamic imports (`kana`, `n5`, `n4`, `n3`, `n2`, `n1`), emitting separate lazy-loaded JS chunks in production (`dist/assets/`).

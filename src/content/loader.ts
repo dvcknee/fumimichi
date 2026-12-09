@@ -144,6 +144,21 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
             });
           }
         }
+        if (lesson.listening) {
+          for (const kt of lesson.listening.keyTerms) {
+            entries.push({
+              id: `${lesson.id}-${kt.term}`,
+              level: lesson.level.toUpperCase(),
+              headword: kt.term,
+              reading: kt.reading,
+              sinoViet: kt.sinoViet,
+              pitchAccent: kt.pitchAccent,
+              meaningVi: kt.meaningVi,
+              examplePlain: lesson.listening.title,
+              lessonTitle: lesson.title,
+            });
+          }
+        }
       }
       return entries;
     });

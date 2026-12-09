@@ -11,7 +11,7 @@ export interface LevelMeta {
   unlockedByDefault: boolean;
 }
 
-export type LessonKind = 'kana' | 'vocab' | 'kanji' | 'grammar' | 'reading';
+export type LessonKind = 'kana' | 'vocab' | 'kanji' | 'grammar' | 'reading' | 'listening';
 
 export interface KanjiBreakdownItem {
   kanji: string;
@@ -63,6 +63,28 @@ export interface ReadingPassage {
   }>;
 }
 
+export interface DialogueLine {
+  speaker: string;
+  role: 'A' | 'B';
+  rubyHtml: string;
+  plainJp: string;
+  vi: string;
+}
+
+export interface ListeningPassage {
+  title: string;
+  situationVi: string;
+  questionPromptVi: string;
+  lines: DialogueLine[];
+  keyTerms: Array<{
+    term: string;
+    reading: string;
+    sinoViet?: string;
+    pitchAccent?: number;
+    meaningVi: string;
+  }>;
+}
+
 export interface QuizQuestion {
   id: string;
   tier: 1 | 2 | 3;
@@ -97,6 +119,7 @@ export interface Lesson {
   cards?: StudyCard[];
   grammar?: GrammarTheory;
   reading?: ReadingPassage;
+  listening?: ListeningPassage;
   quiz: QuizQuestion[];
 }
 

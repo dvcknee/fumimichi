@@ -14,7 +14,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(result.valid).toBe(true);
     expect(bundle.levels.map((l) => l.id)).toEqual(['kana', 'n5', 'n4', 'n3', 'n2', 'n1']);
     expect(bundle.placementTests).toHaveLength(5);
-    expect(bundle.lessons).toHaveLength(35);
+    expect(bundle.lessons).toHaveLength(40);
     expect(LESSON_OUTLINES).toHaveLength(bundle.lessons.length);
 
     // Every synchronous manifest outline must match its lazy volume lesson 1-to-1
@@ -40,7 +40,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(n1?.defaultFurigana).toBe(false);
 
     const dict = await loadCourseDictionary();
-    expect(dict.length).toBeGreaterThanOrEqual(80);
+    expect(dict.length).toBeGreaterThanOrEqual(95);
   });
 
   it('catches unsafe HTML tags or unbalanced <ruby> markup in curriculum validation (failure path)', async () => {

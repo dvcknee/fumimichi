@@ -103,6 +103,21 @@ export function validateCurriculumBundle(bundle: CurriculumBundle): { valid: boo
         }
       }
     }
+
+    if (lesson.kind === 'listening') {
+      if (!lesson.listening || lesson.listening.lines.length < 3) {
+        errors.push(`Listening lesson '${lesson.id}' must include at least 3 dialogue lines.`);
+      } else {
+        for (const line of lesson.listening.lines) {
+          if (!line.speaker.trim() || !line.plainJp.trim() || !line.vi.trim()) {
+            errors.push(`Incomplete dialogue line in listening lesson '${lesson.id}'.`);
+          }
+          if (!hasBalancedSimpleRuby(line.rubyHtml)) {
+            errors.push(`Unsafe or unbalanced ruby HTML in listening lesson '${lesson.id}'.`);
+          }
+        }
+      }
+    }
   }
 
   for (const lvl of LEVEL_ORDER) {

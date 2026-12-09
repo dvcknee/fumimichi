@@ -10,7 +10,7 @@ import { shuffleQuizOptions } from '../../domain/quiz';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
 import { isSrsLeech } from '../../domain/srs';
 import type { Lesson, PlacementTest, StudyCard, UserProgressState } from '../../domain/types';
-import { speakJapanese } from '../storage';
+import { speakDialogueTurns, speakJapanese, stopJapaneseSpeech } from '../storage';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
@@ -78,6 +78,9 @@ export function LessonPlayer({
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
   const [activeGloss, setActiveGloss] = useState<GlossaryTerm | null>(null);
   const [activeStrokeKanji, setActiveStrokeKanji] = useState<string | null>(null);
+  const [listenRate, setListenRate] = useState<0.8 | 1.0>(1.0);
+  const [transcriptVisible, setTranscriptVisible] = useState<boolean>(false);
+  const [playingTurnIdx, setPlayingTurnIdx] = useState<number | null>(null);
 
   const [cardIndex, setCardIndex] = useState<number>(0);
   const [flipped, setFlipped] = useState<boolean>(false);
@@ -172,6 +175,9 @@ export function LessonPlayer({
     setFuriganaMode(levelMeta.defaultFurigana ? 'on' : 'off');
     setMode(placementTest ? 'quiz' : initialMode);
     setQuizTier(initialTier);
+    stopJapaneseSpeech();
+    setPlayingTurnIdx(null);
+    setTranscriptVisible(false);
     setActiveGloss(null);
     setActiveStrokeKanji(null);
     setCardIndex(0);
@@ -187,6 +193,42 @@ export function LessonPlayer({
     setQuizFinished(false);
     setNoteDraft(progress.notes[noteKey]?.text ?? '');
   }, [lesson?.id, placementTest?.level, initialMode, initialTier]);
+
+  useEffect(() => {
+    return () => {
+      stopJapaneseSpeech();
+    };
+  }, []);
+
+  function playFullDialogue() {
+    if (!lesson?.listening) return;
+    const turns = lesson.listening.lines.map((l) => ({ text: l.plainJp, role: l.role }));
+    const res = speakDialogueTurns(turns, listenRate, {
+      onTurnStart: (idx) => setPlayingTurnIdx(idx),
+      onComplete: () => setPlayingTurnIdx(null),
+    });
+    if (res === 'missing_voice') {
+      setVoiceMissing(true);
+    }
+  }
+
+  function playSingleTurn(idx: number) {
+    if (!lesson?.listening) return;
+    const line = lesson.listening.lines[idx];
+    if (!line) return;
+    const res = speakDialogueTurns([{ text: line.plainJp, role: line.role }], listenRate, {
+      onTurnStart: () => setPlayingTurnIdx(idx),
+      onComplete: () => setPlayingTurnIdx(null),
+    });
+    if (res === 'missing_voice') {
+      setVoiceMissing(true);
+    }
+  }
+
+  function stopDialoguePlayback() {
+    stopJapaneseSpeech();
+    setPlayingTurnIdx(null);
+  }
 
   const cards: StudyCard[] = lesson?.cards ?? [];
   const currentCard: StudyCard | undefined = cards[cardIndex];
@@ -862,6 +904,210 @@ export function LessonPlayer({
               </div>
               <button type="button" className="btn btn-primary" onClick={() => startQuizDirectly(1)}>
                 Mở Câu hỏi 01 →
+              </button>
+            </footer>
+          </article>
+        )}
+
+        {mode === 'learn' && lesson && lesson.listening && (
+          <article className="paper-sheet stack-xl">
+            <header className="stack-sm section-divider-bottom">
+              <span className="kicker">聴解演習 · CHUYÊN ĐỀ LUYỆN NGHE HIỂU HỘI THOẠI JLPT</span>
+              <h1 className="title-lesson">{lesson.listening.title}</h1>
+              <p className="text-muted prose-measure text-sm">
+                Bối cảnh: {lesson.listening.situationVi}
+              </p>
+              <div className="ruled-callout stack-sm">
+                <span className="kicker">課題 · CÂU HỎI ĐỊNH HƯỚNG TRƯỚC KHI NGHE (CHUẨN ĐỀ THI JLPT)</span>
+                <div className="font-semibold">{lesson.listening.questionPromptVi}</div>
+              </div>
+            </header>
+
+            <section className="stack-md" aria-label="Bảng điều khiển băng hội thoại">
+              <div className="row-between">
+                <div className="row-wrap">
+                  {playingTurnIdx === null ? (
+                    <button type="button" className="btn btn-primary" onClick={playFullDialogue}>
+                      <IconVolume size={15} /> Phát trọn đoạn hội thoại
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-soft" onClick={stopDialoguePlayback}>
+                      Dừng phát (Đang đọc lượt {playingTurnIdx + 1})
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${listenRate === 0.8 ? 'btn-soft' : ''}`}
+                    onClick={() => setListenRate(0.8)}
+                  >
+                    Tốc độ 0.8x (Chậm rõ)
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${listenRate === 1.0 ? 'btn-soft' : ''}`}
+                    onClick={() => setListenRate(1.0)}
+                  >
+                    1.0x (Tự nhiên)
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className={`btn btn-sm ${transcriptVisible ? 'btn-soft' : ''}`}
+                  onClick={() => setTranscriptVisible((v) => !v)}
+                >
+                  {transcriptVisible ? '台本 · Ẩn kịch bản chữ Nhật' : '台本 · Mở kịch bản & dịch nghĩa'}
+                </button>
+              </div>
+            </section>
+
+            {activeGloss && (
+              <aside className="ruled-callout stack-sm" aria-label="Chú giải từ vựng hội thoại">
+                <div className="row-between">
+                  <div className="row-wrap">
+                    <span className="kicker">傍注 · CHÚ GIẢI TẠI DÒNG</span>
+                    <strong className="jp-serif dict-headword">{activeGloss.term}</strong>
+                    <PitchDiagram reading={activeGloss.reading} downstep={activeGloss.pitchAccent} />
+                    {activeGloss.sinoViet && (
+                      <span className="sino-tag">[{activeGloss.sinoViet}]</span>
+                    )}
+                  </div>
+                  <button type="button" className="link-action" onClick={() => setActiveGloss(null)}>
+                    Đóng
+                  </button>
+                </div>
+                <div className="row-between">
+                  <span className="font-semibold">{activeGloss.meaningVi}</span>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() =>
+                      onBookmarkCard(`${lesson.id}-${activeGloss.term}`, {
+                        headword: activeGloss.term,
+                        reading: activeGloss.reading,
+                        meaningVi: activeGloss.meaningVi,
+                        examplePlain: lesson.listening?.title ?? '',
+                      })
+                    }
+                  >
+                    {progress.srsDeck[`${lesson.id}-${activeGloss.term}`]
+                      ? 'Đã kẹp Sổ ôn'
+                      : '+ Kẹp vào Sổ ôn'}
+                  </button>
+                </div>
+              </aside>
+            )}
+
+            <section className="toc-list" aria-label="Danh sách lượt thoại">
+              {lesson.listening.lines.map((line, idx) => {
+                const isSpeaking = playingTurnIdx === idx;
+                return (
+                  <div
+                    key={`${lesson.id}-line-${idx}`}
+                    className={`dialogue-row ${isSpeaking ? 'speaking' : ''}`}
+                  >
+                    <div className="dialogue-speaker-col">
+                      <span className={`speaker-badge ${line.role === 'B' ? 'role-b' : ''}`}>
+                        {line.speaker}
+                      </span>
+                      <button
+                        type="button"
+                        className="link-action text-xs"
+                        onClick={() => playSingleTurn(idx)}
+                      >
+                        Nghe câu {idx + 1}
+                      </button>
+                    </div>
+
+                    {transcriptVisible ? (
+                      <div className="stack-sm">
+                        <div className="jp-serif jp-ruby example-ruby-line">
+                          <RubyText
+                            markup={line.rubyHtml}
+                            knownBases={knownBases}
+                            glossary={lesson.listening?.keyTerms}
+                            activeTerm={activeGloss?.term ?? null}
+                            onSelectTerm={(kt) =>
+                              setActiveGloss((prev) => (prev?.term === kt.term ? null : kt))
+                            }
+                          />
+                        </div>
+                        <div className="text-muted text-sm">{line.vi}</div>
+                      </div>
+                    ) : (
+                      <div className="dialogue-blind-mask">
+                        <span className="mono-folio text-xs text-muted">
+                          {isSpeaking
+                            ? 'Đang phát âm thanh lượt thoại này...'
+                            : 'Kịch bản đang ẩn để luyện phản xạ nghe · Bấm "Nghe câu" để nghe lại riêng lượt này.'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+
+            <section className="stack-sm">
+              <h2 className="title-item">Từ khóa trọng tâm trong đoạn băng</h2>
+              <div className="toc-list">
+                {lesson.listening.keyTerms.map((kt) => {
+                  const customId = `${lesson.id}-${kt.term}`;
+                  const saved = Boolean(progress.srsDeck[customId]);
+                  return (
+                    <div key={kt.term} className="row-between ruled-list-row">
+                      <div className="row-wrap">
+                        <strong className="jp-serif dict-headword">{kt.term}</strong>
+                        <PitchDiagram reading={kt.reading} downstep={kt.pitchAccent} />
+                        {kt.sinoViet && <span className="sino-tag">[{kt.sinoViet}]</span>}
+                        <span>· {kt.meaningVi}</span>
+                      </div>
+                      <div className="row-wrap">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => playAudio(kt.term)}
+                        >
+                          <IconVolume size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="link-action"
+                          onClick={() =>
+                            onBookmarkCard(customId, {
+                              headword: kt.term,
+                              reading: kt.reading,
+                              meaningVi: kt.meaningVi,
+                              examplePlain: lesson.listening?.title ?? '',
+                            })
+                          }
+                        >
+                          {saved ? 'Đã kẹp Sổ ôn' : '+ Kẹp Sổ ôn'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <footer className="row-between ink-top">
+              <div>
+                <div className="title-item">Khảo thí nghe hiểu</div>
+                <div className="text-muted text-sm">
+                  Trả lời câu hỏi tình huống dựa trên nội dung đoạn hội thoại vừa nghe.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  stopDialoguePlayback();
+                  startQuizDirectly(1);
+                }}
+              >
+                Vào khảo thí nghe →
               </button>
             </footer>
           </article>

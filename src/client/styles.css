@@ -337,6 +337,57 @@ body::before {
   color: var(--text-muted);
 }
 
+/* JLPT Choukai (聴解) Multi-Turn Dialogue Rows */
+.dialogue-row {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: baseline;
+  padding: 0.95rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  transition: background-color 140ms ease;
+}
+
+.dialogue-row.speaking {
+  background-color: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+}
+
+@media (max-width: 600px) {
+  .dialogue-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+}
+
+.dialogue-speaker-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.speaker-badge {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 0.08rem 0.48rem;
+  border-radius: 1px;
+}
+
+.speaker-badge.role-b {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.dialogue-blind-mask {
+  padding: 0.35rem 0.65rem;
+  border: 1px dashed var(--border);
+  background-color: var(--bg);
+}
+
 /* Gojuon (五十音図) Ruled Bunkobon Print Matrix */
 .kana-inspector-grid {
   display: grid;

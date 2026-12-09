@@ -36,6 +36,7 @@ const RUBRIC_KANJI: Record<LessonKind, string> = {
   kanji: '漢字 · CHỮ HÁN',
   grammar: '文法 · NGỮ PHÁP',
   reading: '読解 · ĐỌC HIỂU',
+  listening: '聴解 · NGHE HIỂU',
 };
 
 const CHAPTER_KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
@@ -170,7 +171,11 @@ export function RoadmapView({
                       disabled={!unlocked}
                       onClick={() => onOpenLesson(lesson, 'learn')}
                     >
-                      {lesson.cardCount > 0 ? `Mở sổ thẻ (${lesson.cardCount} mục)` : 'Mở trang bài đọc'}
+                      {lesson.cardCount > 0
+                        ? `Mở sổ thẻ (${lesson.cardCount} mục)`
+                        : lesson.kind === 'listening'
+                          ? 'Mở bài luyện nghe'
+                          : 'Mở trang bài đọc'}
                     </button>
                     <button
                       type="button"

@@ -165,6 +165,79 @@ export function speakJapanese(text: string, audioUrl?: string): SpeechOutcome {
   }
 }
 
+let activeDialogueRunId = 0;
+
+export function stopJapaneseSpeech(): void {
+  activeDialogueRunId += 1;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
+  }
+}
+
+export function speakDialogueTurns(
+  turns: ReadonlyArray<{ text: string; role: 'A' | 'B' }>,
+  rate: number,
+  callbacks: { onTurnStart: (idx: number) => void; onComplete: () => void }
+): SpeechOutcome {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return 'unsupported';
+  }
+  try {
+    const synth = window.speechSynthesis;
+    const voices = synth.getVoices();
+    const jaVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('ja'));
+
+    if (voices.length > 0 && jaVoices.length === 0) {
+      return 'missing_voice';
+    }
+
+    activeDialogueRunId += 1;
+    const runId = activeDialogueRunId;
+    synth.cancel();
+
+    const speakAt = (idx: number) => {
+      if (runId !== activeDialogueRunId) return;
+      if (idx >= turns.length) {
+        callbacks.onComplete();
+        return;
+      }
+      const turn = turns[idx];
+      callbacks.onTurnStart(idx);
+      const u = new SpeechSynthesisUtterance(turn.text);
+      u.lang = 'ja-JP';
+      if (jaVoices.length >= 2) {
+        u.voice = turn.role === 'A' ? jaVoices[0] : jaVoices[1];
+      } else if (jaVoices.length === 1) {
+        u.voice = jaVoices[0];
+        u.pitch = turn.role === 'A' ? 1.06 : 0.88;
+      } else {
+        u.pitch = turn.role === 'A' ? 1.06 : 0.88;
+      }
+      u.rate = rate;
+      u.onend = () => {
+        if (runId === activeDialogueRunId) {
+          window.setTimeout(() => speakAt(idx + 1), 260);
+        }
+      };
+      u.onerror = () => {
+        if (runId === activeDialogueRunId) {
+          callbacks.onComplete();
+        }
+      };
+      synth.speak(u);
+    };
+
+    speakAt(0);
+    return 'played';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export function getTodayYmd(): string {
   const now = new Date();
   const y = now.getFullYear();

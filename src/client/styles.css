@@ -380,9 +380,16 @@ body::before {
   padding: 0;
   cursor: pointer;
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.55rem;
   color: var(--text);
+}
+
+.brand-mark-img {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .brand-seal {

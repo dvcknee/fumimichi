@@ -434,9 +434,9 @@ export function App() {
               className="brand-btn"
               onClick={() => navigate({ view: 'home' })}
             >
-              <span className="brand-seal">文道</span>
+              <img src="/favicon.svg" alt="" width={24} height={24} className="brand-mark-img" />
               <span className="brand-name">Fumimichi</span>
-              <span className="brand-sub">Độc tập Kana - N1</span>
+              <span className="brand-sub">文道 · Kana - N1</span>
             </button>
 
             <nav className="desktop-nav" aria-label="Điều hướng chính">

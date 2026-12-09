@@ -33,6 +33,7 @@ export function createEmptyProgress(nowIso: string): UserProgressState {
       n1: false,
     },
     placementPassed: {},
+    mockExams: {},
     srsDeck: {},
     customCards: [],
     deletedCardIds: {},
@@ -81,6 +82,12 @@ export function computeTotalXp(progress: UserProgressState, lessons: ReadonlyArr
   for (const passRec of Object.values(progress.placementPassed)) {
     if (passRec.score >= 80) {
       xp += 120;
+    }
+  }
+
+  for (const mockRec of Object.values(progress.mockExams ?? {})) {
+    if (mockRec.passed) {
+      xp += 180;
     }
   }
 
@@ -224,6 +231,18 @@ export function mergeProgressStates(
     }
   }
 
+  const mockExams: NonNullable<UserProgressState['mockExams']> = { ...(remote.mockExams ?? {}) };
+  for (const [lvl, locMock] of Object.entries(local.mockExams ?? {})) {
+    const remMock = mockExams[lvl];
+    if (
+      !remMock ||
+      (locMock.passed && !remMock.passed) ||
+      (locMock.passed === remMock.passed && locMock.totalScore > remMock.totalScore)
+    ) {
+      mockExams[lvl] = locMock;
+    }
+  }
+
   const deletedCardIds: Record<string, string> = { ...(remote.deletedCardIds ?? {}) };
   for (const [cardId, locDelAt] of Object.entries(local.deletedCardIds ?? {})) {
     const remDelAt = deletedCardIds[cardId];
@@ -282,6 +301,7 @@ export function mergeProgressStates(
     lessonStars,
     unlockedLevels,
     placementPassed,
+    mockExams,
     srsDeck,
     customCards: Array.from(customMap.values()),
     deletedCardIds,

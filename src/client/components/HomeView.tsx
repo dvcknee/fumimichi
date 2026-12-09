@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
 import { computeStreakDays, computeTotalXp, getTreeStage } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
-import type { LessonOutline, LevelId, UserProgressState } from '../../domain/types';
+import type { LessonOutline, LevelId, MockExamLevelId, UserProgressState } from '../../domain/types';
 import { getTodayYmd } from '../storage';
 import { IconLock, SumiBranch } from './Icons';
 
@@ -12,6 +12,7 @@ interface HomeViewProps {
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
   onOpenKanaChart: () => void;
+  onOpenMockExam: (level: MockExamLevelId) => void;
 }
 
 const KANJI_VOLUMES: Record<LevelId, string> = {
@@ -44,6 +45,7 @@ export function HomeView({
   onOpenLesson,
   onOpenReview,
   onOpenKanaChart,
+  onOpenMockExam,
 }: HomeViewProps) {
   const today = getTodayYmd();
   const totalXp = computeTotalXp(progress, LESSON_OUTLINES);
@@ -121,6 +123,9 @@ export function HomeView({
                 </button>
                 <button type="button" className="btn" onClick={onOpenKanaChart}>
                   五十音図 · Bảng 50 âm Kana
+                </button>
+                <button type="button" className="btn" onClick={() => onOpenMockExam('n5')}>
+                  模擬試験 · Phòng thi thử JLPT
                 </button>
                 <button
                   type="button"

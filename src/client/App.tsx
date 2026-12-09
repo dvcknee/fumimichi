@@ -18,6 +18,8 @@ import type {
   Lesson,
   LessonOutline,
   LevelId,
+  MockExamLevelId,
+  MockExamRecord,
   PlacementTest,
   UserProgressState,
 } from '../domain/types';
@@ -25,6 +27,7 @@ import { AuthModal } from './components/AuthModal';
 import { ColophonView } from './components/ColophonView';
 import { HomeView } from './components/HomeView';
 import { KanaChartView } from './components/KanaChartView';
+import { MockExamView } from './components/MockExamView';
 import {
   IconBook,
   IconHome,
@@ -387,6 +390,26 @@ export function App() {
     });
   }
 
+  function handleCompleteMockExam(level: MockExamLevelId, record: MockExamRecord) {
+    const nowIso = new Date().toISOString();
+    commitProgress((prev) => {
+      const prevRec = prev.mockExams?.[level];
+      const keepNew =
+        !prevRec ||
+        (record.passed && !prevRec.passed) ||
+        (record.passed === prevRec.passed && record.totalScore >= prevRec.totalScore);
+      return {
+        ...prev,
+        mockExams: {
+          ...(prev.mockExams ?? {}),
+          [level]: keepNew ? record : prevRec,
+        },
+        studyDays: recordStudyToday(prev.studyDays),
+        updatedAt: nowIso,
+      };
+    });
+  }
+
   // Resolve active LessonOutline or PlacementTest synchronously from manifest, then lazy-load target volume
   const resolvedOutline: LessonOutline | null =
     route.view === 'lesson' ? getLessonOutlineById(route.lessonId) ?? null : null;
@@ -436,7 +459,8 @@ export function App() {
 
   const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
 
-  const isRoadmapActive = route.view === 'roadmap' || route.view === 'kana_chart' || inPlayer;
+  const isRoadmapActive =
+    route.view === 'roadmap' || route.view === 'kana_chart' || route.view === 'mock_exam' || inPlayer;
 
   return (
     <div className="app-shell">
@@ -583,12 +607,21 @@ export function App() {
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
             onOpenReview={() => navigate({ view: 'review' })}
             onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+            onOpenMockExam={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
           />
         ) : route.view === 'kana_chart' ? (
           <KanaChartView
             progress={progress}
             onBackToRoadmap={() => navigate({ view: 'roadmap', level: 'kana' })}
             onBookmarkCard={handleBookmarkCard}
+          />
+        ) : route.view === 'mock_exam' ? (
+          <MockExamView
+            selectedLevel={route.level}
+            progress={progress}
+            onSelectLevel={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
+            onBackToRoadmap={() => navigate({ view: 'roadmap', level: route.level })}
+            onCompleteMockExam={handleCompleteMockExam}
           />
         ) : route.view === 'roadmap' ? (
           <RoadmapView
@@ -598,6 +631,7 @@ export function App() {
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
             onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+            onOpenMockExam={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
           />
         ) : route.view === 'review' ? (
           <ReviewView

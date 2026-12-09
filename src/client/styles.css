@@ -388,6 +388,105 @@ body::before {
   background-color: var(--bg);
 }
 
+/* JLPT Timed Mock Exam (模擬試験) & Official Score Certificate */
+.exam-timer {
+  font-size: 0.96rem;
+  font-weight: 700;
+  padding: 0.22rem 0.65rem;
+  border: 1.5px solid var(--ink-rule);
+  background-color: var(--surface);
+}
+
+.exam-timer.urgent {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.exam-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.exam-slot-btn {
+  position: relative;
+  min-width: 38px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background-color: var(--surface);
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exam-slot-btn.answered {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.exam-slot-btn.current {
+  border: 2px solid var(--ink-rule);
+  color: var(--text);
+}
+
+.exam-slot-btn.flagged {
+  border-color: var(--danger);
+}
+
+.exam-flag-dot {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.quiz-option.selected-exam {
+  border-color: var(--accent);
+  border-left-width: 4px;
+  background-color: var(--accent-soft);
+  font-weight: 600;
+}
+
+.exam-verdict-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.65rem;
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  border: 2px solid var(--danger);
+  color: var(--danger);
+  transform: rotate(-2deg);
+}
+
+.exam-verdict-seal.pass {
+  background-color: var(--danger);
+  color: var(--surface);
+}
+
+.exam-score-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.exam-score-cell {
+  padding: 0.85rem 0.95rem;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
 /* Gojuon (五十音図) Ruled Bunkobon Print Matrix */
 .kana-inspector-grid {
   display: grid;

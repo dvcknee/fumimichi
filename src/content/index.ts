@@ -13,6 +13,7 @@ export {
   loadKanaChartModule,
   loadKanjiStrokesModule,
   loadLessonById,
+  loadMockExamsModule,
   loadVolumeLessons,
   preloadAllOfflineVolumes,
   type DictionaryEntry,

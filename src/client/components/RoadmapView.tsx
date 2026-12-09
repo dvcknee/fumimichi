@@ -1,6 +1,13 @@
 import { LESSON_OUTLINES, LEVEL_METAS, PLACEMENT_TESTS } from '../../content/index';
 import { isLessonUnlocked } from '../../domain/progress';
-import type { LessonKind, LessonOutline, LevelId, PlacementTest, UserProgressState } from '../../domain/types';
+import type {
+  LessonKind,
+  LessonOutline,
+  LevelId,
+  MockExamLevelId,
+  PlacementTest,
+  UserProgressState,
+} from '../../domain/types';
 import { HankoSeal, IconLock } from './Icons';
 
 interface RoadmapViewProps {
@@ -10,6 +17,7 @@ interface RoadmapViewProps {
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
   onOpenKanaChart: () => void;
+  onOpenMockExam: (level: MockExamLevelId) => void;
 }
 
 const VOLUME_TAB_LABELS: Record<LevelId, string> = {
@@ -48,6 +56,7 @@ export function RoadmapView({
   onOpenLesson,
   onStartPlacement,
   onOpenKanaChart,
+  onOpenMockExam,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
   const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort((a, b) => a.order - b.order);
@@ -134,7 +143,29 @@ export function RoadmapView({
               className={`btn ${levelUnlocked ? '' : 'btn-primary'}`}
               onClick={() => onStartPlacement(placement)}
             >
-              {placementRecord ? 'Khảo thí lại' : 'Làm bài thi vượt cấp'}
+              {placementRecord ? 'Khảo thí vượt cấp lại' : 'Làm bài thi vượt cấp'}
+            </button>
+          </div>
+        )}
+
+        {selectedLevel !== 'kana' && (
+          <div className="ruled-callout row-between">
+            <div className="stack-sm prose-narrow">
+              <div className="title-item">
+                模擬試験 · Phòng thi thử tổng hợp JLPT {selectedLevel.toUpperCase()} bấm giờ (180 điểm)
+              </div>
+              <div className="text-muted text-sm">
+                {progress.mockExams?.[selectedLevel]
+                  ? `Kỷ lục hiện tại: ${progress.mockExams[selectedLevel].totalScore}/180 điểm (${progress.mockExams[selectedLevel].passed ? '合格 · Đạt chuẩn' : '不合格 · Chưa đạt'}).`
+                  : 'Mô phỏng đủ 3 phần Từ vựng · Đọc ngữ pháp · Nghe hiểu có điểm liệt thành phần (19/60) và xuất Phiếu báo điểm chuẩn JEES.'}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-soft"
+              onClick={() => onOpenMockExam(selectedLevel)}
+            >
+              Vào phòng thi thử {selectedLevel.toUpperCase()} →
             </button>
           </div>
         )}

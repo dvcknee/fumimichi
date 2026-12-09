@@ -123,6 +123,41 @@ export interface Lesson {
   quiz: QuizQuestion[];
 }
 
+export type MockExamLevelId = Exclude<LevelId, 'kana'>;
+
+export type MockExamSectionId = 'vocab' | 'grammar_reading' | 'listening';
+
+export interface MockExamQuestion {
+  id: string;
+  section: MockExamSectionId;
+  prompt: string;
+  contextPassageJp?: string;
+  audioScriptJp?: string;
+  audioRole?: 'A' | 'B';
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface MockExamPaper {
+  level: MockExamLevelId;
+  title: string;
+  durationMinutes: number;
+  passTotalScore: number;
+  sectionCutoffScore: number;
+  bonusXp: number;
+  questions: MockExamQuestion[];
+}
+
+export interface MockExamRecord {
+  totalScore: number;
+  vocabScore: number;
+  grammarReadingScore: number;
+  listeningScore: number;
+  passed: boolean;
+  completedAt: string;
+}
+
 export interface PlacementTest {
   level: Exclude<LevelId, 'kana'>;
   title: string;
@@ -175,6 +210,7 @@ export interface UserProgressState {
   lessonStars: Record<string, LessonStarRecord>;
   unlockedLevels: Record<LevelId, boolean>;
   placementPassed: Record<string, PlacementPassRecord>;
+  mockExams?: Record<string, MockExamRecord>;
   srsDeck: Record<string, SrsCardState>;
   customCards: CustomSrsCard[];
   deletedCardIds?: Record<string, string>;

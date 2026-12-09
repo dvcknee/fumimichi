@@ -109,11 +109,16 @@ export function loadKanjiStrokesModule() {
   return import('./kanji_strokes');
 }
 
+export function loadMockExamsModule() {
+  return import('./mock_exams');
+}
+
 export async function preloadAllOfflineVolumes(): Promise<number> {
   const [lessons] = await Promise.all([
     loadAllLessons(),
     loadKanaChartModule(),
     loadKanjiStrokesModule(),
+    loadMockExamsModule(),
   ]);
   return lessons.length;
 }

@@ -4,6 +4,7 @@ import {
   type CustomSrsCard,
   type LessonStarRecord,
   type LevelId,
+  type MockExamRecord,
   type NoteRecord,
   type PlacementPassRecord,
   type SrsCardState,
@@ -160,11 +161,19 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     return null;
   }
 
+  if (
+    obj.mockExams !== undefined &&
+    (typeof obj.mockExams !== 'object' || obj.mockExams === null || Array.isArray(obj.mockExams))
+  ) {
+    return null;
+  }
+
   // Reject excessive collection counts
   const starEntries = Object.entries(obj.lessonStars as Record<string, unknown>);
   const srsEntries = Object.entries(obj.srsDeck as Record<string, unknown>);
   const noteEntries = Object.entries(obj.notes as Record<string, unknown>);
   const placementEntries = Object.entries(obj.placementPassed as Record<string, unknown>);
+  const mockEntries = Object.entries((obj.mockExams as Record<string, unknown> | undefined) ?? {});
   const deletedEntries = Object.entries((obj.deletedCardIds as Record<string, unknown> | undefined) ?? {});
 
   if (
@@ -174,6 +183,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     noteEntries.length > 200 ||
     obj.studyDays.length > 1500 ||
     placementEntries.length > 10 ||
+    mockEntries.length > 10 ||
     deletedEntries.length > 2000
   ) {
     return null;
@@ -220,6 +230,36 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     placementPassed[key] = {
       score: Math.round(rec.score),
       passedAt: rec.passedAt,
+    };
+  }
+
+  // 3b. Reconstruct mockExams
+  const mockExams: Record<string, MockExamRecord> = {};
+  for (const [key, rawVal] of mockEntries) {
+    if (!allowedPlacements.has(key)) return null;
+    if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) return null;
+    const rec = rawVal as Record<string, unknown>;
+    const tScore = rec.totalScore;
+    const vScore = rec.vocabScore;
+    const gScore = rec.grammarReadingScore;
+    const lScore = rec.listeningScore;
+    if (
+      typeof tScore !== 'number' || !Number.isFinite(tScore) || tScore < 0 || tScore > 180 ||
+      typeof vScore !== 'number' || !Number.isFinite(vScore) || vScore < 0 || vScore > 60 ||
+      typeof gScore !== 'number' || !Number.isFinite(gScore) || gScore < 0 || gScore > 60 ||
+      typeof lScore !== 'number' || !Number.isFinite(lScore) || lScore < 0 || lScore > 60 ||
+      typeof rec.passed !== 'boolean' ||
+      !isSafeIsoTimestamp(rec.completedAt)
+    ) {
+      return null;
+    }
+    mockExams[key] = {
+      totalScore: Math.round(tScore),
+      vocabScore: Math.round(vScore),
+      grammarReadingScore: Math.round(gScore),
+      listeningScore: Math.round(lScore),
+      passed: rec.passed,
+      completedAt: rec.completedAt,
     };
   }
 
@@ -306,6 +346,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     lessonStars,
     unlockedLevels,
     placementPassed,
+    mockExams,
     srsDeck,
     customCards,
     deletedCardIds,

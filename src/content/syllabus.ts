@@ -38,8 +38,8 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~1,000 - 1,050 chữ (+380 mới)',
     targetVocab: '~6,000 từ (+2,100 mới)',
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
-    equivalentScope: 'Chuẩn doanh nghiệp & báo chí Nhật Bản (Shin Kanzen Master N2)',
-    rolloutNote: 'Đang mở 3 Chặng bình luận, công sở & Thực học; tiếp tục mở rộng theo lộ trình cuốn chiếu.',
+    equivalentScope: 'Trọn khung Trung - Cao cấp Doanh nghiệp & Báo chí (Shin Kanzen Master N2)',
+    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ tiếp đầu/tiếp vĩ ngữ Hán tự, kính ngữ B2B, đối chiếu văn bản A/B đến văn học kinh điển.',
   },
   n1: {
     level: 'n1',
@@ -207,38 +207,48 @@ export const SYLLABUS_UNITS: readonly SyllabusUnit[] = [
     scopeSummary: 'Hệ thống động từ ghép trung cấp (申し込む・組み立てる・乗り換える), kỹ thuật quét bảng thông báo 情報検索 và bài luận giao tiếp.',
   },
 
-  // ================= JLPT N2 (3 ACTIVE UNITS + 2 PLANNED SPIRAL UNITS) =================
+  // ================= JLPT N2 (6 COMPLETE SPIRAL UNITS · 18 CHAPTERS) =================
   {
     id: 'n2-u1',
     level: 'n2',
     unitNumber: 1,
-    title: 'Ngôn ngữ học thuật, Ngữ pháp công văn & Nghị luận xã hội',
+    title: 'Ngôn ngữ học thuật, Ngữ pháp công văn & Nghị luận tự động hóa',
     scopeSummary: 'Thuật ngữ Hán Việt trừu tượng, cấu trúc văn viết trang trọng (〜に際して・〜を問わず・〜ざるを得ない) và bài bình luận tự động hóa.',
   },
   {
     id: 'n2-u2',
     level: 'n2',
     unitNumber: 2,
-    title: 'Chữ Hán thẩm định chứng cứ & Kinh điển Khuyến học・Văn chương Taisho',
-    scopeSummary: 'Từ ghép phân tích toàn cục (根拠・把握・柔軟) cùng 2 tác phẩm kinh điển Aozora Bunko của Fukuzawa Yukichi và Akutagawa Ryunosuke.',
+    title: 'Tiếp đầu ngữ / Tiếp vĩ ngữ Hán tự, Biến chuyển tất yếu & Từ đồng nghĩa gần',
+    scopeSummary: 'Hệ thống cấu tạo từ ghép 3 chữ Hán (未・非・〜性・〜率), cấu trúc 〜に伴って・〜かねない và phó từ lập luận N2 (一概に・敢えて・依然).',
   },
   {
     id: 'n2-u3',
     level: 'n2',
     unitNumber: 3,
-    title: 'Nghe hiểu điều phối dự án & Cách nói giảm uyển chuyển nơi công sở',
-    scopeSummary: 'Nhận diện các cụm từ từ chối / trì hoãn khéo léo trong họp doanh nghiệp Nhật (見送る・検討する) và chốt quyết định cuối cùng.',
+    title: 'Chữ Hán thẩm định chứng cứ, Khẳng định bản chất & Tinh thần Thực học Fukuzawa',
+    scopeSummary: 'Từ ghép phân tích toàn cục (根拠・把握・柔軟), mẫu 〜にほかならない・〜ぬきにしては và trích đoạn 『学問のすゝめ』.',
   },
   {
     id: 'n2-u4',
     level: 'n2',
     unitNumber: 4,
-    title: 'Tiếp đầu ngữ / Tiếp vĩ ngữ Hán tự, Từ đồng nghĩa gần & Kính ngữ thương mại',
-    scopeSummary: 'Phân tích sắc thái từ ghép 3-4 chữ Hán, thư tín B2B chuẩn doanh nghiệp Nhật và nhóm cấu trúc hệ quả tất yếu (〜に伴って・〜かねない・〜にほかならない).',
-    plannedTopics: [
-      '380 chữ Hán N2 nhóm Kinh tế, Tài chính, Pháp luật & Sản xuất',
-      'Đọc hiểu so sánh quan điểm 2 văn bản A / B (統合理解 N2)',
-    ],
+    title: 'Chữ Hán Kinh tế - Pháp chế, Lập trường (〜を踏まえて・〜をめぐって) & Văn học Taisho',
+    scopeSummary: 'Thuật ngữ hợp đồng và thị trường (締結・需要・遵守・削減), giới từ nghị luận N2 và truyện ngắn 『蜘蛛の糸』 của Akutagawa Ryunosuke.',
+  },
+  {
+    id: 'n2-u5',
+    level: 'n2',
+    unitNumber: 5,
+    title: 'Thư tín thương mại B2B, Ngữ pháp hành chính & Nghe hiểu điều phối dự án',
+    scopeSummary: 'Ngôn ngữ email đối tác (了承・迅速・検討・添付), mẫu 〜につき・〜ないことには・〜だけのことはある và nghe họp khẩn doanh nghiệp.',
+  },
+  {
+    id: 'n2-u6',
+    level: 'n2',
+    unitNumber: 6,
+    title: 'Quy trình tiên quyết (〜上で・〜次第だ), Đọc đối chiếu A / B (統合理解) & Xã luận N2',
+    scopeSummary: 'Phân biệt 〜た上で vs 〜る上で, 〜次第だ vs 〜次第, kỹ thuật đọc so sánh 2 văn bản A/B chuẩn đề thi N2 và bài xã luận hạ tầng đô thị.',
   },
 
   // ================= JLPT N1 (3 ACTIVE UNITS + 2 PLANNED SPIRAL UNITS) =================

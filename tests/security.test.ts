@@ -47,6 +47,25 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     };
     expect(sanitizeProgressPayload(tamperedStars)).toBeNull();
 
+    // Future-timestamp poisoning (year 2099) is clamped down to authoritative server time
+    const futurePoisoned = structuredClone(base);
+    const fixedNowMs = Date.parse('2026-12-09T10:00:00.000Z');
+    futurePoisoned.updatedAt = '2099-12-31T23:59:59.000Z';
+    futurePoisoned.notes['general'] = {
+      text: 'Ghi chú thử',
+      updatedAt: '2099-12-31T23:59:59.000Z',
+    };
+    futurePoisoned.deletedCardIds = {
+      'kana-a': '2099-12-31T23:59:59.000Z',
+    };
+    futurePoisoned.studyDays = ['2099-12-31'];
+    const clamped = sanitizeProgressPayload(futurePoisoned, fixedNowMs);
+    expect(clamped).not.toBeNull();
+    expect(clamped?.updatedAt).toBe('2026-12-09T10:00:00.000Z');
+    expect(clamped?.notes['general']?.updatedAt).toBe('2026-12-09T10:00:00.000Z');
+    expect(clamped?.deletedCardIds?.['kana-a']).toBe('2026-12-09T10:00:00.000Z');
+    expect(clamped?.studyDays).toEqual(['2026-12-09']);
+
     // Prototype pollution key inside JSON string
     const protoJson = JSON.parse(
       '{"lessonStars":{},"unlockedLevels":{"kana":true,"n5":true},"placementPassed":{},"srsDeck":{},"customCards":[],"notes":{"__proto__":{"text":"x","updatedAt":"2026-12-09T00:00:00.000Z"}},"studyDays":[],"lastLessonId":null,"updatedAt":"2026-12-09T00:00:00.000Z"}'
@@ -113,9 +132,11 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     );
     expect(tooLargeRes.status).toBe(413);
 
-    // Verify CSP & anti-clickjacking headers exist
+    // Verify CSP, HSTS, COOP & anti-clickjacking headers exist
     expect(tooLargeRes.headers.get('X-Frame-Options')).toBe('DENY');
     expect(tooLargeRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(tooLargeRes.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
+    expect(tooLargeRes.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
     expect(tooLargeRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
   });
 
@@ -389,5 +410,30 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
       env
     );
     expect(ownerCleanLogin.status).toBe(200);
+
+    // 6. 65 unverified bot signups across rotating IPs (failing Turnstile) MUST NOT burn reg_global_hourly circuit breaker!
+    for (let b = 1; b <= 65; b++) {
+      const botSpam = await app.request(
+        'http://localhost/api/auth/register',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': `198.18.${Math.floor(b / 3)}.${b}`,
+          },
+          body: JSON.stringify({
+            email: `bot${b}@example.com`,
+            password: 'BotSpamPassword123',
+          }),
+        },
+        env
+      );
+      expect(botSpam.status).toBe(403);
+    }
+
+    const globalBucket = await db.queryFirst<{ hit_count: number }>(
+      "SELECT hit_count FROM rate_limits WHERE bucket_key = 'reg_global_hourly'"
+    );
+    expect(globalBucket?.hit_count ?? 0).toBe(1);
   });
 });

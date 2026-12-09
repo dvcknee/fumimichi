@@ -51,6 +51,7 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [levelFilter, setLevelFilter] = useState<'all' | LevelId>('all');
+  const [page, setPage] = useState<number>(1);
 
   const [selectedReaderId, setSelectedReaderId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState<string>('');
@@ -62,18 +63,26 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
 
   const isAdmin = user?.role === 'admin';
 
-  const reloadDashboard = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await apiFetchAdminDashboard();
-      setReport(data);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Không thể tải Sổ bộ Quản trị.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const reloadDashboard = useCallback(
+    async (override?: { q?: string; level?: 'all' | LevelId; page?: number }) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await apiFetchAdminDashboard({
+          q: override?.q ?? searchQuery,
+          level: override?.level ?? levelFilter,
+          page: override?.page ?? page,
+          pageSize: 50,
+        });
+        setReport(data);
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : 'Không thể tải Sổ bộ Quản trị.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [searchQuery, levelFilter, page]
+  );
 
   useEffect(() => {
     if (!isAdmin) {
@@ -93,9 +102,7 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
         if (cancelled) return;
         setPinConfigured(status.configured);
         setPinVerified(status.verified);
-        if (status.configured && status.verified) {
-          void reloadDashboard();
-        } else if (savedPin && !status.verified) {
+        if (!status.verified && savedPin) {
           saveSessionAdminPin(null);
         }
       })
@@ -113,7 +120,15 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, reloadDashboard]);
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || !pinConfigured || !pinVerified) return;
+    const timer = window.setTimeout(() => {
+      void reloadDashboard();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [isAdmin, pinConfigured, pinVerified, reloadDashboard]);
 
   async function handleInitialOrRotatePin(e: FormEvent) {
     e.preventDefault();
@@ -645,6 +660,35 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                   </tbody>
                 </table>
               </div>
+
+              {report.pagination.totalPages > 1 && (
+                <div className="row-between hairline-top pt-xs">
+                  <span className="text-muted text-xs mono-folio">
+                    Trang {report.pagination.page} / {report.pagination.totalPages} (Tổng{' '}
+                    {report.pagination.totalMatchedReaders} hồ sơ khớp)
+                  </span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={loading || report.pagination.page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Trang trước
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={loading || report.pagination.page >= report.pagination.totalPages}
+                      onClick={() =>
+                        setPage((p) => Math.min(report.pagination.totalPages, p + 1))
+                      }
+                    >
+                      Trang sau
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="paper-sheet stack-md">
@@ -652,8 +696,9 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                 <div>
                   <div className="kicker">読者名簿 · DANH BẠ ĐỘC GIẢ & HỖ TRỢ TÀI KHOẢN</div>
                   <h2 className="title-item mt-xs">
-                    Tra cứu hồ sơ, đặt lại mật khẩu và quản lý phiên ({filteredReaders.length}/
-                    {report.readers.length})
+                    Tra cứu hồ sơ, đặt lại mật khẩu và quản lý phiên (
+                    {report.pagination.totalMatchedReaders} kết quả · Trang {report.pagination.page}
+                    /{report.pagination.totalPages})
                   </h2>
                 </div>
               </div>
@@ -668,7 +713,10 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                     className="input"
                     type="search"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setPage(1);
+                    }}
                   />
                 </div>
                 <div className="field">
@@ -677,7 +725,10 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                     id="admin-level-filter"
                     className="input"
                     value={levelFilter}
-                    onChange={(e) => setLevelFilter(e.target.value as 'all' | LevelId)}
+                    onChange={(e) => {
+                      setLevelFilter(e.target.value as 'all' | LevelId);
+                      setPage(1);
+                    }}
                   >
                     <option value="all">Tất cả các bậc (Kana - N1)</option>
                     <option value="kana">Quyển 零 · Kana</option>
@@ -873,6 +924,35 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                   </tbody>
                 </table>
               </div>
+
+              {report.pagination.totalPages > 1 && (
+                <div className="row-between hairline-top pt-xs">
+                  <span className="text-muted text-xs mono-folio">
+                    Trang {report.pagination.page} / {report.pagination.totalPages} (Tổng{' '}
+                    {report.pagination.totalMatchedReaders} hồ sơ khớp)
+                  </span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={loading || report.pagination.page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Trang trước
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={loading || report.pagination.page >= report.pagination.totalPages}
+                      onClick={() =>
+                        setPage((p) => Math.min(report.pagination.totalPages, p + 1))
+                      }
+                    >
+                      Trang sau
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
           </>
         )}

@@ -91,6 +91,9 @@ describe('Mastery Analytics & Anki/Excel TSV Deck Exporter', () => {
     expect(sanitizeTsvCell('+SUM(A1:A2)')).toBe("'+SUM(A1:A2)");
     expect(sanitizeTsvCell('-2+3')).toBe("'-2+3");
     expect(sanitizeTsvCell('@IMPORTXML()')).toBe("'@IMPORTXML()");
+    expect(sanitizeTsvCell('\u200B=HYPERLINK("http://evil")')).toBe('\'=HYPERLINK("http://evil")');
+    expect(sanitizeTsvCell('\uFEFF|cmd /c calc')).toBe("'|cmd /c calc");
+    expect(sanitizeTsvCell('%APPDATA%')).toBe("'%APPDATA%");
     expect(sanitizeTsvCell('食べる\t\nごはん')).toBe('食べる ごはん');
 
     const tsv = buildSrsAnkiTsv(

@@ -3,12 +3,13 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { LESSON_OUTLINES } from '../content/manifest';
 import {
   buildAdminDashboardReport,
+  computeProgressCompactSummary,
   type AdminRawUserRow,
   type UserRole,
 } from '../domain/admin_stats';
 import { createEmptyProgress, mergeProgressStates } from '../domain/progress';
 import { sanitizeProgressPayload } from '../domain/schema';
-import type { UserProgressState } from '../domain/types';
+import { LEVEL_ORDER, type LevelId, type UserProgressState } from '../domain/types';
 import {
   generateSaltHex,
   generateSessionToken,
@@ -67,7 +68,8 @@ interface AdminJoinRow {
   display_name: string;
   role: string;
   created_at: string;
-  payload_json: string | null;
+  summary_json: string | null;
+  legacy_payload_json: string | null;
   progress_updated_at: string | null;
   active_sessions: number;
 }
@@ -101,8 +103,12 @@ const DUMMY_SALT_HEX = '0123456789abcdef0123456789abcdef';
 const DUMMY_HASH_HEX = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918';
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy':
@@ -298,7 +304,13 @@ async function verifyAdminStepUpGate(
     'SELECT pin_hash, pin_salt, updated_at FROM admin_security WHERE singleton_id = 1'
   );
   if (!row) {
-    return { allowed: true };
+    // Fail-closed: block every /api/admin/dashboard and /api/admin/users/* call until owner sets 2nd-factor PIN
+    return {
+      allowed: false,
+      status: 403,
+      code: 'ADMIN_PIN_SETUP_REQUIRED',
+      error: 'Cần thiết lập Mã khóa ấn Quản trị lớp 2 trước khi truy cập Sổ bộ Quản trị.',
+    };
   }
 
   const candidate = typeof rawPinHeader === 'string' ? rawPinHeader : '';
@@ -442,21 +454,24 @@ async function loadOrInitUserProgress(
   userId: string,
   nowIso: string
 ): Promise<UserProgressState> {
+  const nowMs = Date.parse(nowIso);
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
   const row = await db.queryFirst<ProgressRow>(
     'SELECT payload_json, updated_at FROM user_progress WHERE user_id = ?',
     [userId]
   );
   if (!row) {
     const empty = createEmptyProgress(nowIso);
+    const summary = computeProgressCompactSummary(empty, LESSON_OUTLINES);
     await db.execute(
-      'INSERT INTO user_progress (user_id, payload_json, updated_at) VALUES (?, ?, ?)',
-      [userId, JSON.stringify(empty), nowIso]
+      'INSERT INTO user_progress (user_id, payload_json, summary_json, updated_at) VALUES (?, ?, ?, ?)',
+      [userId, JSON.stringify(empty), JSON.stringify(summary), nowIso]
     );
     return empty;
   }
   try {
     const parsed: unknown = JSON.parse(row.payload_json);
-    const clean = sanitizeProgressPayload(parsed);
+    const clean = sanitizeProgressPayload(parsed, safeNowMs);
     if (clean) {
       return clean;
     }
@@ -472,13 +487,15 @@ async function saveUserProgress(
   progress: UserProgressState,
   nowIso: string
 ): Promise<void> {
+  const summary = computeProgressCompactSummary(progress, LESSON_OUTLINES);
   await db.execute(
-    `INSERT INTO user_progress (user_id, payload_json, updated_at)
-     VALUES (?, ?, ?)
+    `INSERT INTO user_progress (user_id, payload_json, summary_json, updated_at)
+     VALUES (?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        payload_json = excluded.payload_json,
+       summary_json = excluded.summary_json,
        updated_at = excluded.updated_at`,
-    [userId, JSON.stringify(progress), nowIso]
+    [userId, JSON.stringify(progress), JSON.stringify(summary), nowIso]
   );
 }
 
@@ -516,11 +533,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         }
       }
 
-      if (c.req.path !== '/api/auth/logout') {
-        const contentType = c.req.header('content-type') ?? '';
-        if (!contentType.toLowerCase().includes('application/json')) {
-          return c.json({ error: 'Định dạng yêu cầu bắt buộc là application/json.' }, 415);
-        }
+      const contentType = c.req.header('content-type') ?? '';
+      if (!contentType.toLowerCase().includes('application/json')) {
+        return c.json({ error: 'Định dạng yêu cầu bắt buộc là application/json.' }, 415);
       }
     }
     return next();
@@ -537,21 +552,6 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ error: 'Quá nhiều lượt tạo tài khoản. Vui lòng thử lại sau ít phút.' }, 429);
     }
 
-    const globalRl = await checkAndConsumeRateLimit(
-      c.env.DB,
-      'reg_global_hourly',
-      60,
-      60 * 60 * 1000,
-      nowMs
-    );
-    if (!globalRl.allowed) {
-      c.header('Retry-After', String(globalRl.retryAfterSec));
-      return c.json(
-        { error: 'Hệ thống đang tạm giới hạn mở hồ sơ mới do lưu lượng đột biến. Vui lòng thử lại sau.' },
-        429
-      );
-    }
-
     try {
       const body = await readBoundedJson<{
         email?: unknown;
@@ -560,16 +560,6 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         guestProgress?: unknown;
         'cf-turnstile-response'?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
-
-      const tsCheck = await verifyTurnstileIfConfigured(
-        c.env,
-        body['cf-turnstile-response'],
-        'signup',
-        clientIp
-      );
-      if (!tsCheck.ok) {
-        return c.json({ error: tsCheck.error ?? 'Xác thực chống bot chưa thành công.' }, 403);
-      }
 
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       const password = typeof body.password === 'string' ? body.password : '';
@@ -581,6 +571,32 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
       if (password.length < 8 || password.length > 128) {
         return c.json({ error: 'Mật khẩu cần từ 8 đến 128 ký tự.' }, 400);
+      }
+
+      const tsCheck = await verifyTurnstileIfConfigured(
+        c.env,
+        body['cf-turnstile-response'],
+        'signup',
+        clientIp
+      );
+      if (!tsCheck.ok) {
+        return c.json({ error: tsCheck.error ?? 'Xác thực chống bot chưa thành công.' }, 403);
+      }
+
+      // Global circuit breaker runs ONLY AFTER input validation + Turnstile verification succeed
+      const globalRl = await checkAndConsumeRateLimit(
+        c.env.DB,
+        'reg_global_hourly',
+        60,
+        60 * 60 * 1000,
+        nowMs
+      );
+      if (!globalRl.allowed) {
+        c.header('Retry-After', String(globalRl.retryAfterSec));
+        return c.json(
+          { error: 'Hệ thống đang tạm giới hạn mở hồ sơ mới do lưu lượng đột biến. Vui lòng thử lại sau.' },
+          429
+        );
       }
 
       const existing = await c.env.DB.queryFirst<{ id: string }>(
@@ -606,7 +622,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
       let initialProgress = createEmptyProgress(nowIso);
       if (body.guestProgress !== undefined) {
-        const cleanGuest = sanitizeProgressPayload(body.guestProgress);
+        const cleanGuest = sanitizeProgressPayload(body.guestProgress, nowMs);
         if (cleanGuest) {
           initialProgress = mergeProgressStates(cleanGuest, initialProgress, nowIso);
         }
@@ -735,7 +751,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       const nowIso = new Date(nowMs).toISOString();
       let progress = await loadOrInitUserProgress(c.env.DB, row.id, nowIso);
       if (body.guestProgress !== undefined) {
-        const cleanGuest = sanitizeProgressPayload(body.guestProgress);
+        const cleanGuest = sanitizeProgressPayload(body.guestProgress, nowMs);
         if (cleanGuest) {
           progress = mergeProgressStates(cleanGuest, progress, nowIso);
           await saveUserProgress(c.env.DB, row.id, progress, nowIso);
@@ -810,7 +826,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     try {
       const body = await readBoundedJson<{ progress?: unknown }>(c.req.raw, SYNC_BODY_MAX_BYTES);
-      const sanitizedIncoming = sanitizeProgressPayload(body.progress);
+      const sanitizedIncoming = sanitizeProgressPayload(body.progress, nowMs);
       if (!sanitizedIncoming) {
         return c.json({ error: 'Dữ liệu tiến độ gửi lên không hợp lệ hoặc vượt quá giới hạn trường.' }, 400);
       }
@@ -955,6 +971,18 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         `admin_pin_try:${adminUser.id}`,
       ]);
 
+      // Evict all other sessions of this admin account and rotate cookie on current browser
+      await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [adminUser.id]);
+      const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs);
+      const isSecure = new URL(c.req.url).protocol === 'https:';
+      setCookie(c, SESSION_COOKIE_NAME, rotated, {
+        httpOnly: true,
+        sameSite: 'Lax',
+        secure: isSecure,
+        path: '/',
+        maxAge: Math.floor(SESSION_TTL_MS / 1000),
+      });
+
       return c.json({ ok: true, updatedAt: nowIso });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
@@ -998,27 +1026,66 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     const rows = await c.env.DB.queryAll<AdminJoinRow>(
       `SELECT u.id, u.email, u.display_name, u.role, u.created_at,
-              p.payload_json, p.updated_at AS progress_updated_at,
+              p.summary_json,
+              CASE WHEN p.summary_json IS NULL THEN p.payload_json ELSE NULL END AS legacy_payload_json,
+              p.updated_at AS progress_updated_at,
               (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions
        FROM users u
        LEFT JOIN user_progress p ON p.user_id = u.id
        ORDER BY u.created_at DESC
-       LIMIT 500`,
+       LIMIT 10000`,
       [nowIso]
     );
 
-    const mapped: AdminRawUserRow[] = rows.map((r) => ({
-      id: r.id,
-      email: r.email,
-      displayName: r.display_name,
-      role: adminAllowlist.has(r.email.toLowerCase()) ? 'admin' : normalizeUserRole(r.role),
-      createdAt: r.created_at,
-      payloadJson: r.payload_json ?? null,
-      progressUpdatedAt: r.progress_updated_at ?? null,
-      activeSessions: Number(r.active_sessions ?? 0),
-    }));
+    const mapped: AdminRawUserRow[] = [];
+    for (const r of rows) {
+      let summaryJson = r.summary_json ?? null;
+      if (!summaryJson && r.legacy_payload_json) {
+        try {
+          const parsed: unknown = JSON.parse(r.legacy_payload_json);
+          const clean = sanitizeProgressPayload(parsed, nowMs);
+          if (clean) {
+            const backfilled = JSON.stringify(
+              computeProgressCompactSummary(clean, LESSON_OUTLINES)
+            );
+            summaryJson = backfilled;
+            await c.env.DB.execute(
+              'UPDATE user_progress SET summary_json = ? WHERE user_id = ?',
+              [backfilled, r.id]
+            );
+          }
+        } catch {
+          // Leave summaryJson null to fall back cleanly to empty progress
+        }
+      }
+      mapped.push({
+        id: r.id,
+        email: r.email,
+        displayName: r.display_name,
+        role: adminAllowlist.has(r.email.toLowerCase()) ? 'admin' : normalizeUserRole(r.role),
+        createdAt: r.created_at,
+        summaryJson,
+        payloadJson: null,
+        progressUpdatedAt: r.progress_updated_at ?? null,
+        activeSessions: Number(r.active_sessions ?? 0),
+      });
+    }
 
-    const report = buildAdminDashboardReport(mapped, LESSON_OUTLINES, nowIso);
+    const searchQuery = (c.req.query('q') ?? '').slice(0, 120);
+    const rawLevel = c.req.query('level') ?? 'all';
+    const levelFilter: 'all' | LevelId =
+      rawLevel !== 'all' && (LEVEL_ORDER as readonly string[]).includes(rawLevel)
+        ? (rawLevel as LevelId)
+        : 'all';
+    const page = Number.parseInt(c.req.query('page') ?? '1', 10);
+    const pageSize = Number.parseInt(c.req.query('pageSize') ?? '50', 10);
+
+    const report = buildAdminDashboardReport(mapped, LESSON_OUTLINES, nowIso, {
+      searchQuery,
+      levelFilter,
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 50,
+    });
     return c.json(report);
   });
 

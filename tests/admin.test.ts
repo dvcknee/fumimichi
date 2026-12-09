@@ -107,10 +107,39 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(spamReg.status).toBe(201);
     const spamBody = (await spamReg.json()) as { user: { id: string } };
 
-    // 4. Admin fetches /api/admin/dashboard
-    const dashRes = await app.request(
+    // 4. Before initial Step-Up PIN setup, /api/admin/dashboard is strictly Fail-Closed -> 403 ADMIN_PIN_SETUP_REQUIRED
+    const prePinDash = await app.request(
       'http://localhost/api/admin/dashboard',
       { headers: { Cookie: adminCookie } },
+      envWithAdmin
+    );
+    expect(prePinDash.status).toBe(403);
+    expect(((await prePinDash.json()) as { code: string }).code).toBe('ADMIN_PIN_SETUP_REQUIRED');
+
+    const pinInitRes = await app.request(
+      'http://localhost/api/admin/pin-setup',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          currentAccountPassword: 'ownerSecurePassword99',
+          newPin: 'OwnerSeal#88',
+        }),
+      },
+      envWithAdmin
+    );
+    expect(pinInitRes.status).toBe(200);
+    const activeAdminCookie = extractSessionCookie(pinInitRes);
+
+    // Admin fetches /api/admin/dashboard using rotated session + Step-Up PIN
+    const dashRes = await app.request(
+      'http://localhost/api/admin/dashboard',
+      {
+        headers: {
+          Cookie: activeAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
+        },
+      },
       envWithAdmin
     );
     expect(dashRes.status).toBe(200);
@@ -137,6 +166,24 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(dash.overview.volumeFunnel.find((v) => v.level === 'kana')?.startedCount).toBe(1);
     expect(dash.overview.volumeFunnel.find((v) => v.level === 'n5')?.startedCount).toBe(1);
 
+    // Server-side search & pagination via precomputed summary_json
+    const searchDashRes = await app.request(
+      'http://localhost/api/admin/dashboard?q=hocvien&page=1&pageSize=10',
+      {
+        headers: {
+          Cookie: activeAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
+        },
+      },
+      envWithAdmin
+    );
+    const searchDash = (await searchDashRes.json()) as {
+      readers: Array<{ email: string }>;
+      pagination: { totalMatchedReaders: number; page: number };
+    };
+    expect(searchDash.pagination.totalMatchedReaders).toBe(1);
+    expect(searchDash.readers[0]?.email).toBe('hocvien@example.com');
+
     // 5. Admin resets learner's forgotten password -> revokes old session & allows new login
     const resetRes = await app.request(
       `http://localhost/api/admin/users/${learnerBody.user.id}/reset-password`,
@@ -144,7 +191,8 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Cookie: adminCookie,
+          Cookie: activeAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
         body: JSON.stringify({ newPassword: 'freshSupportPassword88' }),
       },
@@ -191,7 +239,8 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Cookie: adminCookie,
+          Cookie: activeAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
         body: JSON.stringify({ confirmEmail: 'test-spam@example.com' }),
       },
@@ -201,7 +250,12 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
 
     const dashAfter = await app.request(
       'http://localhost/api/admin/dashboard',
-      { headers: { Cookie: adminCookie } },
+      {
+        headers: {
+          Cookie: activeAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
+        },
+      },
       envWithAdmin
     );
     const dashAfterBody = (await dashAfter.json()) as { overview: { totalUsers: number } };
@@ -267,16 +321,34 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       },
       env
     );
-    const adminCookie = extractSessionCookie(adminReg);
+    const adminCookie0 = extractSessionCookie(adminReg);
     const adminBody = (await adminReg.json()) as { user: { id: string; role: string } };
     expect(adminBody.user.role).toBe('admin');
+
+    const adminPinSetup = await app.request(
+      'http://localhost/api/admin/pin-setup',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie0 },
+        body: JSON.stringify({
+          currentAccountPassword: 'realOwnerPassword99',
+          newPin: 'GuardPin#77',
+        }),
+      },
+      env
+    );
+    const adminCookie = extractSessionCookie(adminPinSetup);
 
     // Weak reset password (< 8 chars) -> 400
     const weakReset = await app.request(
       `http://localhost/api/admin/users/${intruderBody.user.id}/reset-password`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: adminCookie,
+          'X-Fumimichi-Admin-Pin': 'GuardPin#77',
+        },
         body: JSON.stringify({ newPassword: '123' }),
       },
       env
@@ -288,7 +360,11 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       `http://localhost/api/admin/users/${intruderBody.user.id}/delete`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: adminCookie,
+          'X-Fumimichi-Admin-Pin': 'GuardPin#77',
+        },
         body: JSON.stringify({ confirmEmail: 'typo@example.com' }),
       },
       env
@@ -300,7 +376,11 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       `http://localhost/api/admin/users/${adminBody.user.id}/delete`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: adminCookie,
+          'X-Fumimichi-Admin-Pin': 'GuardPin#77',
+        },
         body: JSON.stringify({ confirmEmail: 'owner-admin@example.com' }),
       },
       env
@@ -363,11 +443,20 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       env
     );
     expect(okSetup.status).toBe(200);
+    const rotatedAdminCookie = extractSessionCookie(okSetup);
+
+    // Setting/rotating PIN immediately evicts the older admin session cookie (Finding #5b)
+    const oldSessionCheck = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { Cookie: adminCookie } },
+      env
+    );
+    expect(((await oldSessionCheck.json()) as { user: null }).user).toBeNull();
 
     // 3. Once configured, /api/admin/dashboard WITHOUT X-Fumimichi-Admin-Pin is strictly blocked -> 403
     const noPinDash = await app.request(
       'http://localhost/api/admin/dashboard',
-      { headers: { Cookie: adminCookie } },
+      { headers: { Cookie: rotatedAdminCookie } },
       env
     );
     expect(noPinDash.status).toBe(403);
@@ -377,7 +466,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       'http://localhost/api/admin/pin-setup',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        headers: { 'Content-Type': 'application/json', Cookie: rotatedAdminCookie },
         body: JSON.stringify({
           currentAccountPassword: 'OwnerAccountPassword99',
           newPin: 'AttackerPin999',
@@ -392,7 +481,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       'http://localhost/api/admin/dashboard',
       {
         headers: {
-          Cookie: adminCookie,
+          Cookie: rotatedAdminCookie,
           'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
         },
       },
@@ -406,7 +495,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         'http://localhost/api/admin/dashboard',
         {
           headers: {
-            Cookie: adminCookie,
+            Cookie: rotatedAdminCookie,
             'X-Fumimichi-Admin-Pin': `WrongPinGuess${i}`,
           },
         },
@@ -419,7 +508,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       'http://localhost/api/admin/dashboard',
       {
         headers: {
-          Cookie: adminCookie,
+          Cookie: rotatedAdminCookie,
           'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
         },
       },

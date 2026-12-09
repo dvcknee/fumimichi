@@ -102,10 +102,21 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
     expect(meBody.user?.email).toBe('learner@example.com');
     expect(meBody.progress.unlockedLevels.n4).toBe(true);
 
-    // Logout Device A -> session invalidated
-    await app.request(
+    // Logout Device A -> form POST without application/json is rejected (415 Logout CSRF guard), JSON POST invalidates session
+    const formLogoutAttempt = await app.request(
       'http://localhost/api/auth/logout',
       { method: 'POST', headers: { Cookie: cookieA } },
+      { DB: db }
+    );
+    expect(formLogoutAttempt.status).toBe(415);
+
+    await app.request(
+      'http://localhost/api/auth/logout',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        body: '{}',
+      },
       { DB: db }
     );
     const afterLogoutMe = await app.request(

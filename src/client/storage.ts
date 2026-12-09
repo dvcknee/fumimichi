@@ -171,7 +171,12 @@ export async function apiAuthSubmit(
 }
 
 export async function apiLogout(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  await fetch('/api/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
 }
 
 export async function apiSyncProgress(progress: UserProgressState): Promise<UserProgressState> {
@@ -225,8 +230,20 @@ export async function apiSetupAdminPin(payload: {
   }
 }
 
-export async function apiFetchAdminDashboard(): Promise<AdminDashboardReport> {
-  const res = await fetch('/api/admin/dashboard', {
+export async function apiFetchAdminDashboard(params?: {
+  q?: string;
+  level?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<AdminDashboardReport> {
+  const qs = new URLSearchParams();
+  if (params?.q && params.q.trim()) qs.set('q', params.q.trim());
+  if (params?.level && params.level !== 'all') qs.set('level', params.level);
+  if (params?.page && params.page > 1) qs.set('page', String(params.page));
+  if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
+  const querySuffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  const res = await fetch(`/api/admin/dashboard${querySuffix}`, {
     credentials: 'include',
     headers: buildAdminHeaders(false),
   });

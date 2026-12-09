@@ -45,10 +45,14 @@ export interface SrsExportCardRow {
   box: number;
 }
 
-const FORMULA_TRIGGER_REGEX = /^[=+\-@]/;
+const FORMULA_TRIGGER_REGEX = /^[=+\-@|%]/;
+const INVISIBLE_OR_CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u2028-\u202F\uFEFF]/g;
 
 export function sanitizeTsvCell(raw: string): string {
-  const flattened = raw.replace(/[\t\r\n]+/g, ' ').trim();
+  const flattened = raw
+    .replace(INVISIBLE_OR_CONTROL_CHARS_REGEX, '')
+    .replace(/[\t\r\n\u00A0]+/g, ' ')
+    .trim();
   if (!flattened) {
     return '';
   }

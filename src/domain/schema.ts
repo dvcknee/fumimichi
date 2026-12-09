@@ -15,9 +15,43 @@ import {
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const LESSON_ID_REGEX = /^[a-z0-9-]{2,48}$/;
 const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_VALID_EPOCH_MS = Date.parse('2020-01-01T00:00:00.000Z');
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+const MAX_SRS_DUE_HORIZON_MS = 400 * 24 * 60 * 60 * 1000;
 
 function isSafeIsoTimestamp(val: unknown): val is string {
-  return typeof val === 'string' && val.length <= 40 && !Number.isNaN(Date.parse(val));
+  if (typeof val !== 'string' || val.length > 40) return false;
+  const ms = Date.parse(val);
+  return Number.isFinite(ms) && ms >= MIN_VALID_EPOCH_MS;
+}
+
+/**
+ * Clamps future-poisoned historical timestamps (e.g. year 2099) down to authoritative server time
+ * so Last-Write-Wins merges and Admin activity metrics cannot be permanently poisoned,
+ * while gracefully accepting devices whose local system clock is slightly ahead.
+ */
+function clampHistoricalIso(iso: string, nowMs: number): string {
+  const ms = Date.parse(iso);
+  if (ms > nowMs + MAX_CLOCK_SKEW_MS) {
+    return new Date(nowMs).toISOString();
+  }
+  return iso;
+}
+
+function clampSrsDueIso(iso: string, nowMs: number): string {
+  const ms = Date.parse(iso);
+  if (ms > nowMs + MAX_SRS_DUE_HORIZON_MS) {
+    return new Date(nowMs + 365 * 24 * 60 * 60 * 1000).toISOString();
+  }
+  return iso;
+}
+
+function formatUtcYmd(ms: number): string {
+  const d = new Date(ms);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function isSafeMapKey(key: string, maxLen: number = 80): boolean {
@@ -140,7 +174,10 @@ export function validateCurriculumBundle(bundle: CurriculumBundle): { valid: boo
   return { valid: errors.length === 0, errors };
 }
 
-export function sanitizeProgressPayload(input: unknown): UserProgressState | null {
+export function sanitizeProgressPayload(
+  input: unknown,
+  nowMs: number = Date.now()
+): UserProgressState | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const obj = input as Record<string, unknown>;
 
@@ -213,7 +250,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     lessonStars[key] = {
       stars: rec.stars,
       bestScore: Math.round(rec.bestScore),
-      updatedAt: rec.updatedAt,
+      updatedAt: clampHistoricalIso(rec.updatedAt, nowMs),
     };
   }
 
@@ -239,7 +276,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     if (!isSafeIsoTimestamp(rec.passedAt)) return null;
     placementPassed[key] = {
       score: Math.round(rec.score),
-      passedAt: rec.passedAt,
+      passedAt: clampHistoricalIso(rec.passedAt, nowMs),
     };
   }
 
@@ -269,7 +306,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
       grammarReadingScore: Math.round(gScore),
       listeningScore: Math.round(lScore),
       passed: rec.passed,
-      completedAt: rec.completedAt,
+      completedAt: clampHistoricalIso(rec.completedAt, nowMs),
     };
   }
 
@@ -310,7 +347,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
       bestAccuracyPercent: Math.round(rec.bestAccuracyPercent),
       bestDurationSec: rec.bestDurationSec,
       bestSeal: rec.bestSeal,
-      completedAt: rec.completedAt,
+      completedAt: clampHistoricalIso(rec.completedAt, nowMs),
     };
   }
 
@@ -338,9 +375,9 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
       cardId: rec.cardId,
       box: rec.box,
       intervalDays: rec.intervalDays,
-      dueAt: rec.dueAt,
+      dueAt: clampSrsDueIso(rec.dueAt, nowMs),
       lapses: rec.lapses,
-      lastReviewedAt: rec.lastReviewedAt,
+      lastReviewedAt: clampHistoricalIso(rec.lastReviewedAt, nowMs),
     };
   }
 
@@ -361,7 +398,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
       reading: c.reading,
       meaningVi: c.meaningVi,
       examplePlain: c.examplePlain,
-      createdAt: c.createdAt,
+      createdAt: clampHistoricalIso(c.createdAt, nowMs),
     });
   }
 
@@ -369,7 +406,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
   const deletedCardIds: Record<string, string> = {};
   for (const [key, rawTs] of deletedEntries) {
     if (!isSafeMapKey(key, 80) || !isSafeIsoTimestamp(rawTs)) return null;
-    deletedCardIds[key] = rawTs;
+    deletedCardIds[key] = clampHistoricalIso(rawTs, nowMs);
   }
 
   // 6. Reconstruct notes (strict 4000-char cap per note against DB bloat)
@@ -382,15 +419,19 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     if (!isSafeIsoTimestamp(n.updatedAt)) return null;
     notes[key] = {
       text: n.text,
-      updatedAt: n.updatedAt,
+      updatedAt: clampHistoricalIso(n.updatedAt, nowMs),
     };
   }
 
-  // 7. Reconstruct studyDays
+  // 7. Reconstruct studyDays (reject impossible dates & clamp future years to authoritative today)
+  const maxAllowedDayMs = nowMs + 24 * 60 * 60 * 1000;
+  const authoritativeTodayYmd = formatUtcYmd(nowMs);
   const studyDaySet = new Set<string>();
   for (const d of obj.studyDays) {
     if (typeof d !== 'string' || !YMD_REGEX.test(d)) return null;
-    studyDaySet.add(d);
+    const dayMs = Date.parse(`${d}T00:00:00.000Z`);
+    if (!Number.isFinite(dayMs) || dayMs < MIN_VALID_EPOCH_MS) return null;
+    studyDaySet.add(dayMs > maxAllowedDayMs ? authoritativeTodayYmd : d);
   }
 
   return {
@@ -405,7 +446,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     notes,
     studyDays: Array.from(studyDaySet).sort(),
     lastLessonId: obj.lastLessonId as string | null,
-    updatedAt: obj.updatedAt,
+    updatedAt: clampHistoricalIso(obj.updatedAt, nowMs),
   };
 }
 

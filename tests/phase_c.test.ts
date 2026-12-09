@@ -17,7 +17,16 @@ const SAMPLE_BATCH_PATH = path.resolve(__dirname, '..', 'data', 'open-lexicon-sa
 describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe License Gate', () => {
   it('loads individual JLPT volumes on demand including Aozora Bunko literary chapters (happy path)', async () => {
     const kanaVolume = await loadVolumeLessons('kana');
-    expect(kanaVolume.map((l) => l.id)).toEqual(['kana-01', 'kana-02', 'kana-03', 'kana-04', 'kana-05']);
+    expect(kanaVolume.map((l) => l.id)).toEqual([
+      'kana-01',
+      'kana-03',
+      'kana-04',
+      'kana-02',
+      'kana-06',
+      'kana-07',
+      'kana-05',
+      'kana-08',
+    ]);
 
     const chart = await loadKanaChartModule();
     expect(chart.SEION_ROWS).toHaveLength(10);
@@ -44,7 +53,7 @@ describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe
     expect(unknown).toBeNull();
 
     const totalPreloaded = await preloadAllOfflineVolumes();
-    expect(totalPreloaded).toBe(40);
+    expect(totalPreloaded).toBe(56);
 
     const swSource = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'sw.js'), 'utf8');
     expect(swSource).toContain("url.pathname.startsWith('/api/')");

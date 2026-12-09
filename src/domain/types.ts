@@ -101,6 +101,7 @@ export interface LessonOutline {
   id: string;
   level: LevelId;
   order: number;
+  unitId?: string;
   kind: LessonKind;
   title: string;
   summary: string;
@@ -112,6 +113,7 @@ export interface Lesson {
   id: string;
   level: LevelId;
   order: number;
+  unitId?: string;
   kind: LessonKind;
   title: string;
   summary: string;
@@ -121,6 +123,25 @@ export interface Lesson {
   reading?: ReadingPassage;
   listening?: ListeningPassage;
   quiz: QuizQuestion[];
+}
+
+export interface LevelBenchmark {
+  level: LevelId;
+  targetKanji: string;
+  targetVocab: string;
+  targetGrammar: string;
+  studyHoursVi: string;
+  equivalentScope: string;
+  rolloutNote: string;
+}
+
+export interface SyllabusUnit {
+  id: string;
+  level: LevelId;
+  unitNumber: number;
+  title: string;
+  scopeSummary: string;
+  plannedTopics?: string[];
 }
 
 export type MockExamLevelId = Exclude<LevelId, 'kana'>;

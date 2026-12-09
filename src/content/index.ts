@@ -6,6 +6,12 @@ export {
 } from './manifest';
 
 export {
+  getUnitsForLevel,
+  LEVEL_BENCHMARKS,
+  SYLLABUS_UNITS,
+} from './syllabus';
+
+export {
   loadAllCourseCards,
   loadAllLessons,
   loadAllVolumesBundle,

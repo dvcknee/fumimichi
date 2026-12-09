@@ -1,4 +1,10 @@
-import { LESSON_OUTLINES, LEVEL_METAS, PLACEMENT_TESTS } from '../../content/index';
+import {
+  getUnitsForLevel,
+  LESSON_OUTLINES,
+  LEVEL_BENCHMARKS,
+  LEVEL_METAS,
+  PLACEMENT_TESTS,
+} from '../../content/index';
 import { isLessonUnlocked } from '../../domain/progress';
 import type {
   LessonKind,
@@ -48,7 +54,16 @@ const RUBRIC_KANJI: Record<LessonKind, string> = {
   listening: '聴解 · NGHE HIỂU',
 };
 
-const CHAPTER_KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const KANJI_DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+function formatJapaneseNumeral(num: number): string {
+  if (num <= 0 || num >= 100) return String(num);
+  if (num < 10) return KANJI_DIGITS[num];
+  const tens = Math.floor(num / 10);
+  const ones = num % 10;
+  const tensPrefix = tens === 1 ? '十' : `${KANJI_DIGITS[tens]}十`;
+  return `${tensPrefix}${KANJI_DIGITS[ones]}`;
+}
 
 export function RoadmapView({
   selectedLevel,
@@ -61,13 +76,114 @@ export function RoadmapView({
   onOpenMockExam,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
-  const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort((a, b) => a.order - b.order);
+  const benchmark = LEVEL_BENCHMARKS[selectedLevel];
+  const units = getUnitsForLevel(selectedLevel);
+  const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort(
+    (a, b) => a.order - b.order
+  );
+  const indexById = new Map<string, number>(lessons.map((l, i) => [l.id, i]));
+  const stampedInVolume = lessons.filter(
+    (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+  ).length;
+  const totalCardsInVolume = lessons.reduce((acc, l) => acc + l.cardCount, 0);
+
+  const activeUnitGroups = units
+    .map((unit) => ({
+      unit,
+      unitLessons: lessons.filter((l) => l.unitId === unit.id),
+    }))
+    .filter((g) => g.unitLessons.length > 0);
+
+  const plannedUnits = units.filter(
+    (unit) => !lessons.some((l) => l.unitId === unit.id)
+  );
+
   const levelUnlocked = progress.unlockedLevels[selectedLevel];
   const placement =
     selectedLevel === 'kana'
       ? undefined
       : PLACEMENT_TESTS.find((t) => t.level === selectedLevel);
   const placementRecord = progress.placementPassed[selectedLevel];
+
+  function renderLessonRow(lesson: LessonOutline) {
+    const unlocked = isLessonUnlocked(lesson, lessons, progress);
+    const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
+    const globalIdx = indexById.get(lesson.id) ?? lesson.order - 1;
+    const chapterChar = formatJapaneseNumeral(globalIdx + 1);
+
+    return (
+      <article key={lesson.id} className="toc-row">
+        <div className={`toc-numeral ${unlocked ? '' : 'locked'}`}>
+          {unlocked ? chapterChar : <IconLock size={15} />}
+        </div>
+
+        <div className="stack-sm">
+          <div className="row-wrap">
+            <span className="rubric-tag">{RUBRIC_KANJI[lesson.kind]}</span>
+            <span className="mono-folio text-muted text-xs">
+              +{lesson.xpReward} XP
+            </span>
+          </div>
+
+          <h3 className="title-item">{lesson.title}</h3>
+          <p className="text-muted prose-measure text-sm">
+            {lesson.summary}
+          </p>
+
+          <div className="chapter-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!unlocked}
+              onClick={() => onOpenLesson(lesson, 'learn')}
+            >
+              {lesson.cardCount > 0
+                ? `Mở sổ thẻ (${lesson.cardCount} mục)`
+                : lesson.kind === 'listening'
+                  ? 'Mở bài luyện nghe'
+                  : 'Mở trang bài đọc'}
+            </button>
+            <button
+              type="button"
+              className="link-action"
+              disabled={!unlocked}
+              onClick={() => onOpenLesson(lesson, 'quiz', 1)}
+            >
+              Khảo thí ấn 可 (80%)
+            </button>
+            <button
+              type="button"
+              className="link-action"
+              disabled={!unlocked}
+              onClick={() => onOpenLesson(lesson, 'quiz', 2)}
+            >
+              Ấn 良 (85%)
+            </button>
+            <button
+              type="button"
+              className="link-action"
+              disabled={!unlocked}
+              onClick={() => onOpenLesson(lesson, 'quiz', 3)}
+            >
+              Ấn 極 (100%)
+            </button>
+          </div>
+
+          {!unlocked && (
+            <div className="text-muted text-xs">
+              {levelUnlocked
+                ? 'Đạt tối thiểu ấn 可 (80%) ở bài đứng trước để đọc tiếp bài này.'
+                : 'Hoàn thành quyển trước hoặc làm bài thi vượt cấp ở khung phía trên.'}
+            </div>
+          )}
+        </div>
+
+        <div className="toc-actions-col">
+          <HankoSeal stars={stars} />
+        </div>
+      </article>
+    );
+  }
 
   return (
     <div className="book-spread">
@@ -109,6 +225,36 @@ export function RoadmapView({
             {levelMeta.subtitle}
           </p>
         </header>
+
+        <section className="paper-sheet stack-md" aria-label="Định mức quy chuẩn cấp độ">
+          <div className="row-between hairline-bottom">
+            <div>
+              <span className="kicker">基準目標 · ĐỊNH MỨC QUY CHUẨN & TIẾN TRÌNH QUYỂN</span>
+              <div className="text-sm font-semibold mt-xs">{benchmark.equivalentScope}</div>
+            </div>
+            <span className="mono-folio text-xs text-muted">
+              Đã đóng dấu: {stampedInVolume}/{lessons.length} chương · {totalCardsInVolume} mục thẻ
+            </span>
+          </div>
+
+          <div className="exam-score-grid">
+            <div className="exam-score-cell">
+              <span className="kicker">CHỮ CÁI / CHỮ HÁN CHUẨN</span>
+              <span className="mono-folio font-semibold">{benchmark.targetKanji}</span>
+            </div>
+            <div className="exam-score-cell">
+              <span className="kicker">TỪ VỰNG TÍCH LŨY CHUẨN</span>
+              <span className="mono-folio font-semibold">{benchmark.targetVocab}</span>
+            </div>
+            <div className="exam-score-cell">
+              <span className="kicker">NGỮ PHÁP & GIỜ TỰ HỌC</span>
+              <span className="mono-folio font-semibold">{benchmark.targetGrammar}</span>
+              <span className="text-muted text-xs">Ước tính: {benchmark.studyHoursVi}</span>
+            </div>
+          </div>
+
+          <div className="text-muted text-xs">{benchmark.rolloutNote}</div>
+        </section>
 
         {selectedLevel === 'kana' && (
           <div className="ruled-callout row-between">
@@ -188,86 +334,70 @@ export function RoadmapView({
           </div>
         )}
 
-        <section className="toc-list" aria-label={`Danh mục bài học ${levelMeta.code}`}>
-          {lessons.map((lesson, idx) => {
-            const unlocked = isLessonUnlocked(lesson, lessons, progress);
-            const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
-            const chapterChar = CHAPTER_KANJI[idx] ?? String(idx + 1);
+        <div className="stack-xl" aria-label={`Danh mục chặng học ${levelMeta.code}`}>
+          {activeUnitGroups.map(({ unit, unitLessons }) => {
+            const unitStamped = unitLessons.filter(
+              (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+            ).length;
 
             return (
-              <article key={lesson.id} className="toc-row">
-                <div className={`toc-numeral ${unlocked ? '' : 'locked'}`}>
-                  {unlocked ? chapterChar : <IconLock size={15} />}
-                </div>
-
-                <div className="stack-sm">
-                  <div className="row-wrap">
-                    <span className="rubric-tag">{RUBRIC_KANJI[lesson.kind]}</span>
+              <section key={unit.id} className="unit-block stack-sm">
+                <div className="unit-header">
+                  <div className="row-between">
+                    <span className="sino-tag">
+                      CHẶNG {unit.unitNumber} · 第{formatJapaneseNumeral(unit.unitNumber)}章
+                    </span>
                     <span className="mono-folio text-muted text-xs">
-                      +{lesson.xpReward} XP
+                      {unitStamped} / {unitLessons.length} chương hoàn thành
                     </span>
                   </div>
-
-                  <h2 className="title-item">{lesson.title}</h2>
-                  <p className="text-muted prose-measure text-sm">
-                    {lesson.summary}
-                  </p>
-
-                  <div className="chapter-actions">
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={!unlocked}
-                      onClick={() => onOpenLesson(lesson, 'learn')}
-                    >
-                      {lesson.cardCount > 0
-                        ? `Mở sổ thẻ (${lesson.cardCount} mục)`
-                        : lesson.kind === 'listening'
-                          ? 'Mở bài luyện nghe'
-                          : 'Mở trang bài đọc'}
-                    </button>
-                    <button
-                      type="button"
-                      className="link-action"
-                      disabled={!unlocked}
-                      onClick={() => onOpenLesson(lesson, 'quiz', 1)}
-                    >
-                      Khảo thí ấn 可 (80%)
-                    </button>
-                    <button
-                      type="button"
-                      className="link-action"
-                      disabled={!unlocked}
-                      onClick={() => onOpenLesson(lesson, 'quiz', 2)}
-                    >
-                      Ấn 良 (85%)
-                    </button>
-                    <button
-                      type="button"
-                      className="link-action"
-                      disabled={!unlocked}
-                      onClick={() => onOpenLesson(lesson, 'quiz', 3)}
-                    >
-                      Ấn 極 (100%)
-                    </button>
-                  </div>
-
-                  {!unlocked && (
-                    <div className="text-muted text-xs">
-                      {levelUnlocked
-                        ? 'Đạt tối thiểu ấn 可 (80%) ở bài đứng trước để đọc tiếp bài này.'
-                        : 'Hoàn thành quyển trước hoặc làm bài thi vượt cấp ở khung phía trên.'}
-                    </div>
-                  )}
+                  <h2 className="title-item">{unit.title}</h2>
+                  <p className="text-muted prose-wide text-sm">{unit.scopeSummary}</p>
                 </div>
 
-                <div className="toc-actions-col">
-                  <HankoSeal stars={stars} />
+                <div className="toc-list">
+                  {unitLessons.map((lesson) => renderLessonRow(lesson))}
                 </div>
-              </article>
+              </section>
             );
           })}
-        </section>
+        </div>
+
+        {plannedUnits.length > 0 && (
+          <section className="paper-sheet stack-md" aria-label="Đề cương các chặng cuốn chiếu tiếp theo">
+            <div className="stack-sm hairline-bottom">
+              <span className="kicker">次期編纂目録 · ĐỀ CƯƠNG CÁC CHẶNG TIẾP THEO (BIÊN SOẠN CUỐN CHIẾU)</span>
+              <h2 className="title-item">
+                Các chặng mở rộng thuộc lộ trình hoàn chỉnh {levelMeta.code}
+              </h2>
+              <p className="text-muted prose-wide text-xs">
+                Sau khi hoàn chỉnh trọn bộ Quyển 零 (Kana) và Quyển 一 (JLPT N5), các chặng dưới đây sẽ lần lượt được biên soạn chi tiết theo đúng thứ tự cuốn chiếu.
+              </p>
+            </div>
+
+            <div className="stack-md">
+              {plannedUnits.map((unit) => (
+                <div key={unit.id} className="ruled-callout stack-sm">
+                  <div className="row-between">
+                    <span className="kicker">
+                      CHẶNG {unit.unitNumber} (DỰ KIẾN) · 第{formatJapaneseNumeral(unit.unitNumber)}章
+                    </span>
+                    <span className="rubric-tag">Đang biên soạn cuốn chiếu</span>
+                  </div>
+                  <div className="title-item">{unit.title}</div>
+                  <p className="text-muted prose-wide text-sm">{unit.scopeSummary}</p>
+                  {unit.plannedTopics && unit.plannedTopics.length > 0 && (
+                    <ul className="bullet-list text-muted text-xs">
+                      {unit.plannedTopics.map((topic) => (
+                        <li key={topic}>{topic}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

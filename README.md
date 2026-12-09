@@ -6,8 +6,9 @@ Online Japanese self-study publication structured from Kana fundamentals to JLPT
 
 ## Six Volumes (`零` to `五`)
 
-- **Volume 零 · Kana Foundations:** Interactive Gojuon 50-sound reference table (`五十音図` covering basic, voiced, and contracted syllables plus confusable Katakana pairs), geminate stops (`っ`), long vowels, and an all-Kana reading postcard.
-- **Volumes 一 & 二 · Elementary (`JLPT N5 - N4`):** Everyday vocabulary, core Joyo Kanji, `i`/`na` adjectives, Te-form & giving/receiving grammar, practical notices with Furigana support, and a dedicated Verb & Adjective Conjugation Dojo (`活用道場`).
+- **Volume 零 · Kana Foundations (3 Units · 8 Chapters):** Interactive Gojuon 50-sound reference table (`五十音図` covering basic, voiced, and contracted syllables plus confusable Katakana pairs), extended foreign Katakana digraphs, mora rhythm and daily greetings (`挨拶`), an all-Kana reading postcard, and an introductory library listening dialogue.
+- **Volume 一 · Complete Elementary I (`JLPT N5` · 6 Spiral Units · 20 Chapters):** Sequential progression from noun predicates, demonstratives, numbers/time, spatial particles, adjectives, counters, and existence verbs to Te-form, `~tai` desires, plain forms (`普通形`), experiences (`~たことがある`), noun-modifying relative clauses, and a capstone Kyoto travel diary.
+- **Volume 二 · Elementary II (`JLPT N4`):** Intransitive/transitive Kanji verb pairs, purpose and conditional clauses, workplace notices, giving/receiving expressions, and Conjugation Dojo (`活用道場`) drills.
 - **Volume 三 · Intermediate (`JLPT N3`):** Two-character Kanji compounds, explanatory grammar structures, reading practice with adaptive Furigana, and prose from Miyazawa Kenji.
 - **Volumes 四 & 五 · Advanced (`JLPT N2 - N1`):** Professional and academic vocabulary, formal classical-derived expressions, argumentative essays, and literary excerpts from Fukuzawa Yukichi, Akutagawa Ryunosuke, and Natsume Soseki.
 - **Placement & Timed Mock Examinations (`模擬試験`):** Skip tests unlock higher volumes directly, while timed 180-point 3-section JLPT mock papers (`N5` to `N1`) evaluate vocabulary, grammar/reading, and listening with section cutoffs and printable score certificates.

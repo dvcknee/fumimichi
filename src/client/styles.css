@@ -1113,6 +1113,19 @@ body::before {
   background-color: var(--surface-muted);
 }
 
+.unit-block {
+  padding-top: 0.25rem;
+}
+
+.unit-header {
+  background-color: var(--surface-muted);
+  border-left: 3px solid var(--ink-rule);
+  padding: 0.8rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
 .toc-list {
   border-top: 1.5px solid var(--ink-rule);
 }

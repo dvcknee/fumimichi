@@ -1,10 +1,13 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v2.0 Live - Timed JLPT Mock Exam (`模擬試験`), Conjugation Dojo (`活用道場`), Mastery Analytics & `.tsv` SRS Deck Export
+**Current Milestone:** v2.3 Live - 6-Level JLPT Benchmark Syllabus (`基準目標`) & Complete Sequential Rollout of `Kana` (3 Units · 8 Chapters) + `JLPT N5` (6 Spiral Units · 20 Chapters · 140 KanjiVG Vectors)
 
 ## Verified & Working
 
+- **v2.3 Sequential Unit Syllabus & Full Kana + N5 Rollout (`src/content/syllabus.ts`, `src/content/volumes/kana.ts`, `src/content/volumes/n5.ts`, `src/client/components/RoadmapView.tsx`):**
+  - **6-Level JLPT Benchmark Cards & Unit-Grouped TOC:** Every volume displays transparent JLPT cumulative/incremental benchmarks (`LEVEL_BENCHMARKS`) and groups chapters into sequential pedagogical units (`SYLLABUS_UNITS`, `第〇章`), with planned upcoming spiral units surfaced cleanly for `N4 -> N1`.
+  - **Complete Volume 零 Kana (3 Units · 8 Chapters) & Volume 一 JLPT N5 (6 Spiral Units · 20 Chapters):** Covers the full Elementary I arc (equivalent to *Minna no Nihongo I* Lessons 1-25 / *Genki I*), expanding the course to **56 chapters**, **140 distinct Kanji** with exact **KanjiVG (`CC BY-SA 3.0`)** vector stroke-order parity, and **145+ indexed dictionary terms**.
 - **v2.0 Complete Practice, Assessment & Analytics Suite:**
   - **Timed 180-Point JLPT Mock Exam Simulator (`/mock-exam/:level`, `src/domain/mock_exam.ts`, `src/content/mock_exams.ts`, `src/client/components/MockExamView.tsx`):** Full 3-section (`文字・語彙`, `文法・読解`, `聴解`) timed mock exam papers across `N5 -> N1` with official JEES section cutoff (`19/60`), level pass thresholds, question flagging palette, `合否結果通知書` score certificate, and cloud/local persistence (`UserProgressState.mockExams`).
   - **Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** Active Romaji/Hiragana typing drills across Godan (`五段` + `行く` and `買う` exceptions), Ichidan (`一段` + colloquial `ら抜き言葉` gentle nudge), Irregular (`する`, `来る`), `i`-adjectives (`いい -> よ-`), and `na`-adjectives (`じゃない / ではない`) covering 8 core N5/N4 forms.
@@ -22,7 +25,8 @@
 
 ## In Progress / Blockers
 
-- All planned phases (**Phase A -> Phase B -> Phase C -> v1.6..v1.9 -> v2.0 Đợt 1..3**) are complete, verified, and deployed live.
+- **In Progress / Sequential Rollout Queue:**
+  - `Kana` (3/3 Units) and `JLPT N5` (6/6 Spiral Units) are 100% authored and live; next sequential waves expand `JLPT N4` (Units 4-6: Potential/Conditionals, Passive/Causative, Keigo), followed by `N3`, `N2`, and `N1`.
 
 ## Next Concrete Steps
 

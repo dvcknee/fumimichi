@@ -871,21 +871,57 @@ body::before {
   }
 }
 
-.frontispiece-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
-  gap: 2.25rem;
-  padding-bottom: 2rem;
+.frontispiece-hero {
+  padding-bottom: 1.85rem;
   border-bottom: 1px solid var(--border);
 }
 
-.colophon-aside {
+.prose-wide {
+  max-width: 78ch;
+  margin: 0;
+}
+
+.progress-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
+  gap: 2rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--border);
+  align-items: stretch;
+}
+
+.bonsai-horizontal-layout {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: center;
+  padding-top: 0.2rem;
+}
+
+.progress-band-aside {
   border-left: 1px solid var(--border);
   padding-left: 1.75rem;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  gap: 1.25rem;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.progress-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.progress-mini-cell {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+  padding: 0.48rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }
 
 @keyframes bonsai-sway {
@@ -998,17 +1034,23 @@ body::before {
   color: var(--danger);
 }
 
-@media (max-width: 820px) {
-  .frontispiece-grid {
+@media (max-width: 860px) {
+  .progress-band {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
   }
 
-  .colophon-aside {
+  .progress-band-aside {
     border-left: none;
     border-top: 1px solid var(--border);
     padding-left: 0;
-    padding-top: 1.5rem;
+    padding-top: 1.35rem;
+  }
+}
+
+@media (max-width: 580px) {
+  .bonsai-horizontal-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

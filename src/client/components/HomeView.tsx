@@ -63,6 +63,8 @@ export function HomeView({
     LESSON_OUTLINES[0];
 
   const stampedLessonsCount = Object.values(progress.lessonStars).filter((s) => s.stars >= 1).length;
+  const unlockedVolumesCount = LEVEL_METAS.filter((m) => progress.unlockedLevels[m.id]).length;
+  const totalSrsCardsCount = Object.keys(progress.srsDeck).length;
   const [previewStage, setPreviewStage] = useState<1 | 2 | 3 | 4 | 5 | 6 | null>(null);
   const displayStageNum = previewStage ?? tree.stageNumber;
   const displayMeta =
@@ -106,74 +108,77 @@ export function HomeView({
       </aside>
 
       <div className="stack-xl">
-        <section className="frontispiece-grid">
-          <div className="stack-lg">
+        <section className="frontispiece-hero stack-lg">
+          <div className="stack-sm">
             <div className="kicker">
               ĐỘC TẬP TIẾNG NHẬT · SÁU QUYỂN TỪ KANA ĐẾN JLPT N1
             </div>
             <h1 className="title-display">
               Đọc thông chữ Hán, nắm chắc mạch văn từ nét chữ đầu tiên.
             </h1>
-            <p className="text-muted prose-narrow">
-              Biên soạn theo lối sách bỏ túi Nhật Bản: học mặt chữ qua thẻ từ gõ trực tiếp Romaji sang Hiragana, đọc ngữ pháp theo mục rõ ràng và luyện văn bản Dokkai tắt mở Furigana theo từng bậc năng lực.
-            </p>
-
-            <div className="ruled-callout stack-sm">
-              <div className="kicker">栞 TRANG ĐANG KẸP DỞ</div>
-              <div className="title-item">
-                {resumeLesson.level.toUpperCase()} · {resumeLesson.title}
-              </div>
-              <div className="row-wrap pt-xs">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => onOpenLesson(resumeLesson, 'learn')}
-                >
-                  {progress.lastLessonId ? 'Mở tiếp trang đang học' : 'Mở bài nhập môn đầu tiên'}
-                </button>
-                <button type="button" className="btn" onClick={onOpenReview}>
-                  Sổ thẻ ôn tập ({dueCards.length} đến hạn)
-                </button>
-                <button type="button" className="btn" onClick={onOpenKanaChart}>
-                  五十音図 · Bảng 50 âm Kana
-                </button>
-                <button type="button" className="btn" onClick={onOpenConjugation}>
-                  活用道場 · Luyện chia thể
-                </button>
-                <button type="button" className="btn" onClick={() => onOpenMockExam('n5')}>
-                  模擬試験 · Phòng thi thử JLPT
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${offlineState === 'ready' ? 'btn-soft' : ''}`}
-                  disabled={offlineState === 'loading'}
-                  onClick={handleCacheOfflineBookcase}
-                >
-                  {offlineState === 'loading'
-                    ? 'Đang lưu 6 quyển...'
-                    : offlineState === 'ready'
-                      ? 'Đã lưu đọc ngoại tuyến'
-                      : 'Lưu 6 quyển đọc ngoại tuyến'}
-                </button>
-              </div>
-            </div>
           </div>
 
-          <div className="colophon-aside">
-            <div className="stack-sm">
-              <div className="row-between">
-                <span className="kicker">NHÀNH MỰC TÍCH LŨY</span>
-                <span className="mono-folio text-sm font-semibold">
-                  {tree.currentXp}
-                  {tree.nextStageXp ? ` / ${tree.nextStageXp}` : ''} XP · {stampedLessonsCount}/{LESSON_OUTLINES.length} bài
-                </span>
-              </div>
+          <p className="text-muted prose-wide">
+            Biên soạn theo lối sách bỏ túi Nhật Bản: học mặt chữ qua thẻ từ gõ trực tiếp Romaji sang Hiragana, đọc ngữ pháp theo mục rõ ràng và luyện văn bản Dokkai tắt mở Furigana theo từng bậc năng lực.
+          </p>
 
+          <div className="ruled-callout stack-sm">
+            <div className="kicker">栞 TRANG ĐANG KẸP DỞ</div>
+            <div className="title-item">
+              {resumeLesson.level.toUpperCase()} · {resumeLesson.title}
+            </div>
+            <div className="row-wrap pt-xs">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onOpenLesson(resumeLesson, 'learn')}
+              >
+                {progress.lastLessonId ? 'Mở tiếp trang đang học' : 'Mở bài nhập môn đầu tiên'}
+              </button>
+              <button type="button" className="btn" onClick={onOpenReview}>
+                Sổ thẻ ôn tập ({dueCards.length} đến hạn)
+              </button>
+              <button type="button" className="btn" onClick={onOpenKanaChart}>
+                五十音図 · Bảng 50 âm Kana
+              </button>
+              <button type="button" className="btn" onClick={onOpenConjugation}>
+                活用道場 · Luyện chia thể
+              </button>
+              <button type="button" className="btn" onClick={() => onOpenMockExam('n5')}>
+                模擬試験 · Phòng thi thử JLPT
+              </button>
+              <button
+                type="button"
+                className={`btn ${offlineState === 'ready' ? 'btn-soft' : ''}`}
+                disabled={offlineState === 'loading'}
+                onClick={handleCacheOfflineBookcase}
+              >
+                {offlineState === 'loading'
+                  ? 'Đang lưu 6 quyển...'
+                  : offlineState === 'ready'
+                    ? 'Đã lưu đọc ngoại tuyến'
+                    : 'Lưu 6 quyển đọc ngoại tuyến'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="progress-band" aria-label="Tiến độ tích lũy và điểm danh">
+          <div className="stack-sm">
+            <div className="row-between">
+              <span className="kicker">NHÀNH MỰC TÍCH LŨY (墨絵盆栽)</span>
+              <span className="mono-folio text-sm font-semibold">
+                {tree.currentXp}
+                {tree.nextStageXp ? ` / ${tree.nextStageXp}` : ''} XP · {stampedLessonsCount}/{LESSON_OUTLINES.length} bài
+              </span>
+            </div>
+
+            <div className="bonsai-horizontal-layout">
               <div className="bonsai-frame">
                 <SumiBranch stage={displayStageNum} />
               </div>
 
-              <div className="stack-sm pt-xs">
+              <div className="stack-sm">
                 <div className="row-between">
                   <div className="title-item">
                     Bậc {displayMeta.stageNumber} ({displayMeta.kanji}): {displayMeta.name}
@@ -261,7 +266,9 @@ export function HomeView({
                 </div>
               </div>
             </div>
+          </div>
 
+          <div className="progress-band-aside">
             <div className="stack-sm">
               <div className="row-between">
                 <span className="kicker">ẤN ĐIỂM DANH 7 NGÀY (出席印)</span>
@@ -281,6 +288,21 @@ export function HomeView({
                     </div>
                   );
                 })}
+              </div>
+            </div>
+
+            <div className="progress-mini-stats">
+              <div className="progress-mini-cell">
+                <span className="kicker">QUYỂN MỞ</span>
+                <span className="mono-folio font-semibold text-sm">{unlockedVolumesCount} / 6</span>
+              </div>
+              <div className="progress-mini-cell">
+                <span className="kicker">ẤN CHƯƠNG</span>
+                <span className="mono-folio font-semibold text-sm">{stampedLessonsCount} / {LESSON_OUTLINES.length}</span>
+              </div>
+              <div className="progress-mini-cell">
+                <span className="kicker">THẺ KẸP SỔ</span>
+                <span className="mono-folio font-semibold text-sm">{totalSrsCardsCount} thẻ</span>
               </div>
             </div>
           </div>

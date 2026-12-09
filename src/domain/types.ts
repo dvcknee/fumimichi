@@ -130,7 +130,6 @@ export interface LevelBenchmark {
   targetKanji: string;
   targetVocab: string;
   targetGrammar: string;
-  studyHoursVi: string;
   equivalentScope: string;
   rolloutNote: string;
 }

@@ -247,9 +247,8 @@ export function RoadmapView({
               <span className="mono-folio font-semibold">{benchmark.targetVocab}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">NGỮ PHÁP & GIỜ TỰ HỌC</span>
+              <span className="kicker">NGỮ PHÁP QUY CHUẨN</span>
               <span className="mono-folio font-semibold">{benchmark.targetGrammar}</span>
-              <span className="text-muted text-xs">Ước tính: {benchmark.studyHoursVi}</span>
             </div>
           </div>
 

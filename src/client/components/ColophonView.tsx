@@ -56,9 +56,9 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
                 </td>
               </tr>
               <tr>
-                <th>Bảo mật & Lưu trữ</th>
+                <th>Lưu giữ sổ học</th>
                 <td>
-                  Hỗ trợ học ngoại tuyến trên trình duyệt kết hợp đồng bộ hai chiều qua Cloudflare Workers & D1 SQLite (mật khẩu băm PBKDF2-SHA256, phiên HttpOnly, chống xóa hồi sinh qua Tombstone).
+                  Cho phép đọc bài và luyện thẻ ngay không cần đăng ký trước; khi đăng nhập hồ sơ độc giả, toàn bộ ấn hoàn thành, sổ thẻ ôn tập và bản thảo ghi chú được tự động gộp và đồng bộ giữa các thiết bị.
                 </td>
               </tr>
             </tbody>

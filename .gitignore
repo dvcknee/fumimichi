@@ -5,3 +5,6 @@ dist/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+AGENTS.md
+CLAUDE.md
+GEMINI.md

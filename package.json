@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Structured Japanese self-study platform from Kana to JLPT N1 with active recall and multi-device sync.",
+  "description": "Ấn phẩm tự học tiếng Nhật trực tuyến từ bảng chữ cái Kana đến JLPT N1.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

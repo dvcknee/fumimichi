@@ -25,21 +25,18 @@ function rel(filePath) {
   return path.relative(ROOT, filePath).replace(/\\/g, '/');
 }
 
-// 1. Check AGENTS.md line count (< 60 lines) and pointer files
+// 1. Check AGENTS.md line count (< 60 lines) and pointer files when present locally
 const agentsPath = path.join(ROOT, 'AGENTS.md');
-if (!fs.existsSync(agentsPath)) {
-  errors.push('Missing AGENTS.md at repository root.');
-} else {
+if (fs.existsSync(agentsPath)) {
   const lineCount = fs.readFileSync(agentsPath, 'utf8').split(/\r?\n/).length;
   if (lineCount >= 60) {
     errors.push(`AGENTS.md has ${lineCount} lines (must be strictly < 60).`);
   }
-}
-
-for (const ptr of ['CLAUDE.md', 'GEMINI.md']) {
-  const ptrPath = path.join(ROOT, ptr);
-  if (!fs.existsSync(ptrPath) || fs.readFileSync(ptrPath, 'utf8').trim() !== '@AGENTS.md') {
-    errors.push(`${ptr} must exist and contain exactly '@AGENTS.md'.`);
+  for (const ptr of ['CLAUDE.md', 'GEMINI.md']) {
+    const ptrPath = path.join(ROOT, ptr);
+    if (!fs.existsSync(ptrPath) || fs.readFileSync(ptrPath, 'utf8').trim() !== '@AGENTS.md') {
+      errors.push(`${ptr} must exist locally and contain exactly '@AGENTS.md'.`);
+    }
   }
 }
 

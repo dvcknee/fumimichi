@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v1.8</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v1.9</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -56,9 +56,9 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
                 </td>
               </tr>
               <tr>
-                <th>Lưu giữ sổ học</th>
+                <th>Lưu giữ & Đọc ngoại tuyến</th>
                 <td>
-                  Cho phép đọc bài và luyện thẻ ngay không cần đăng ký trước; khi đăng nhập hồ sơ độc giả, toàn bộ ấn hoàn thành, sổ thẻ ôn tập và bản thảo ghi chú được tự động gộp và đồng bộ giữa các thiết bị.
+                  Cho phép đọc bài, luyện thẻ và bấm lưu sẵn toàn bộ 6 quyển ngay trên thiết bị để tự học kể cả khi tắt mạng; khi có kết nối và đăng nhập hồ sơ độc giả, toàn bộ ấn hoàn thành, sổ thẻ ôn tập và bản thảo ghi chú được tự động gộp và đồng bộ.
                 </td>
               </tr>
             </tbody>

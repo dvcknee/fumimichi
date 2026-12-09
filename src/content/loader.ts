@@ -109,6 +109,15 @@ export function loadKanjiStrokesModule() {
   return import('./kanji_strokes');
 }
 
+export async function preloadAllOfflineVolumes(): Promise<number> {
+  const [lessons] = await Promise.all([
+    loadAllLessons(),
+    loadKanaChartModule(),
+    loadKanjiStrokesModule(),
+  ]);
+  return lessons.length;
+}
+
 export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
   if (!dictionaryPromise) {
     dictionaryPromise = loadAllLessons().then((lessons) => {

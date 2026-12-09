@@ -14,5 +14,6 @@ export {
   loadKanjiStrokesModule,
   loadLessonById,
   loadVolumeLessons,
+  preloadAllOfflineVolumes,
   type DictionaryEntry,
 } from './loader';

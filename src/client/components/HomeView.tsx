@@ -1,4 +1,5 @@
-import { LESSON_OUTLINES, LEVEL_METAS } from '../../content/index';
+import { useState } from 'react';
+import { LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
 import { computeStreakDays, computeTotalXp, getTreeStage } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
 import type { LessonOutline, LevelId, UserProgressState } from '../../domain/types';
@@ -58,6 +59,29 @@ export function HomeView({
     LESSON_OUTLINES[0];
 
   const stampedLessonsCount = Object.values(progress.lessonStars).filter((s) => s.stars >= 1).length;
+  const [offlineState, setOfflineState] = useState<'idle' | 'loading' | 'ready'>(() => {
+    try {
+      return window.localStorage.getItem('fumimichi_offline_ready_v1') === '1' ? 'ready' : 'idle';
+    } catch {
+      return 'idle';
+    }
+  });
+
+  async function handleCacheOfflineBookcase() {
+    if (offlineState === 'loading') return;
+    setOfflineState('loading');
+    try {
+      await preloadAllOfflineVolumes();
+      try {
+        window.localStorage.setItem('fumimichi_offline_ready_v1', '1');
+      } catch {
+        // Ignore storage restriction
+      }
+      setOfflineState('ready');
+    } catch {
+      setOfflineState('idle');
+    }
+  }
 
   return (
     <div className="book-spread">
@@ -97,6 +121,18 @@ export function HomeView({
                 </button>
                 <button type="button" className="btn" onClick={onOpenKanaChart}>
                   五十音図 · Bảng 50 âm Kana
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${offlineState === 'ready' ? 'btn-soft' : ''}`}
+                  disabled={offlineState === 'loading'}
+                  onClick={handleCacheOfflineBookcase}
+                >
+                  {offlineState === 'loading'
+                    ? 'Đang lưu 6 quyển...'
+                    : offlineState === 'ready'
+                      ? 'Đã lưu đọc ngoại tuyến'
+                      : 'Lưu 6 quyển đọc ngoại tuyến'}
                 </button>
               </div>
             </div>

@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadKanaChartModule, loadLessonById, loadVolumeLessons } from '../src/content/index';
+import {
+  loadKanaChartModule,
+  loadLessonById,
+  loadVolumeLessons,
+  preloadAllOfflineVolumes,
+} from '../src/content/index';
 import { validateOpenLexiconBatch } from '../src/domain/license_gate';
 import { formatAppRoute, parseAppRoute } from '../src/domain/router';
 
@@ -37,6 +42,12 @@ describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe
 
     const unknown = await loadLessonById('n99-missing');
     expect(unknown).toBeNull();
+
+    const totalPreloaded = await preloadAllOfflineVolumes();
+    expect(totalPreloaded).toBe(40);
+
+    const swSource = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'sw.js'), 'utf8');
+    expect(swSource).toContain("url.pathname.startsWith('/api/')");
   });
 
   it('approves commercial-safe open datasets (JMdict, KANJIDIC2, KanjiVG, Aozora Bunko) in sample batch (happy path)', () => {

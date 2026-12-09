@@ -64,6 +64,9 @@ export function App() {
   const [lastRoadmapLevel, setLastRoadmapLevel] = useState<LevelId>('kana');
   const [zenMode, setZenMode] = useState<boolean>(false);
   const [loadedLesson, setLoadedLesson] = useState<Lesson | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
 
   const syncTimerRef = useRef<number | null>(null);
   const latestProgressRef = useRef<UserProgressState>(progress);
@@ -72,6 +75,17 @@ export function App() {
   useEffect(() => {
     saveStoredTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const goOnline = () => setIsOffline(false);
+    const goOffline = () => setIsOffline(true);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
 
   // Listen to browser Back / Forward navigation
   useEffect(() => {
@@ -623,7 +637,10 @@ export function App() {
 
       {!(inPlayer && zenMode) && (
         <footer className="book-footer">
-          <span>文道 Fumimichi · Độc tập tiếng Nhật Kana đến JLPT N1 ({syncStatus})</span>
+          <span>
+            文道 Fumimichi · Độc tập tiếng Nhật Kana đến JLPT N1 (
+            {isOffline ? 'Chế độ ngoại tuyến · Tự lưu trên máy' : syncStatus})
+          </span>
           <button
             type="button"
             className="link-action"

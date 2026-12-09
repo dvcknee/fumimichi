@@ -14,10 +14,10 @@ Online Japanese self-study publication structured from Kana fundamentals to JLPT
 
 ## Study Method
 
-- **Active-Recall Word Slips (`単語帳`):** Type readings in Hiragana or Romaji directly on the ink line before checking definitions, notes, and example sentences.
-- **Grammar & Reading Pages (`文法・読解`):** Washi-paper layout with Furigana toggles, distraction-free **Zen** reading mode, and direct transition into chapter examinations.
+- **Active-Recall Word Slips (`単語帳`) & Stroke Order (`筆順`):** Type readings in Hiragana or Romaji directly on the ink line, inspect animated Japanese stroke order diagrams, and study pitch accent contours alongside Sino-Vietnamese readings.
+- **Grammar, Reading & Listening (`文法・読解・聴解`):** Washi-paper layout with Furigana toggles, inline word glosses, multi-turn JLPT listening dialogues with adjustable playback speed and hidden transcripts, plus distraction-free **Zen** mode.
 - **Hanko Completion Seals (`判子`) & Spaced Repetition:** Earn vermilion seals across three tiers (`可 80%`, `良 85%`, `極 100%`), track daily attendance stamps, and review due cards on schedule.
-- **Index & Personal Study Record:** Search vocabulary across all six volumes, keep margin notes per chapter, switch between **Daylight Book** and **Night Reading** themes, and sync study records across devices.
+- **Offline Reading & Personal Study Record:** Save all six volumes to read without an internet connection, search vocabulary across the full index, keep margin notes per chapter, switch between **Daylight Book** and **Night Reading** themes, and sync study records across devices.
 
 ## Open Linguistic Sources
 

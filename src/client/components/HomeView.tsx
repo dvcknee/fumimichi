@@ -10,6 +10,7 @@ interface HomeViewProps {
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
+  onOpenKanaChart: () => void;
 }
 
 const KANJI_VOLUMES: Record<LevelId, string> = {
@@ -36,7 +37,13 @@ function getRecent7Days(todayYmd: string): Array<{ ymd: string; label: string; j
   return list;
 }
 
-export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }: HomeViewProps) {
+export function HomeView({
+  progress,
+  onSelectLevel,
+  onOpenLesson,
+  onOpenReview,
+  onOpenKanaChart,
+}: HomeViewProps) {
   const today = getTodayYmd();
   const totalXp = computeTotalXp(progress, LESSON_OUTLINES);
   const tree = getTreeStage(totalXp);
@@ -87,6 +94,9 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
                 </button>
                 <button type="button" className="btn" onClick={onOpenReview}>
                   Sổ thẻ ôn tập ({dueCards.length} đến hạn)
+                </button>
+                <button type="button" className="btn" onClick={onOpenKanaChart}>
+                  五十音図 · Bảng 50 âm Kana
                 </button>
               </div>
             </div>

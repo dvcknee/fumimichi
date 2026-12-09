@@ -101,6 +101,10 @@ export function loadAllCourseCards(): Promise<StudyCard[]> {
   return allCardsPromise;
 }
 
+export function loadKanaChartModule() {
+  return import('./kana_chart');
+}
+
 export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
   if (!dictionaryPromise) {
     dictionaryPromise = loadAllLessons().then((lessons) => {

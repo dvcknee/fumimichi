@@ -9,6 +9,7 @@ interface RoadmapViewProps {
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
+  onOpenKanaChart: () => void;
 }
 
 const VOLUME_TAB_LABELS: Record<LevelId, string> = {
@@ -45,6 +46,7 @@ export function RoadmapView({
   onSelectLevel,
   onOpenLesson,
   onStartPlacement,
+  onOpenKanaChart,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
   const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort((a, b) => a.order - b.order);
@@ -95,6 +97,22 @@ export function RoadmapView({
             {levelMeta.subtitle}
           </p>
         </header>
+
+        {selectedLevel === 'kana' && (
+          <div className="ruled-callout row-between">
+            <div className="stack-sm prose-narrow">
+              <div className="title-item">
+                五十音図 · Bảng tra cứu & phát âm toàn bộ Hiragana / Katakana
+              </div>
+              <div className="text-muted text-sm">
+                Tra cứu đủ 46 âm cơ bản, 25 âm đục / bán đục, 24 âm ghép nhỏ và 6 cặp chữ Katakana dễ nhầm lẫn kèm khung khảo nhanh phản xạ mặt chữ.
+              </div>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={onOpenKanaChart}>
+              Mở Bảng 50 âm tương tác
+            </button>
+          </div>
+        )}
 
         {placement && (
           <div className="ruled-callout row-between">

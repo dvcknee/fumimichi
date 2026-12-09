@@ -6,10 +6,10 @@ Online Japanese self-study publication structured from Kana fundamentals to JLPT
 
 ## Six Volumes (`零` to `五`)
 
-- **Volume 零 · Kana Foundations:** Hiragana, Katakana, voiced consonants, geminate stops (`っ`), and long vowels for learners starting from zero.
-- **Volumes 一 & 二 · Elementary (`JLPT N5 - N4`):** Everyday vocabulary, core particles, verb conjugations, and practical notices with Furigana support.
-- **Volume 三 · Intermediate (`JLPT N3`):** Two-character Kanji compounds, explanatory grammar structures, and reading practice with Furigana hidden by default.
-- **Volumes 四 & 五 · Advanced (`JLPT N2 - N1`):** Professional and academic vocabulary, formal written expressions, and argumentative essays.
+- **Volume 零 · Kana Foundations:** Complete interactive Gojuon 50-sound reference table (`五十音図` covering basic, voiced, and contracted syllables plus confusable Katakana pairs), geminate stops (`っ`), long vowels, and an all-Kana reading postcard.
+- **Volumes 一 & 二 · Elementary (`JLPT N5 - N4`):** Everyday vocabulary, core Joyo Kanji, `i`/`na` adjectives, Te-form & giving/receiving grammar, and practical notices with Furigana support.
+- **Volume 三 · Intermediate (`JLPT N3`):** Two-character Kanji compounds, explanatory grammar structures, reading practice with adaptive Furigana, and prose from Miyazawa Kenji.
+- **Volumes 四 & 五 · Advanced (`JLPT N2 - N1`):** Professional and academic vocabulary, formal classical-derived expressions, argumentative essays, and literary excerpts from Fukuzawa Yukichi, Akutagawa Ryunosuke, and Natsume Soseki.
 - **Placement Examinations:** Dedicated skip tests allow learners with prior knowledge to unlock higher volumes directly.
 
 ## Study Method

@@ -1,10 +1,13 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v1.5 Live - Phase C Complete & Deployed to Cloudflare Edge (`https://fumimichi.fumimichi.workers.dev`)
+**Current Milestone:** v1.6 Live - Interactive Gojuon 50-Sound Kana Table (`五十音図`) & 35-Chapter Expanded Curriculum
 
 ## Verified & Working
 
+- **v1.6 Gojuon Reference & 35-Chapter Expansion (`src/content/kana_chart.ts`, `src/client/components/KanaChartView.tsx`, `src/content/volumes/*.ts`, `src/content/manifest.ts`):**
+  - **Interactive Gojuon Kana Table (`/kana-chart`):** Lazy-loaded reference matrix covering Seion (46), Dakuten/Handakuten (25), Yoon (24), and 6 confusable Katakana pairs (`シ/ツ`, `ソ/ン`, `ウ/ワ`, `ク/ケ`, `マ/ム`, `コ/ロ`), with parallel/Hiragana/Katakana display toggles, Genkouyoushi inspection boxes, TTS audio, SRS word bookmarking, and a 5-character active-recall quick drill.
+  - **Expanded 35-Chapter Curriculum across 6 Volumes:** Added 12 new chapters (`kana-04..05`, `n5-05..06`, `n4-05..06`, `n3-05..06`, `n2-05..06` including Akutagawa Ryunosuke's *Kumo no Ito* `蜘蛛の糸`, and `n1-05..06`), expanding the course dictionary to 80+ indexed terms with Sino-Vietnamese readings, pitch accents, Kanji decompositions, and active Cloze typing prompts.
 - **Live Production Deployment (`wrangler.jsonc`, Cloudflare Workers + Static Assets + D1 `fumimichi-db`):**
   - Live URL: `https://fumimichi.fumimichi.workers.dev` (Worker startup: `7 ms`).
   - Remote D1 SQLite database `fumimichi-db` (`8ebd850a-67b8-4ee4-93ee-fe625fea9732`, `APAC / SIN`) provisioned with `migrations/0001_init.sql` (`users`, `sessions`, `user_progress`, `rate_limits`).

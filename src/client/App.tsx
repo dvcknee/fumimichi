@@ -24,6 +24,7 @@ import type {
 import { AuthModal } from './components/AuthModal';
 import { ColophonView } from './components/ColophonView';
 import { HomeView } from './components/HomeView';
+import { KanaChartView } from './components/KanaChartView';
 import {
   IconBook,
   IconHome,
@@ -421,7 +422,7 @@ export function App() {
 
   const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
 
-  const isRoadmapActive = route.view === 'roadmap' || inPlayer;
+  const isRoadmapActive = route.view === 'roadmap' || route.view === 'kana_chart' || inPlayer;
 
   return (
     <div className="app-shell">
@@ -567,6 +568,13 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
             onOpenReview={() => navigate({ view: 'review' })}
+            onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+          />
+        ) : route.view === 'kana_chart' ? (
+          <KanaChartView
+            progress={progress}
+            onBackToRoadmap={() => navigate({ view: 'roadmap', level: 'kana' })}
+            onBookmarkCard={handleBookmarkCard}
           />
         ) : route.view === 'roadmap' ? (
           <RoadmapView
@@ -575,6 +583,7 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
+            onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
           />
         ) : route.view === 'review' ? (
           <ReviewView

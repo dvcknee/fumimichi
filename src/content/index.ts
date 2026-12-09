@@ -10,6 +10,7 @@ export {
   loadAllLessons,
   loadAllVolumesBundle,
   loadCourseDictionary,
+  loadKanaChartModule,
   loadLessonById,
   loadVolumeLessons,
   type DictionaryEntry,

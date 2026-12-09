@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v1.5</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v1.6</div>
             <span className="brand-seal">文道印</span>
           </div>
 

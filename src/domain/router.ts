@@ -4,6 +4,7 @@ export type PlacementLevelId = Exclude<LevelId, 'kana'>;
 
 export type AppRoute =
   | { view: 'home' }
+  | { view: 'kana_chart' }
   | { view: 'roadmap'; level: LevelId }
   | { view: 'lesson'; lessonId: string; mode: 'learn' | 'quiz'; tier: 1 | 2 | 3 }
   | { view: 'placement'; level: PlacementLevelId }
@@ -62,6 +63,10 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { view: 'placement', level: parts[1] };
   }
 
+  if (parts.length === 1 && parts[0] === 'kana-chart') {
+    return { view: 'kana_chart' };
+  }
+
   if (parts.length === 1 && parts[0] === 'review') {
     return { view: 'review' };
   }
@@ -81,6 +86,8 @@ export function formatAppRoute(route: AppRoute): string {
   switch (route.view) {
     case 'home':
       return '/';
+    case 'kana_chart':
+      return '/kana-chart';
     case 'roadmap':
       return `/roadmap/${route.level}`;
     case 'lesson':

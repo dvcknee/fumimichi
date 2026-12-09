@@ -186,6 +186,120 @@ body::before {
   z-index: 1;
 }
 
+.genko-box-lg {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  font-size: 2.15rem;
+}
+
+/* Gojuon (五十音図) Ruled Bunkobon Print Matrix */
+.kana-inspector-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  .kana-inspector-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kana-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.kana-matrix {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+  border-top: 1.5px solid var(--ink-rule);
+  border-bottom: 1.5px solid var(--ink-rule);
+  background-color: var(--surface);
+}
+
+.kana-matrix th,
+.kana-matrix td {
+  border: 1px solid var(--border);
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.kana-matrix thead th {
+  padding: 0.5rem 0.4rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background-color: var(--surface-muted);
+}
+
+.kana-row-head {
+  width: 105px;
+  padding: 0.45rem 0.55rem !important;
+  text-align: left !important;
+  background-color: var(--bg);
+}
+
+.kana-empty-slot {
+  color: var(--text-muted);
+  background-color: var(--bg);
+  opacity: 0.55;
+  padding: 0.75rem 0 !important;
+}
+
+.kana-cell-btn {
+  width: 100%;
+  min-height: 64px;
+  padding: 0.45rem 0.35rem;
+  background: transparent;
+  border: 1.5px solid transparent;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.kana-cell-btn:hover {
+  background-color: var(--accent-soft);
+}
+
+.kana-cell-btn.active {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.kana-cell-btn:active {
+  transform: scale(0.97);
+}
+
+.kana-cell-glyphs {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.32rem;
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kana-cell-sub {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.kana-cell-romaji {
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
 /* Satori-style Inline Dokkai Clickable Glossing */
 .inline-gloss-btn {
   background: none;

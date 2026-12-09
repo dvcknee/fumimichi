@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadLessonById, loadVolumeLessons } from '../src/content/index';
+import { loadKanaChartModule, loadLessonById, loadVolumeLessons } from '../src/content/index';
 import { validateOpenLexiconBatch } from '../src/domain/license_gate';
+import { formatAppRoute, parseAppRoute } from '../src/domain/router';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE_BATCH_PATH = path.resolve(__dirname, '..', 'data', 'open-lexicon-sample.json');
@@ -11,13 +12,24 @@ const SAMPLE_BATCH_PATH = path.resolve(__dirname, '..', 'data', 'open-lexicon-sa
 describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe License Gate', () => {
   it('loads individual JLPT volumes on demand including Aozora Bunko literary chapters (happy path)', async () => {
     const kanaVolume = await loadVolumeLessons('kana');
-    expect(kanaVolume.map((l) => l.id)).toEqual(['kana-01', 'kana-02', 'kana-03']);
+    expect(kanaVolume.map((l) => l.id)).toEqual(['kana-01', 'kana-02', 'kana-03', 'kana-04', 'kana-05']);
+
+    const chart = await loadKanaChartModule();
+    expect(chart.SEION_ROWS).toHaveLength(10);
+    expect(chart.DAKUTEN_ROWS).toHaveLength(5);
+    expect(chart.YOON_ROWS).toHaveLength(8);
+    expect(chart.CONFUSABLE_KATAKANA_PAIRS).toHaveLength(6);
+    expect(parseAppRoute('/kana-chart')).toEqual({ view: 'kana_chart' });
+    expect(formatAppRoute({ view: 'kana_chart' })).toBe('/kana-chart');
 
     const kenji = await loadLessonById('n3-04');
     expect(kenji?.reading?.title).toContain('宮沢賢治');
 
     const fukuzawa = await loadLessonById('n2-04');
     expect(fukuzawa?.reading?.title).toContain('福沢諭吉');
+
+    const akutagawa = await loadLessonById('n2-06');
+    expect(akutagawa?.reading?.title).toContain('芥川龍之介');
 
     const soseki = await loadLessonById('n1-04');
     expect(soseki?.reading?.title).toContain('夏目漱石');

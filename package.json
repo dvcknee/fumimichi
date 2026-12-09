@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Ấn phẩm tự học tiếng Nhật trực tuyến từ bảng chữ cái Kana đến JLPT N1.",
+  "description": "Online Japanese self-study publication from Kana to JLPT N1, typeset in the tradition of Japanese Bunkobon pocket editions.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

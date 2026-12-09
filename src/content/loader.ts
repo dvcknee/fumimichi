@@ -1,6 +1,8 @@
 import {
   LEVEL_ORDER,
   type CurriculumBundle,
+  type GrammarTheory,
+  type KanjiBreakdownItem,
   type Lesson,
   type LevelId,
   type MockExamLevelId,
@@ -11,6 +13,7 @@ import { getLessonOutlineById, LEVEL_METAS, PLACEMENT_TESTS } from './manifest';
 
 export interface DictionaryEntry {
   id: string;
+  lessonId: string;
   level: string;
   headword: string;
   reading: string;
@@ -21,11 +24,39 @@ export interface DictionaryEntry {
   lessonTitle: string;
 }
 
+export interface GrammarIndexEntry {
+  lessonId: string;
+  level: string;
+  order: number;
+  title: string;
+  summary: string;
+  grammar: GrammarTheory;
+}
+
+export interface KanjiCompoundRef {
+  headword: string;
+  reading: string;
+  meaningVi: string;
+  lessonId: string;
+  level: string;
+}
+
+export interface KanjiIndexEntry {
+  kanji: string;
+  sinoViet: string;
+  strokes: number;
+  components: string;
+  firstLevel: string;
+  compounds: KanjiCompoundRef[];
+}
+
 const volumeCache = new Map<LevelId, Promise<Lesson[]>>();
 const examBankCache = new Map<MockExamLevelId, Promise<MockExamPaper>>();
 let allLessonsPromise: Promise<Lesson[]> | null = null;
 let allCardsPromise: Promise<StudyCard[]> | null = null;
 let dictionaryPromise: Promise<DictionaryEntry[]> | null = null;
+let grammarIndexPromise: Promise<GrammarIndexEntry[]> | null = null;
+let kanjiIndexPromise: Promise<KanjiIndexEntry[]> | null = null;
 
 async function fetchVolumeRaw(level: LevelId): Promise<Lesson[]> {
   switch (level) {
@@ -174,6 +205,7 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
           for (const card of lesson.cards) {
             entries.push({
               id: card.id,
+              lessonId: lesson.id,
               level: lesson.level.toUpperCase(),
               headword: card.headword,
               reading: card.reading,
@@ -189,6 +221,7 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
           for (const kt of lesson.reading.keyTerms) {
             entries.push({
               id: `${lesson.id}-${kt.term}`,
+              lessonId: lesson.id,
               level: lesson.level.toUpperCase(),
               headword: kt.term,
               reading: kt.reading,
@@ -204,6 +237,7 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
           for (const kt of lesson.listening.keyTerms) {
             entries.push({
               id: `${lesson.id}-${kt.term}`,
+              lessonId: lesson.id,
               level: lesson.level.toUpperCase(),
               headword: kt.term,
               reading: kt.reading,
@@ -220,4 +254,76 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
     });
   }
   return dictionaryPromise;
+}
+
+export function loadCourseGrammarIndex(): Promise<GrammarIndexEntry[]> {
+  if (!grammarIndexPromise) {
+    grammarIndexPromise = loadAllLessons().then((lessons) => {
+      const out: GrammarIndexEntry[] = [];
+      for (const lesson of lessons) {
+        if (lesson.grammar) {
+          out.push({
+            lessonId: lesson.id,
+            level: lesson.level.toUpperCase(),
+            order: lesson.order,
+            title: lesson.title,
+            summary: lesson.summary,
+            grammar: lesson.grammar,
+          });
+        }
+      }
+      return out;
+    });
+  }
+  return grammarIndexPromise;
+}
+
+export function loadCourseKanjiIndex(): Promise<KanjiIndexEntry[]> {
+  if (!kanjiIndexPromise) {
+    kanjiIndexPromise = loadAllLessons().then((lessons) => {
+      const byKanji = new Map<string, { base: KanjiBreakdownItem; firstLevel: string; compounds: KanjiCompoundRef[] }>();
+
+      for (const lesson of lessons) {
+        if (!lesson.cards) continue;
+        const lvlUpper = lesson.level.toUpperCase();
+        for (const card of lesson.cards) {
+          if (!card.kanjiBreakdown) continue;
+          for (const kb of card.kanjiBreakdown) {
+            let bucket = byKanji.get(kb.kanji);
+            if (!bucket) {
+              bucket = {
+                base: kb,
+                firstLevel: lvlUpper,
+                compounds: [],
+              };
+              byKanji.set(kb.kanji, bucket);
+            }
+            if (!bucket.compounds.some((c) => c.headword === card.headword)) {
+              bucket.compounds.push({
+                headword: card.headword,
+                reading: card.reading,
+                meaningVi: card.meaningVi,
+                lessonId: lesson.id,
+                level: lvlUpper,
+              });
+            }
+          }
+        }
+      }
+
+      const list: KanjiIndexEntry[] = [];
+      for (const { base, firstLevel, compounds } of byKanji.values()) {
+        list.push({
+          kanji: base.kanji,
+          sinoViet: base.sinoViet,
+          strokes: base.strokes,
+          components: base.components,
+          firstLevel,
+          compounds,
+        });
+      }
+      return list;
+    });
+  }
+  return kanjiIndexPromise;
 }

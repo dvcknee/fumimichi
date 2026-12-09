@@ -693,6 +693,16 @@ export function App() {
             onBookmarkCard={handleBookmarkCard}
             onDeleteCard={handleDeleteCard}
             onSaveNote={handleSaveNote}
+            onOpenLessonById={(lessonId) => {
+              const outline = getLessonOutlineById(lessonId);
+              if (!outline) return;
+              const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === outline.level);
+              if (isLessonUnlocked(outline, lessonsInLvl, progress)) {
+                handleOpenLesson(outline, 'learn');
+              } else {
+                navigate({ view: 'roadmap', level: outline.level });
+              }
+            }}
           />
         ) : route.view === 'colophon' ? (
           <ColophonView onReturnHome={() => navigate({ view: 'home' })} />

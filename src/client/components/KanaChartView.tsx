@@ -6,14 +6,17 @@ import type { UserProgressState } from '../../domain/types';
 import { speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
 
-type KanaTab = 'seion' | 'dakuten' | 'yoon' | 'pairs';
+type KanaTab = 'seion' | 'dakuten' | 'yoon' | 'gairaigo' | 'pairs';
 type ScriptDisplay = 'both' | 'hira' | 'kata';
+type KanaDrillMode = 'visual' | 'audio';
 
 interface KanaChartData {
   SEION_ROWS: KanaRow[];
   DAKUTEN_ROWS: KanaRow[];
   YOON_ROWS: KanaRow[];
+  EXTENDED_KATAKANA_ROWS: KanaRow[];
   CONFUSABLE_KATAKANA_PAIRS: ConfusableKanaPair[];
+  CONFUSABLE_HIRAGANA_PAIRS: ConfusableKanaPair[];
 }
 
 interface KanaChartViewProps {
@@ -27,6 +30,7 @@ interface KanaChartViewProps {
 
 const SEION_HEADERS = ['あ段 (a)', 'い段 (i)', 'う段 (u)', 'え段 (e)', 'お段 (o)'];
 const YOON_HEADERS = ['ゃ段 (ya)', 'ゅ段 (yu)', 'ょ段 (yo)'];
+const GAIRAIGO_HEADERS = ['列 1 (a)', '列 2 (i / e)', '列 3 (u / je)', '列 4 (e / di)', '列 5 (o / dyu)'];
 
 export function KanaChartView({
   progress,
@@ -39,6 +43,8 @@ export function KanaChartView({
   const [selectedCell, setSelectedCell] = useState<KanaCell | null>(null);
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
 
+  const [drillSize, setDrillSize] = useState<5 | 10 | 15>(5);
+  const [drillMode, setDrillMode] = useState<KanaDrillMode>('visual');
   const [drillQueue, setDrillQueue] = useState<KanaCell[]>([]);
   const [drillIdx, setDrillIdx] = useState<number>(0);
   const [drillInput, setDrillInput] = useState<string>('');
@@ -69,6 +75,7 @@ export function KanaChartView({
     if (tab === 'seion') return data.SEION_ROWS;
     if (tab === 'dakuten') return data.DAKUTEN_ROWS;
     if (tab === 'yoon') return data.YOON_ROWS;
+    if (tab === 'gairaigo') return data.EXTENDED_KATAKANA_ROWS;
     return [];
   }, [data, tab]);
 
@@ -82,26 +89,31 @@ export function KanaChartView({
     return out;
   }, [activeRows]);
 
-  function startQuickDrill() {
+  function startQuickDrill(targetMode: KanaDrillMode = drillMode, targetSize: 5 | 10 | 15 = drillSize) {
     if (flatActiveCells.length === 0) return;
     const pool = [...flatActiveCells];
-    // Deterministic Fisher-Yates shuffle seeded by Date.now()
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = pool[i];
       pool[i] = pool[j];
       pool[j] = tmp;
     }
-    setDrillQueue(pool.slice(0, 5));
+    const picked = pool.slice(0, Math.min(targetSize, pool.length));
+    setDrillMode(targetMode);
+    setDrillSize(targetSize);
+    setDrillQueue(picked);
     setDrillIdx(0);
     setDrillInput('');
     setDrillFeedback(null);
     setDrillScore(0);
+    if (targetMode === 'audio' && picked[0]) {
+      playAudio(tab === 'gairaigo' ? picked[0].kata : picked[0].hira);
+    }
   }
 
   function handleSelectCell(cell: KanaCell) {
     setSelectedCell(cell);
-    playAudio(cell.hira);
+    playAudio(tab === 'gairaigo' ? cell.kata : cell.hira);
   }
 
   const currentDrillCell = drillQueue[drillIdx];
@@ -111,9 +123,13 @@ export function KanaChartView({
     e.preventDefault();
     if (!currentDrillCell) return;
     if (drillFeedback) {
-      setDrillIdx((i) => i + 1);
+      const nextIdx = drillIdx + 1;
+      setDrillIdx(nextIdx);
       setDrillInput('');
       setDrillFeedback(null);
+      if (drillMode === 'audio' && drillQueue[nextIdx]) {
+        playAudio(tab === 'gairaigo' ? drillQueue[nextIdx].kata : drillQueue[nextIdx].hira);
+      }
       return;
     }
     const res = evaluateActiveRecallAttempt(
@@ -127,15 +143,15 @@ export function KanaChartView({
     }
     if (res.correct) {
       setDrillScore((s) => s + 1);
-      playAudio(currentDrillCell.hira);
+      playAudio(tab === 'gairaigo' ? currentDrillCell.kata : currentDrillCell.hira);
       setDrillFeedback({
         ok: true,
-        text: `Chính xác: ${currentDrillCell.hira} / ${currentDrillCell.kata} (${currentDrillCell.romaji}) · Bấm Tiếp tục`,
+        text: `Chính xác: ${currentDrillCell.hira} / ${currentDrillCell.kata} (${currentDrillCell.romaji}) · Ví dụ: ${currentDrillCell.wordJp} (${currentDrillCell.wordVi})`,
       });
     } else {
       setDrillFeedback({
         ok: false,
-        text: `Đáp án chuẩn: ${currentDrillCell.hira} / ${currentDrillCell.kata} (${currentDrillCell.romaji}) · Bấm Tiếp tục`,
+        text: `Đáp án chuẩn: ${currentDrillCell.hira} / ${currentDrillCell.kata} (${currentDrillCell.romaji}) · Ví dụ: ${currentDrillCell.wordJp} (${currentDrillCell.wordVi})`,
       });
     }
   }
@@ -149,7 +165,12 @@ export function KanaChartView({
     );
   }
 
-  const colHeaders = tab === 'yoon' ? YOON_HEADERS : SEION_HEADERS;
+  const colHeaders =
+    tab === 'yoon'
+      ? YOON_HEADERS
+      : tab === 'gairaigo'
+        ? GAIRAIGO_HEADERS
+        : SEION_HEADERS;
   const sampleBookmarkId = selectedCell ? `kana-ref-${selectedCell.romaji}` : '';
   const sampleSaved = sampleBookmarkId ? Boolean(progress.srsDeck[sampleBookmarkId]) : false;
 
@@ -157,7 +178,7 @@ export function KanaChartView({
     <div className="book-spread">
       <aside className="book-spine" aria-hidden="true">
         <span>文道・五十音図総覧</span>
-        <span className="book-spine-accent">平仮名・片仮名</span>
+        <span className="book-spine-accent">平仮名・片仮名・外来音</span>
       </aside>
 
       <div className="stack-xl">
@@ -191,12 +212,12 @@ export function KanaChartView({
             </div>
           </div>
 
-          <span className="kicker">五十音図 · BẢNG TRA CỨU & PHÁT ÂM TOÀN BỘ HỆ CHỮ KANA</span>
+          <span className="kicker">五十音図 · BẢNG TRA CỨU, ÂM NGOẠI LAI & NGHE ĐOÁN CHỮ KANA</span>
           <h1 className="title-section">
-            Bảng 50 âm Hiragana & Katakana (104 âm tiết chuẩn)
+            Hệ thống Hiragana, Katakana, Âm ghép ngoại lai & 12 cặp chữ dễ nhầm
           </h1>
           <p className="text-muted prose-measure text-sm">
-            Bấm trực tiếp vào bất kỳ ô chữ nào trong bảng để nghe phát âm, xem đối chiếu chữ mềm (Hiragana) với chữ cứng (Katakana) trên ô tập viết và kẹp từ mẫu vào Sổ ôn tập.
+            Bấm vào bất kỳ ô chữ nào để nghe phát âm, tra từ mẫu trên ô tập viết, hoặc mở khung khảo bài 5 / 10 / 15 chữ theo cả hai chiều: nhìn mặt chữ gõ âm đọc và nghe phát âm đoán chữ (聴き取り).
           </p>
         </header>
 
@@ -231,7 +252,7 @@ export function KanaChartView({
               setSelectedCell(data.DAKUTEN_ROWS[0]?.cells[0] ?? null);
             }}
           >
-            濁音・半濁音 · Âm đục & bán đục (25)
+            濁音・半濁音 · Âm đục (25)
           </button>
           <button
             type="button"
@@ -249,6 +270,19 @@ export function KanaChartView({
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'gairaigo'}
+            className={`volume-tab ${tab === 'gairaigo' ? 'active' : ''}`}
+            onClick={() => {
+              setTab('gairaigo');
+              setDrillQueue([]);
+              setSelectedCell(data.EXTENDED_KATAKANA_ROWS[0]?.cells[0] ?? null);
+            }}
+          >
+            外来音 · Katakana ngoại lai (19)
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'pairs'}
             className={`volume-tab ${tab === 'pairs' ? 'active' : ''}`}
             onClick={() => {
@@ -256,7 +290,7 @@ export function KanaChartView({
               setDrillQueue([]);
             }}
           >
-            弁別 · 6 cặp Katakana dễ nhầm
+            弁別 · 12 cặp chữ dễ nhầm
           </button>
         </div>
 
@@ -271,16 +305,16 @@ export function KanaChartView({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => playAudio(selectedCell.hira)}
+                  onClick={() => playAudio(tab === 'gairaigo' ? selectedCell.kata : selectedCell.hira)}
                 >
                   <IconVolume size={13} /> Phát âm chữ ({selectedCell.romaji})
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={startQuickDrill}
+                  className="btn btn-primary btn-sm"
+                  onClick={() => startQuickDrill(drillMode, drillSize)}
                 >
-                  Khảo nhanh 5 chữ ngẫu nhiên
+                  Mở khảo bài phản xạ ({drillSize} chữ)
                 </button>
               </div>
             </div>
@@ -339,18 +373,48 @@ export function KanaChartView({
                     Lưu ý nét viết & phát âm: {selectedCell.note}
                   </p>
                 )}
+
+                <div className="split-2 pt-xs">
+                  <div className="field">
+                    <label htmlFor="kana-drill-mode-select">Chiều khảo bài Kana</label>
+                    <select
+                      id="kana-drill-mode-select"
+                      className="select"
+                      value={drillMode}
+                      onChange={(e) => setDrillMode(e.target.value as KanaDrillMode)}
+                    >
+                      <option value="visual">Nhìn mặt chữ → Gõ âm Romaji / Kana</option>
+                      <option value="audio">聴き取り · Nghe âm đọc → Đoán chữ (ẩn mặt chữ)</option>
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="kana-drill-size-select">Số lượng chữ mỗi lượt khảo</label>
+                    <select
+                      id="kana-drill-size-select"
+                      className="select"
+                      value={drillSize}
+                      onChange={(e) => setDrillSize(Number(e.target.value) as 5 | 10 | 15)}
+                    >
+                      <option value={5}>Khảo nhanh 5 chữ</option>
+                      <option value={10}>Khảo tiêu chuẩn 10 chữ</option>
+                      <option value={15}>Khảo bền bỉ 15 chữ</option>
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
         )}
 
         {tab !== 'pairs' && drillQueue.length > 0 && (
-          <section className="ruled-callout stack-md" aria-label="Khảo nhanh phản xạ 5 chữ Kana">
+          <section className="ruled-callout stack-md" aria-label="Khảo phản xạ chữ Kana">
             {!drillFinished && currentDrillCell ? (
               <>
                 <div className="row-between">
                   <span className="kicker">
-                    LUYỆN PHẢN XẠ MẶT CHỮ · CÂU {drillIdx + 1} / {drillQueue.length}
+                    {drillMode === 'audio' ? '聴き取り · NGHE ÂM ĐOÁN CHỮ' : 'LUYỆN PHẢN XẠ MẶT CHỮ'} · CÂU{' '}
+                    {drillIdx + 1} / {drillQueue.length}
                   </span>
                   <button
                     type="button"
@@ -364,13 +428,32 @@ export function KanaChartView({
                 <div className="row-wrap">
                   <div className="genko-box genko-box-lg">
                     <span className="kanji-glyph">
-                      {scriptDisplay === 'kata' ? currentDrillCell.kata : currentDrillCell.hira}
+                      {drillMode === 'audio' && !drillFeedback
+                        ? '?'
+                        : tab === 'gairaigo' || scriptDisplay === 'kata'
+                          ? currentDrillCell.kata
+                          : currentDrillCell.hira}
                     </span>
                   </div>
                   <form className="flex-fill stack-sm" onSubmit={handleDrillSubmit}>
+                    {drillMode === 'audio' && (
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            playAudio(tab === 'gairaigo' ? currentDrillCell.kata : currentDrillCell.hira)
+                          }
+                        >
+                          <IconVolume size={13} /> Phát lại âm cần đoán
+                        </button>
+                      </div>
+                    )}
                     <div className="field">
                       <label htmlFor="kana-quick-drill-input">
-                        Gõ âm Romaji (hoặc Hiragana) của chữ bên trái rồi nhấn Enter
+                        {drillMode === 'audio'
+                          ? 'Nghe âm vừa phát rồi gõ Romaji hoặc chữ Kana tương ứng (nhấn Enter)'
+                          : 'Gõ âm Romaji (hoặc Hiragana) của chữ bên trái rồi nhấn Enter'}
                       </label>
                       <div className="recall-input-row">
                         <div className="flex-fill">
@@ -400,15 +483,19 @@ export function KanaChartView({
               <div className="row-between">
                 <div>
                   <div className="title-item">
-                    Hoàn thành khảo nhanh: đúng {drillScore} / {drillQueue.length} con chữ.
+                    Hoàn thành lượt khảo: đúng {drillScore} / {drillQueue.length} âm tiết ({Math.round((drillScore / drillQueue.length) * 100)}%).
                   </div>
                   <div className="text-muted text-sm">
-                    Bạn có thể đảo đề mới để luyện tiếp hoặc đóng khung này để tra bảng chữ.
+                    Bạn có thể đảo đề mới để luyện tiếp hoặc đổi sang chế độ Nghe âm đoán chữ.
                   </div>
                 </div>
                 <div className="row-wrap">
-                  <button type="button" className="btn btn-primary btn-sm" onClick={startQuickDrill}>
-                    Đảo 5 chữ khác
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => startQuickDrill(drillMode, drillSize)}
+                  >
+                    Đảo {drillSize} chữ khác
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => setDrillQueue([])}>
                     Đóng
@@ -447,21 +534,27 @@ export function KanaChartView({
                       }
                       const isSelected = selectedCell?.romaji === cell.romaji && selectedCell?.hira === cell.hira;
                       return (
-                        <td key={cell.hira}>
+                        <td key={`${row.rowLabel}-${cell.romaji}`}>
                           <button
                             type="button"
                             className={`kana-cell-btn ${isSelected ? 'active' : ''}`}
                             onClick={() => handleSelectCell(cell)}
                           >
                             <span className="kana-cell-glyphs jp-serif">
-                              {scriptDisplay === 'both' && (
+                              {tab === 'gairaigo' ? (
+                                <span>{cell.kata}</span>
+                              ) : (
                                 <>
-                                  <span>{cell.hira}</span>
-                                  <span className="kana-cell-sub">{cell.kata}</span>
+                                  {scriptDisplay === 'both' && (
+                                    <>
+                                      <span>{cell.hira}</span>
+                                      <span className="kana-cell-sub">{cell.kata}</span>
+                                    </>
+                                  )}
+                                  {scriptDisplay === 'hira' && <span>{cell.hira}</span>}
+                                  {scriptDisplay === 'kata' && <span>{cell.kata}</span>}
                                 </>
                               )}
-                              {scriptDisplay === 'hira' && <span>{cell.hira}</span>}
-                              {scriptDisplay === 'kata' && <span>{cell.kata}</span>}
                             </span>
                             <span className="mono-folio kana-cell-romaji">{cell.romaji}</span>
                           </button>
@@ -474,36 +567,72 @@ export function KanaChartView({
             </table>
           </div>
         ) : (
-          <section className="stack-md" aria-label="Sáu cặp chữ Katakana dễ nhầm lẫn">
-            {data.CONFUSABLE_KATAKANA_PAIRS.map((pair) => (
-              <article key={pair.id} className="paper-sheet stack-sm">
-                <div className="row-between hairline-bottom">
-                  <div className="row-wrap">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => playAudio(pair.leftHira)}
-                    >
-                      <strong className="jp-serif dict-headword">{pair.leftKata}</strong>
-                      <span className="text-muted">({pair.leftHira} · {pair.leftRomaji})</span>
-                      <IconVolume size={13} />
-                    </button>
-                    <span className="kicker">ĐỐI CHIẾU VỚI</span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => playAudio(pair.rightHira)}
-                    >
-                      <strong className="jp-serif dict-headword">{pair.rightKata}</strong>
-                      <span className="text-muted">({pair.rightHira} · {pair.rightRomaji})</span>
-                      <IconVolume size={13} />
-                    </button>
+          <section className="stack-xl" aria-label="Mười hai cặp chữ Katakana và Hiragana dễ nhầm lẫn">
+            <div className="stack-md">
+              <h2 className="title-item">Phần A · 6 cặp chữ cứng Katakana hay nhìn nhầm nhất</h2>
+              {data.CONFUSABLE_KATAKANA_PAIRS.map((pair) => (
+                <article key={pair.id} className="paper-sheet stack-sm">
+                  <div className="row-between hairline-bottom">
+                    <div className="row-wrap">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => playAudio(pair.leftHira)}
+                      >
+                        <strong className="jp-serif dict-headword">{pair.leftKata}</strong>
+                        <span className="text-muted">({pair.leftHira} · {pair.leftRomaji})</span>
+                        <IconVolume size={13} />
+                      </button>
+                      <span className="kicker">ĐỐI CHIẾU VỚI</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => playAudio(pair.rightHira)}
+                      >
+                        <strong className="jp-serif dict-headword">{pair.rightKata}</strong>
+                        <span className="text-muted">({pair.rightHira} · {pair.rightRomaji})</span>
+                        <IconVolume size={13} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <p className="prose-measure text-sm">{pair.tipVi}</p>
-                <div className="text-muted jp-sans text-xs">Ví dụ đối chứng: {pair.examplePairVi}</div>
-              </article>
-            ))}
+                  <p className="prose-measure text-sm">{pair.tipVi}</p>
+                  <div className="text-muted jp-sans text-xs">Ví dụ đối chứng: {pair.examplePairVi}</div>
+                </article>
+              ))}
+            </div>
+
+            <div className="stack-md">
+              <h2 className="title-item">Phần B · 6 cặp chữ mềm Hiragana có nét gần giống nhau</h2>
+              {data.CONFUSABLE_HIRAGANA_PAIRS.map((pair) => (
+                <article key={pair.id} className="paper-sheet stack-sm">
+                  <div className="row-between hairline-bottom">
+                    <div className="row-wrap">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => playAudio(pair.leftKata)}
+                      >
+                        <strong className="jp-serif dict-headword">{pair.leftKata}</strong>
+                        <span className="text-muted">({pair.leftHira} · {pair.leftRomaji})</span>
+                        <IconVolume size={13} />
+                      </button>
+                      <span className="kicker">ĐỐI CHIẾU VỚI</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => playAudio(pair.rightKata)}
+                      >
+                        <strong className="jp-serif dict-headword">{pair.rightKata}</strong>
+                        <span className="text-muted">({pair.rightHira} · {pair.rightRomaji})</span>
+                        <IconVolume size={13} />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="prose-measure text-sm">{pair.tipVi}</p>
+                  <div className="text-muted jp-sans text-xs">Ví dụ đối chứng: {pair.examplePairVi}</div>
+                </article>
+              ))}
+            </div>
           </section>
         )}
       </div>

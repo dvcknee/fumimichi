@@ -5,6 +5,8 @@ import {
   LEVEL_BENCHMARKS,
   loadAllVolumesBundle,
   loadCourseDictionary,
+  loadCourseGrammarIndex,
+  loadCourseKanjiIndex,
   SYLLABUS_UNITS,
 } from '../src/content/index';
 import { validateCurriculumBundle } from '../src/domain/schema';
@@ -17,6 +19,16 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(result.valid).toBe(true);
     expect(bundle.levels.map((l) => l.id)).toEqual(['kana', 'n5', 'n4', 'n3', 'n2', 'n1']);
     expect(bundle.placementTests).toHaveLength(5);
+    const placementIds = new Set<string>();
+    for (const pt of bundle.placementTests) {
+      expect(pt.questions).toHaveLength(10);
+      expect(pt.questions.filter((q) => Boolean(q.clozeAnswer))).toHaveLength(2);
+      for (const q of pt.questions) {
+        expect(placementIds.has(q.id)).toBe(false);
+        placementIds.add(q.id);
+      }
+    }
+    expect(placementIds.size).toBe(50);
     expect(bundle.lessons).toHaveLength(100);
     expect(LESSON_OUTLINES).toHaveLength(bundle.lessons.length);
 
@@ -69,6 +81,15 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
 
     const dict = await loadCourseDictionary();
     expect(dict.length).toBeGreaterThanOrEqual(270);
+    expect(dict.every((d) => d.lessonId.length > 0)).toBe(true);
+
+    const grammarIdx = await loadCourseGrammarIndex();
+    expect(grammarIdx.length).toBeGreaterThanOrEqual(30);
+    expect(grammarIdx.every((g) => g.grammar.structure.length > 0 && g.grammar.examples.length > 0)).toBe(true);
+
+    const kanjiIdx = await loadCourseKanjiIndex();
+    expect(kanjiIdx).toHaveLength(269);
+    expect(kanjiIdx.every((k) => k.compounds.length >= 1 && k.strokes > 0)).toBe(true);
   });
 
   it('catches unsafe HTML tags or unbalanced <ruby> markup in curriculum validation (failure path)', async () => {

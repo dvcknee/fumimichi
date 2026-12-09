@@ -32,7 +32,9 @@ describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe
     expect(chart.SEION_ROWS).toHaveLength(10);
     expect(chart.DAKUTEN_ROWS).toHaveLength(5);
     expect(chart.YOON_ROWS).toHaveLength(8);
+    expect(chart.EXTENDED_KATAKANA_ROWS).toHaveLength(5);
     expect(chart.CONFUSABLE_KATAKANA_PAIRS).toHaveLength(6);
+    expect(chart.CONFUSABLE_HIRAGANA_PAIRS).toHaveLength(6);
     expect(parseAppRoute('/kana-chart')).toEqual({ view: 'kana_chart' });
     expect(formatAppRoute({ view: 'kana_chart' })).toBe('/kana-chart');
 

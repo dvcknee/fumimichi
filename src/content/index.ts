@@ -17,6 +17,8 @@ export {
   loadAllVolumesBundle,
   loadConjugationBankModule,
   loadCourseDictionary,
+  loadCourseGrammarIndex,
+  loadCourseKanjiIndex,
   loadKanaChartModule,
   loadKanjiStrokesModule,
   loadLessonById,
@@ -25,4 +27,7 @@ export {
   loadVolumeLessons,
   preloadAllOfflineVolumes,
   type DictionaryEntry,
+  type GrammarIndexEntry,
+  type KanjiCompoundRef,
+  type KanjiIndexEntry,
 } from './loader';

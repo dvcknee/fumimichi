@@ -253,7 +253,7 @@ export function LessonPlayer({
 
   const questions = placementTest ? placementTest.questions : lesson?.quiz ?? [];
   const currentQuestion = questions[qIndex];
-  const isClozeQuestion = Boolean(!placementTest && currentQuestion?.clozeAnswer);
+  const isClozeQuestion = Boolean(currentQuestion?.clozeAnswer);
 
   const shuffledMcView = useMemo(() => {
     if (!currentQuestion) {

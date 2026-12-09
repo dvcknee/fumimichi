@@ -1,36 +1,32 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v1.9 Live - KanjiVG Stroke Order (`筆順`), JLPT Choukai Listening (`聴解`), & Full Offline PWA Bookcase
+**Current Milestone:** v2.0 Live - Timed JLPT Mock Exam (`模擬試験`), Conjugation Dojo (`活用道場`), Mastery Analytics & `.tsv` SRS Deck Export
 
 ## Verified & Working
 
-- **v1.7 - v1.9 Complete JLPT Learning Suite:**
-  - **KanjiVG Stroke Order (`v1.7`, `src/content/kanji_strokes.ts`, `src/client/components/KanjiStrokeViewer.tsx`):** Lazy-loaded vector stroke paths and stroke-number coordinates (`CC BY-SA 3.0`) for all 85 course Kanji, featuring auto-drawing animation, manual stepping, and cumulative miniature stroke strips.
-  - **JLPT Choukai Multi-Turn Listening (`v1.8`, `n5-07..n1-07`, `LessonPlayer.tsx`, `storage.ts`):** Added 5 multi-turn dialogue chapters across `N5 -> N1` (40 total chapters) with `0.8x / 1.0x` playback speed, A/B speaker timbre differentiation, default hidden transcript mode (`台本`), and inline clickable glosses.
-  - **Offline PWA Service Worker (`v1.9`, `public/sw.js`, `preloadAllOfflineVolumes`):** Cache-first immutable chunk delivery + network-first SPA shell fallback (strictly bypassing `/api/*`), one-click 6-volume offline bookcase preloader on `HomeView`, and live online/offline status indicator.
-- **v1.6 Gojuon Reference & 35-Chapter Expansion (`src/content/kana_chart.ts`, `src/client/components/KanaChartView.tsx`, `src/content/volumes/*.ts`, `src/content/manifest.ts`):**
-  - **Interactive Gojuon Kana Table (`/kana-chart`):** Lazy-loaded reference matrix covering Seion (46), Dakuten/Handakuten (25), Yoon (24), and 6 confusable Katakana pairs (`シ/ツ`, `ソ/ン`, `ウ/ワ`, `ク/ケ`, `マ/ム`, `コ/ロ`), with parallel/Hiragana/Katakana display toggles, Genkouyoushi inspection boxes, TTS audio, SRS word bookmarking, and a 5-character active-recall quick drill.
-  - **Expanded 35-Chapter Curriculum across 6 Volumes:** Added 12 new chapters (`kana-04..05`, `n5-05..06`, `n4-05..06`, `n3-05..06`, `n2-05..06` including Akutagawa Ryunosuke's *Kumo no Ito* `蜘蛛の糸`, and `n1-05..06`), expanding the course dictionary to 80+ indexed terms with Sino-Vietnamese readings, pitch accents, Kanji decompositions, and active Cloze typing prompts.
+- **v2.0 Complete Practice, Assessment & Analytics Suite:**
+  - **Timed 180-Point JLPT Mock Exam Simulator (`/mock-exam/:level`, `src/domain/mock_exam.ts`, `src/content/mock_exams.ts`, `src/client/components/MockExamView.tsx`):** Full 3-section (`文字・語彙`, `文法・読解`, `聴解`) timed mock exam papers across `N5 -> N1` with official JEES section cutoff (`19/60`), level pass thresholds, question flagging palette, `合否結果通知書` score certificate, and cloud/local persistence (`UserProgressState.mockExams`).
+  - **Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** Active Romaji/Hiragana typing drills across Godan (`五段` + `行く` and `買う` exceptions), Ichidan (`一段` + colloquial `ら抜き言葉` gentle nudge), Irregular (`する`, `来る`), `i`-adjectives (`いい -> よ-`), and `na`-adjectives (`じゃない / ではない`) covering 8 core N5/N4 forms.
+  - **Mastery Analytics & Safe `.tsv` Deck Exporter (`src/domain/analytics.ts`, `src/client/components/ReviewView.tsx`):** Per-volume progress table (`Kana -> N1`), SRS maturity buckets (`newLearning`, `young`, `mature`, `leechCount`), mock exam pass counts, and UTF-8 BOM `.tsv` download compatible with Anki & Excel with spreadsheet formula-injection sanitization.
+- **v1.6 - v1.9 Study & Offline Foundation:**
+  - **Interactive Gojuon Kana Table (`/kana-chart`):** Seion (46), Dakuten/Handakuten (25), Yoon (24), 6 confusable Katakana pairs, and 5-character quick recall drill.
+  - **KanjiVG Stroke Order (`src/content/kanji_strokes.ts`, `src/client/components/KanjiStrokeViewer.tsx`):** Lazy-loaded vector stroke paths (`CC BY-SA 3.0`) for all 85 course Kanji.
+  - **JLPT Choukai Multi-Turn Listening (`n5-07..n1-07`):** 40 total chapters across 6 volumes with `0.8x / 1.0x` dialogue playback and hidden transcripts (`台本`).
+  - **Offline PWA Bookcase (`public/sw.js`, `preloadAllOfflineVolumes`):** Cache-first immutable chunks + network-first SPA shell fallback (strictly bypassing `/api/*`) and one-click offline preloader.
 - **Live Production Deployment (`wrangler.jsonc`, Cloudflare Workers + Static Assets + D1 `fumimichi-db`):**
-  - Live URL: `https://fumimichi.fumimichi.workers.dev` (Worker startup: `7 ms`).
-  - Remote D1 SQLite database `fumimichi-db` (`8ebd850a-67b8-4ee4-93ee-fe625fea9732`, `APAC / SIN`) provisioned with `migrations/0001_init.sql` (`users`, `sessions`, `user_progress`, `rate_limits`).
-
-- **Phase C Scalable Curriculum & Open-Data Pipeline (`src/content/manifest.ts`, `src/content/loader.ts`, `src/content/volumes/*.ts`, `src/domain/license_gate.ts`, `scripts/import-curriculum.mjs`, `data/open-lexicon-sample.json`):**
-  - **Per-Volume Dynamic Code Splitting:** Replaced monolithic curriculum bundles with a lightweight synchronous manifest (`LESSON_OUTLINES` - 23 chapters across 6 volumes) and cached dynamic imports (`kana`, `n5`, `n4`, `n3`, `n2`, `n1`), emitting separate lazy-loaded JS chunks in production (`dist/assets/`).
-  - **Expanded Curriculum & Aozora Bunko Literary Texts:** Added contracted Yoon (`kana-03`), Joyo Kanji foundation (`n5-02`), intransitive/transitive Kanji verb pairs (`n4-02`), and 3 Public Domain Japanese literary chapters from **青空文庫 Aozora Bunko** (`n3-04` Miyazawa Kenji *Ame ni mo Makezu*, `n2-04` Fukuzawa Yukichi *Gakumon no Susume*, `n1-04` Natsume Soseki *Kusamakura*).
-  - **Commercial-Safe License Gate & Ingestion CLI:** Added `validateOpenLexiconBatch` and `scripts/import-curriculum.mjs` (`npm run curriculum:ingest`) enforcing attribution and allowing only commercial-compatible open licenses (`CC-BY-SA-4.0`, `CC-BY-SA-3.0`, `CC-BY-4.0`, `CC-BY-2.0-FR`, `CC0-1.0`, `Public-Domain`, `Original-Fumimichi`) while mechanically rejecting `NC`/`ND` or unattributed entries.
+  - Live URL: `https://fumimichi.fumimichi.workers.dev`.
+  - Remote D1 SQLite database `fumimichi-db` (`8ebd850a-67b8-4ee4-93ee-fe625fea9732`, `APAC / SIN`) provisioned with `migrations/0001_init.sql`.
 - **Verification & Build Gate:**
-  - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (7 suites, 28/28 tests passed) + `node scripts/verify.mjs` (38 source files audited, 0 violations) + `node scripts/import-curriculum.mjs --check` (0 errors).
-  - `npm run build` -> Vite production bundle with 6 distinct per-volume JS chunks (`kana`, `n5`, `n4`, `n3`, `n2`, `n1`).
+  - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (11 suites, 38/38 tests passed) + `node scripts/verify.mjs` (49 source files audited, 0 violations) + `node scripts/import-curriculum.mjs --check` (0 errors).
 
 ## In Progress / Blockers
 
-- All three planned engineering & pedagogical upgrade phases (**Phase A -> Phase B -> Phase C**) are complete and verified.
+- All planned phases (**Phase A -> Phase B -> Phase C -> v1.6..v1.9 -> v2.0 Đợt 1..3**) are complete, verified, and deployed live.
 
 ## Next Concrete Steps
 
-1. **Bulk Open Lexicon Expansion:**
-   - Feed larger curated batches from `JMdict`, `KANJIDIC2`, `KanjiVG`, `Tatoeba`, and `Aozora Bunko` through `npm run curriculum:ingest` into `src/content/volumes/*.ts`.
-2. **Cloudflare Edge Deployment:**
-   - Provision Cloudflare D1 (`npx wrangler d1 create fumimichi-db`), apply `migrations/0001_init.sql`, and deploy live via `npx wrangler deploy`.
+1. **Curriculum Scaling via Open Lexicon Pipeline:**
+   - Expand `data/` batches from `JMdict`, `KANJIDIC2`, `KanjiVG`, `Tatoeba`, and `Aozora Bunko` through `npm run curriculum:ingest` into `src/content/volumes/*.ts` and `src/content/mock_exams.ts`.
+2. **Custom Domain Binding (Optional):**
+   - When ready for a custom brand domain, attach a Cloudflare Custom Domain in `wrangler.jsonc` without changing application or D1 code.

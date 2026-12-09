@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { loadAllCourseCards } from '../../content/index';
+import { LESSON_OUTLINES, LEVEL_METAS, loadAllCourseCards } from '../../content/index';
+import {
+  buildSrsAnkiTsv,
+  computeStudyAnalytics,
+  type SrsExportCardRow,
+} from '../../domain/analytics';
 import { parseBulkCustomCards } from '../../domain/progress';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
 import { getDueSrsCards, isSrsLeech } from '../../domain/srs';
 import type { CustomSrsCard, StudyCard, UserProgressState } from '../../domain/types';
-import { speakJapanese } from '../storage';
+import { getTodayYmd, speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
 
@@ -116,6 +121,47 @@ export function ReviewView({
   const totalDeckCount = allSrsStates.length;
   const masteredCount = allSrsStates.filter((s) => s.box >= 3).length;
   const leechCount = allSrsStates.filter((s) => isSrsLeech(s)).length;
+
+  const analytics = useMemo(
+    () => computeStudyAnalytics(progress, LESSON_OUTLINES),
+    [progress]
+  );
+
+  const exportableRows: SrsExportCardRow[] = useMemo(() => {
+    const rows: SrsExportCardRow[] = [];
+    for (const st of Object.values(progress.srsDeck)) {
+      const meta = cardLookup.get(st.cardId);
+      if (!meta) continue;
+      rows.push({
+        headword: meta.headword,
+        reading: meta.reading,
+        sinoViet: meta.sinoViet,
+        meaningVi: meta.meaningVi,
+        examplePlain: meta.examplePlain,
+        box: st.box,
+      });
+    }
+    return rows;
+  }, [progress.srsDeck, cardLookup]);
+
+  function handleExportTsv() {
+    if (exportableRows.length === 0) return;
+    const tsvContent = buildSrsAnkiTsv(exportableRows, {
+      includeHeader: true,
+      includeBom: true,
+    });
+    const blob = new Blob([tsvContent], {
+      type: 'text/tab-separated-values;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `fumimichi-srs-deck-${getTodayYmd()}.tsv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  }
 
   function playAudio(text: string) {
     if (speakJapanese(text) === 'missing_voice') {
@@ -314,6 +360,83 @@ export function ReviewView({
             </div>
           </div>
         )}
+
+        <section className="okuzuke-frame stack-lg" aria-label="Thống kê năng lực toàn khóa và xuất sổ thẻ">
+          <div className="row-between hairline-bottom">
+            <div>
+              <span className="kicker">学習統計 · HỒ SƠ NĂNG LỰC 6 QUYỂN & ĐỘ CHÍN THẺ SRS</span>
+              <h2 className="title-item mt-xs">Tổng hợp ấn hoàn thành, kết quả thi thử JLPT và xuất dữ liệu</h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              disabled={exportableRows.length === 0}
+              onClick={handleExportTsv}
+            >
+              Xuất Sổ thẻ .tsv (Anki / Excel · {exportableRows.length} thẻ)
+            </button>
+          </div>
+
+          <div className="exam-score-grid">
+            <div className="exam-score-cell">
+              <span className="kicker">CHƯƠNG ĐÃ ĐÓNG DẤU</span>
+              <span className="mono-folio title-item">
+                {analytics.totalStampedChapters}/{analytics.totalChapters} ({analytics.overallCompletionPercent}%)
+              </span>
+              <span className="text-muted text-xs">
+                Tinh thông ấn 極 (100%): {analytics.totalPerfectChapters} chương
+              </span>
+            </div>
+            <div className="exam-score-cell">
+              <span className="kicker">PHÂN BỔ TRÍ NHỚ SRS</span>
+              <span className="mono-folio title-item">
+                {analytics.srs.mature} nhớ sâu / {analytics.srs.totalCards} thẻ
+              </span>
+              <span className="text-muted text-xs">
+                Mới kẹp: {analytics.srs.newLearning} · Đang quen: {analytics.srs.young} · Hay nhầm: {analytics.srs.leechCount}
+              </span>
+            </div>
+            <div className="exam-score-cell">
+              <span className="kicker">PHÒNG THI THỬ & CHUYÊN CẦN</span>
+              <span className="mono-folio title-item">
+                {analytics.mockExamsPassedCount}/5 cấp đạt 合格
+              </span>
+              <span className="text-muted text-xs">
+                Tổng số ngày mở sách học tập: {analytics.totalStudyDays} ngày
+              </span>
+            </div>
+          </div>
+
+          <table className="okuzuke-table">
+            <thead>
+              <tr>
+                <th>Quyển trình độ</th>
+                <th>Tiến độ chương & Ấn 極</th>
+                <th>Kỷ lục Thi thử JLPT (180đ)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {analytics.volumes.map((vol) => {
+                const meta = LEVEL_METAS.find((m) => m.id === vol.level);
+                return (
+                  <tr key={vol.level}>
+                    <th>{meta ? meta.code : vol.level.toUpperCase()}</th>
+                    <td className="mono-folio">
+                      {vol.stampedChapters}/{vol.totalChapters} chương ({vol.completionPercent}%) · {vol.perfectChapters} ấn 極
+                    </td>
+                    <td className="mono-folio">
+                      {vol.level === 'kana'
+                        ? 'Quyển nhập môn chữ cái'
+                        : vol.mockExam
+                          ? `${vol.mockExam.totalScore}/180đ (${vol.mockExam.passed ? '合格 · Đạt' : '不合格 · Chưa đạt'})`
+                          : 'Chưa dự thi'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
 
         <div className="split-2">
           <form className="paper-sheet stack-md" onSubmit={handleAddSingle}>

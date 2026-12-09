@@ -19,7 +19,8 @@
     "not_found_handling": "single-page-application"
   },
   "vars": {
-    "ADMIN_EMAILS": "ducthachhong@gmail.com"
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGnabPAbbDCbmt5r",
+    "TURNSTILE_HOSTNAMES": "fumimichi.fumimichi.workers.dev"
   },
   "d1_databases": [
     {

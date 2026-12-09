@@ -223,4 +223,171 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     );
     expect(seventhAttempt.status).toBe(429);
   });
+
+  it('prevents remote DoS lockout of configured Admin email from attacker IPs and enforces single-use Turnstile siteverify + hostname/action matching', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+    const redeemedTokens = new Set<string>();
+
+    const env = {
+      DB: db,
+      ADMIN_EMAILS: 'owner-admin@example.com',
+      TURNSTILE_SECRET: 'test-turnstile-secret',
+      TURNSTILE_HOSTNAMES: 'fumimichi.fumimichi.workers.dev',
+      TURNSTILE_SITEKEY: '0x4AAAAAAGnabPAbbDCbmt5r',
+      TURNSTILE_VERIFY_FN: async ({ token }: { secret: string; token: string; remoteip: string }) => {
+        if (redeemedTokens.has(token)) {
+          return { success: false };
+        }
+        if (token === 'valid-signup-owner') {
+          redeemedTokens.add(token);
+          return {
+            success: true,
+            action: 'signup',
+            hostname: 'fumimichi.fumimichi.workers.dev',
+          };
+        }
+        if (token.startsWith('valid-login-')) {
+          redeemedTokens.add(token);
+          return {
+            success: true,
+            action: 'login',
+            hostname: 'fumimichi.fumimichi.workers.dev',
+          };
+        }
+        if (token === 'wrong-hostname-token') {
+          return {
+            success: true,
+            action: 'signup',
+            hostname: 'localhost',
+          };
+        }
+        return { success: false };
+      },
+    };
+
+    // 1. Missing Turnstile token -> 403
+    const missingTokenReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'bot@example.com', password: 'BotPassword123' }),
+      },
+      env
+    );
+    expect(missingTokenReg.status).toBe(403);
+
+    // 2. Localhost token rejected against production TURNSTILE_HOSTNAMES -> 403
+    const badHostReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'bot@example.com',
+          password: 'BotPassword123',
+          'cf-turnstile-response': 'wrong-hostname-token',
+        }),
+      },
+      env
+    );
+    expect(badHostReg.status).toBe(403);
+
+    // 3. Action mismatch ('login' token used on 'signup' endpoint) -> 403
+    const wrongActionReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'bot@example.com',
+          password: 'BotPassword123',
+          'cf-turnstile-response': 'valid-login-mismatch',
+        }),
+      },
+      env
+    );
+    expect(wrongActionReg.status).toBe(403);
+
+    // 4. Valid Turnstile signup token creates Owner Admin account; replaying same token is rejected -> 403
+    const ownerReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.50' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'OwnerStrongPassword99!',
+          'cf-turnstile-response': 'valid-signup-owner',
+        }),
+      },
+      env
+    );
+    expect(ownerReg.status).toBe(201);
+
+    const replayReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.50' },
+        body: JSON.stringify({
+          email: 'replay@example.com',
+          password: 'OwnerStrongPassword99!',
+          'cf-turnstile-response': 'valid-signup-owner',
+        }),
+      },
+      env
+    );
+    expect(replayReg.status).toBe(403);
+
+    // 5. Attacker hammers 6 wrong passwords on Admin email from attacker IP 198.51.100.77 -> attacker IP gets 429,
+    //    while rightful Owner on 203.0.113.88 still logs in with 200 OK!
+    for (let i = 1; i <= 5; i++) {
+      const atk = await app.request(
+        'http://localhost/api/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.77' },
+          body: JSON.stringify({
+            email: 'owner-admin@example.com',
+            password: 'WrongPasswordGuess',
+            'cf-turnstile-response': `valid-login-atk-${i}`,
+          }),
+        },
+        env
+      );
+      expect(atk.status).toBe(401);
+    }
+
+    const atkBlocked = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.77' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'WrongPasswordGuess',
+          'cf-turnstile-response': 'valid-login-atk-6',
+        }),
+      },
+      env
+    );
+    expect(atkBlocked.status).toBe(429);
+
+    const ownerCleanLogin = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.88' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'OwnerStrongPassword99!',
+          'cf-turnstile-response': 'valid-login-owner-ok',
+        }),
+      },
+      env
+    );
+    expect(ownerCleanLogin.status).toBe(200);
+  });
 });

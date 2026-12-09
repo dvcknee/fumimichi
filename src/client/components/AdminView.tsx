@@ -7,6 +7,10 @@ import {
   apiAdminResetPassword,
   apiAdminRevokeSessions,
   apiFetchAdminDashboard,
+  apiFetchAdminPinStatus,
+  apiSetupAdminPin,
+  loadSessionAdminPin,
+  saveSessionAdminPin,
   type AuthUser,
 } from '../storage';
 
@@ -30,6 +34,17 @@ function formatDateVi(iso: string | null): string {
 }
 
 export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
+  const [pinChecking, setPinChecking] = useState<boolean>(false);
+  const [pinConfigured, setPinConfigured] = useState<boolean | null>(null);
+  const [pinVerified, setPinVerified] = useState<boolean>(false);
+  const [unlockPinInput, setUnlockPinInput] = useState<string>('');
+  const [setupAcctPass, setSetupAcctPass] = useState<string>('');
+  const [setupCurrentPin, setSetupCurrentPin] = useState<string>('');
+  const [setupNewPin, setSetupNewPin] = useState<string>('');
+  const [showPinRotateForm, setShowPinRotateForm] = useState<boolean>(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState<boolean>(false);
+
   const [report, setReport] = useState<AdminDashboardReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -61,12 +76,103 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
   }, []);
 
   useEffect(() => {
-    if (isAdmin) {
-      void reloadDashboard();
-    } else {
+    if (!isAdmin) {
       setReport(null);
+      setPinConfigured(null);
+      setPinVerified(false);
+      return;
     }
+
+    let cancelled = false;
+    setPinChecking(true);
+    setPinError(null);
+    const savedPin = loadSessionAdminPin();
+
+    apiFetchAdminPinStatus(savedPin || undefined)
+      .then((status) => {
+        if (cancelled) return;
+        setPinConfigured(status.configured);
+        setPinVerified(status.verified);
+        if (status.configured && status.verified) {
+          void reloadDashboard();
+        } else if (savedPin && !status.verified) {
+          saveSessionAdminPin(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPinError(err instanceof Error ? err.message : 'Không thể kiểm tra Khóa ấn Quản trị.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setPinChecking(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAdmin, reloadDashboard]);
+
+  async function handleInitialOrRotatePin(e: FormEvent) {
+    e.preventDefault();
+    setPinBusy(true);
+    setPinError(null);
+    try {
+      await apiSetupAdminPin({
+        currentAccountPassword: setupAcctPass,
+        newPin: setupNewPin,
+        currentPin: pinConfigured ? setupCurrentPin : undefined,
+      });
+      saveSessionAdminPin(setupNewPin);
+      setSetupAcctPass('');
+      setSetupCurrentPin('');
+      setSetupNewPin('');
+      setShowPinRotateForm(false);
+      setPinConfigured(true);
+      setPinVerified(true);
+      setActionFeedback({
+        kind: 'ok',
+        text: 'Đã kích hoạt Mã khóa ấn Quản trị lớp 2 (PBKDF2) cho toàn bộ Sổ bộ.',
+      });
+      await reloadDashboard();
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : 'Thiết lập Mã khóa ấn chưa thành công.');
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  async function handleUnlockWithPin(e: FormEvent) {
+    e.preventDefault();
+    setPinBusy(true);
+    setPinError(null);
+    try {
+      const candidate = unlockPinInput.trim();
+      const status = await apiFetchAdminPinStatus(candidate);
+      if (!status.verified) {
+        setPinError(status.error ?? 'Mã khóa ấn lớp 2 chưa chính xác.');
+        return;
+      }
+      saveSessionAdminPin(candidate);
+      setUnlockPinInput('');
+      setPinVerified(true);
+      await reloadDashboard();
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : 'Không thể xác thực Mã khóa ấn.');
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  function handleLockLedgerSession() {
+    saveSessionAdminPin(null);
+    setPinVerified(false);
+    setReport(null);
+    setSelectedReaderId(null);
+    setShowPinRotateForm(false);
+  }
 
   const filteredReaders = useMemo<AdminReaderSummary[]>(() => {
     if (!report) return [];
@@ -181,7 +287,7 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
               : 'Vui lòng đăng nhập tài khoản Quản trị viên chủ sở hữu.'}
           </h1>
           <p className="text-muted prose-measure text-sm">
-            Sổ bộ Quản trị chỉ mở cho tài khoản chủ sở hữu đã khai báo trong cấu hình hệ thống để theo dõi thống kê đóng ấn 6 quyển và hỗ trợ cấp lại mật khẩu cho độc giả.
+            Sổ bộ Quản trị chỉ mở cho tài khoản chủ sở hữu đã khai báo trong Secret máy chủ để theo dõi thống kê đóng ấn 6 quyển và hỗ trợ cấp lại mật khẩu cho độc giả.
           </p>
           <div className="row-wrap">
             {!user && (
@@ -198,6 +304,146 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
     );
   }
 
+  if (pinChecking || pinConfigured === null) {
+    return (
+      <div className="book-spread">
+        <aside className="book-spine" aria-hidden="true">
+          <span>文道・管理暗証</span>
+          <span className="book-spine-accent">二段階認証</span>
+        </aside>
+        <section className="paper-sheet stack-sm">
+          <span className="kicker">管理暗証 · KIỂM TRA KHÓA ẤN QUẢN TRỊ</span>
+          <h1 className="title-section">Đang xác minh trạng thái bảo mật lớp 2...</h1>
+        </section>
+      </div>
+    );
+  }
+
+  if (!pinConfigured) {
+    return (
+      <div className="book-spread">
+        <aside className="book-spine" aria-hidden="true">
+          <span>文道・管理暗証</span>
+          <span className="book-spine-accent">初回設定</span>
+        </aside>
+
+        <section className="paper-sheet stack-md">
+          <div className="row-between hairline-bottom">
+            <div>
+              <span className="kicker">管理暗証 · KHỞI TẠO XÁC THỰC LỚP 2 LẦN ĐẦU</span>
+              <h1 className="title-section mt-xs">Thiết lập Mã khóa ấn Quản trị (Step-Up PIN)</h1>
+            </div>
+            <span className="brand-seal">二重印</span>
+          </div>
+          <p className="text-muted prose-measure text-sm">
+            Mã khóa ấn này là lớp bảo vệ thứ hai độc lập với mật khẩu đăng nhập email, được băm PBKDF2 100,000 vòng trên cơ sở dữ liệu. Sau khi kích hoạt, mọi truy cập vào danh bạ độc giả hoặc thao tác đặt lại mật khẩu đều bắt buộc có mã này.
+          </p>
+
+          <form className="stack-md" onSubmit={handleInitialOrRotatePin}>
+            <div className="field">
+              <label htmlFor="admin-setup-account-password">
+                Nhập lại mật khẩu đăng nhập hiện tại của {user.email}
+              </label>
+              <input
+                id="admin-setup-account-password"
+                className="input"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={setupAcctPass}
+                onChange={(e) => setSetupAcctPass(e.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="admin-setup-new-pin">
+                Tạo Mã khóa ấn Quản trị lớp 2 mới (từ 6 đến 64 ký tự, khác mật khẩu email)
+              </label>
+              <input
+                id="admin-setup-new-pin"
+                className="input"
+                type="password"
+                required
+                minLength={6}
+                maxLength={64}
+                autoComplete="new-password"
+                value={setupNewPin}
+                onChange={(e) => setSetupNewPin(e.target.value)}
+              />
+            </div>
+
+            {pinError && <div className="text-danger text-sm">{pinError}</div>}
+
+            <div className="row-wrap">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={pinBusy || setupNewPin.trim().length < 6}
+              >
+                {pinBusy ? 'Đang băm & lưu khóa...' : 'Kích hoạt Khóa ấn lớp 2 & Mở Sổ bộ'}
+              </button>
+              <button type="button" className="btn" onClick={onReturnHome}>
+                Về trang Tổng mục lục
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    );
+  }
+
+  if (!pinVerified) {
+    return (
+      <div className="book-spread">
+        <aside className="book-spine" aria-hidden="true">
+          <span>文道・管理暗証</span>
+          <span className="book-spine-accent">解錠確認</span>
+        </aside>
+
+        <section className="paper-sheet stack-md">
+          <div className="row-between hairline-bottom">
+            <div>
+              <span className="kicker">管理暗証 · XÁC THỰC QUẢN TRỊ LỚP 2</span>
+              <h1 className="title-section mt-xs">Mở niêm phong Sổ bộ Quản trị</h1>
+            </div>
+            <span className="brand-seal">管理印</span>
+          </div>
+          <p className="text-muted prose-measure text-sm">
+            Nhập Mã khóa ấn lớp 2 cho phiên làm việc hiện tại. Mã chỉ giữ trong tab trình duyệt đang mở và tự động xóa ngay khi bạn đóng tab.
+          </p>
+
+          <form className="stack-md" onSubmit={handleUnlockWithPin}>
+            <div className="field">
+              <label htmlFor="admin-unlock-pin-input">Mã khóa ấn Quản trị lớp 2</label>
+              <input
+                id="admin-unlock-pin-input"
+                className="input"
+                type="password"
+                required
+                minLength={6}
+                maxLength={64}
+                autoComplete="off"
+                value={unlockPinInput}
+                onChange={(e) => setUnlockPinInput(e.target.value)}
+              />
+            </div>
+
+            {pinError && <div className="text-danger text-sm">{pinError}</div>}
+
+            <div className="row-wrap">
+              <button type="submit" className="btn btn-primary" disabled={pinBusy}>
+                {pinBusy ? 'Đang đối chiếu...' : 'Mở Sổ bộ Quản trị'}
+              </button>
+              <button type="button" className="btn" onClick={onReturnHome}>
+                Về Tổng mục lục
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="book-spread">
       <aside className="book-spine" aria-hidden="true">
@@ -208,7 +454,7 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
       <div className="stack-xl">
         <header className="section-divider-bottom row-between">
           <div className="stack-xs">
-            <span className="kicker">管理台帳 · SỔ BỘ QUẢN TRỊ ĐỘC GIẢ</span>
+            <span className="kicker">管理台帳 · SỔ BỘ QUẢN TRỊ ĐỘC GIẢ (ĐÃ MỞ KHÓA LỚP 2)</span>
             <h1 className="title-section">Thống kê phát hành, Tỷ lệ đóng ấn & Quản lý tài khoản</h1>
             <p className="text-muted prose-measure text-sm">
               Chủ sở hữu đang mở sổ: <strong>{user.email}</strong>
@@ -224,17 +470,74 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
             >
               {loading ? 'Đang tải sổ...' : 'Làm mới số liệu'}
             </button>
-            <button type="button" className="btn btn-soft btn-sm" onClick={onReturnHome}>
-              Về Tổng mục lục
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => {
+                setShowPinRotateForm((v) => !v);
+                setPinError(null);
+              }}
+            >
+              {showPinRotateForm ? 'Ẩn đổi mã PIN' : 'Đổi mã PIN lớp 2'}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleLockLedgerSession}>
+              Khóa sổ ngay
             </button>
           </div>
         </header>
 
-        {loadError && (
-          <div className="ruled-callout text-danger text-sm">
-            {loadError}
-          </div>
+        {showPinRotateForm && (
+          <form className="ruled-callout stack-md" onSubmit={handleInitialOrRotatePin}>
+            <div className="kicker">ĐỔI MÃ KHÓA ẤN QUẢN TRỊ LỚP 2</div>
+            <div className="split-2">
+              <div className="field">
+                <label htmlFor="admin-rotate-account-password">
+                  Mật khẩu đăng nhập tài khoản hiện tại
+                </label>
+                <input
+                  id="admin-rotate-account-password"
+                  className="input"
+                  type="password"
+                  required
+                  value={setupAcctPass}
+                  onChange={(e) => setSetupAcctPass(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="admin-rotate-current-pin">Mã khóa ấn lớp 2 hiện tại</label>
+                <input
+                  id="admin-rotate-current-pin"
+                  className="input"
+                  type="password"
+                  required
+                  value={setupCurrentPin}
+                  onChange={(e) => setSetupCurrentPin(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="admin-rotate-new-pin">Mã khóa ấn lớp 2 mới (từ 6 ký tự)</label>
+              <input
+                id="admin-rotate-new-pin"
+                className="input"
+                type="password"
+                required
+                minLength={6}
+                maxLength={64}
+                value={setupNewPin}
+                onChange={(e) => setSetupNewPin(e.target.value)}
+              />
+            </div>
+            {pinError && <div className="text-danger text-sm">{pinError}</div>}
+            <div className="row-wrap">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={pinBusy}>
+                {pinBusy ? 'Đang lưu...' : 'Cập nhật Mã khóa ấn mới'}
+              </button>
+            </div>
+          </form>
         )}
+
+        {loadError && <div className="ruled-callout text-danger text-sm">{loadError}</div>}
 
         {actionFeedback && !selectedReader && (
           <div
@@ -271,7 +574,8 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                     {report.overview.totalStampedChapters}
                   </span>
                   <span className="text-muted text-xs">
-                    {report.overview.totalThreeStarChapters} ấn 極 (100%) · {report.overview.totalSrsCards} thẻ SRS
+                    {report.overview.totalThreeStarChapters} ấn 極 (100%) ·{' '}
+                    {report.overview.totalSrsCards} thẻ SRS
                   </span>
                 </div>
                 <div className="admin-kpi-cell">
@@ -311,7 +615,9 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                       return (
                         <tr key={vol.level}>
                           <th>
-                            {meta ? `${meta.code} (${vol.totalChapters} chương)` : vol.level.toUpperCase()}
+                            {meta
+                              ? `${meta.code} (${vol.totalChapters} chương)`
+                              : vol.level.toUpperCase()}
                           </th>
                           <td className="mono-folio">
                             {vol.unlockedCount} ({vol.unlockedPct}%)

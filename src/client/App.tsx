@@ -53,6 +53,7 @@ import {
   loadLocalProgress,
   loadStoredTheme,
   saveLocalProgress,
+  saveSessionAdminPin,
   saveStoredTheme,
   setSyncDirty,
   type AuthUser,
@@ -63,6 +64,11 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [progress, setProgress] = useState<UserProgressState>(() => loadLocalProgress());
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [turnstileSitekey, setTurnstileSitekey] = useState<string | null>(() =>
+    typeof window !== 'undefined' && window.location.hostname === 'fumimichi.fumimichi.workers.dev'
+      ? '0x4AAAAAAGnabPAbbDCbmt5r'
+      : null
+  );
   const [syncStatus, setSyncStatus] = useState<string>('Bản lưu cục bộ trên máy');
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
 
@@ -136,7 +142,11 @@ export function App() {
     (async () => {
       try {
         const session = await apiFetchSession();
-        if (cancelled || !session.user) return;
+        if (cancelled) return;
+        if (session.turnstileSitekey !== undefined) {
+          setTurnstileSitekey(session.turnstileSitekey);
+        }
+        if (!session.user) return;
         setUser(session.user);
 
         const localNow = latestProgressRef.current;
@@ -800,6 +810,8 @@ export function App() {
           user={user}
           progress={progress}
           syncStatus={syncStatus}
+          theme={theme}
+          turnstileSitekey={turnstileSitekey}
           onClose={() => setAuthModalOpen(false)}
           onAuthSuccess={(authedUser, mergedProgress) => {
             setUser(authedUser);
@@ -809,6 +821,7 @@ export function App() {
             setSyncStatus('Đã đồng bộ đám mây');
           }}
           onLoggedOut={() => {
+            saveSessionAdminPin(null);
             setUser(null);
             setSyncDirty(false);
             setSyncStatus('Bản lưu cục bộ trên máy');

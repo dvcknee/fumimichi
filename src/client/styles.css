@@ -1814,6 +1814,27 @@ kbd {
   padding: 1rem 1.15rem;
 }
 
+.auth-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+.auth-checkbox-input {
+  margin-top: 0.22rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.turnstile-slot {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+}
+
 @media (max-width: 860px) {
   .admin-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

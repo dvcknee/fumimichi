@@ -6,6 +6,7 @@ import type { UserProgressState } from '../domain/types';
 const PROGRESS_STORAGE_KEY = 'fumimichi_progress_v1';
 const THEME_STORAGE_KEY = 'fumimichi_theme_v1';
 const DIRTY_SYNC_STORAGE_KEY = 'fumimichi_dirty_sync_v1';
+const ADMIN_PIN_SESSION_KEY = 'fumimichi_admin_pin_session_v1';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -84,23 +85,83 @@ export function setSyncDirty(dirty: boolean): void {
   }
 }
 
-export async function apiFetchSession(): Promise<{ user: AuthUser | null; progress?: UserProgressState }> {
+export function loadSessionAdminPin(): string {
+  try {
+    return window.sessionStorage.getItem(ADMIN_PIN_SESSION_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveSessionAdminPin(pin: string | null): void {
+  try {
+    if (pin && pin.trim()) {
+      window.sessionStorage.setItem(ADMIN_PIN_SESSION_KEY, pin.trim());
+    } else {
+      window.sessionStorage.removeItem(ADMIN_PIN_SESSION_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+}
+
+function buildAdminHeaders(json: boolean = false, overridePin?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (json) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const pin = overridePin !== undefined ? overridePin : loadSessionAdminPin();
+  if (pin) {
+    headers['X-Fumimichi-Admin-Pin'] = pin;
+  }
+  return headers;
+}
+
+export async function apiFetchSession(): Promise<{
+  user: AuthUser | null;
+  progress?: UserProgressState;
+  turnstileSitekey?: string | null;
+}> {
   const res = await fetch('/api/auth/me', { credentials: 'include' });
   if (!res.ok) {
     return { user: null };
   }
-  return (await res.json()) as { user: AuthUser | null; progress?: UserProgressState };
+  return (await res.json()) as {
+    user: AuthUser | null;
+    progress?: UserProgressState;
+    turnstileSitekey?: string | null;
+  };
 }
 
 export async function apiAuthSubmit(
   mode: 'login' | 'register',
-  payload: { email: string; password: string; displayName?: string; guestProgress: UserProgressState }
+  payload: {
+    email: string;
+    password: string;
+    displayName?: string;
+    guestProgress?: UserProgressState;
+    turnstileToken?: string;
+  }
 ): Promise<{ user: AuthUser; progress: UserProgressState }> {
+  const wireBody: Record<string, unknown> = {
+    email: payload.email,
+    password: payload.password,
+  };
+  if (payload.displayName !== undefined) {
+    wireBody.displayName = payload.displayName;
+  }
+  if (payload.guestProgress !== undefined) {
+    wireBody.guestProgress = payload.guestProgress;
+  }
+  if (payload.turnstileToken) {
+    wireBody['cf-turnstile-response'] = payload.turnstileToken;
+  }
+
   const res = await fetch(`/api/auth/${mode}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(wireBody),
   });
   const data = (await res.json()) as { user?: AuthUser; progress?: UserProgressState; error?: string };
   if (!res.ok || !data.user || !data.progress) {
@@ -127,8 +188,48 @@ export async function apiSyncProgress(progress: UserProgressState): Promise<User
   return data.progress;
 }
 
+export interface AdminPinStatusResponse {
+  configured: boolean;
+  verified: boolean;
+  updatedAt?: string;
+  code?: string;
+  error?: string;
+}
+
+export async function apiFetchAdminPinStatus(candidatePin?: string): Promise<AdminPinStatusResponse> {
+  const res = await fetch('/api/admin/pin-status', {
+    credentials: 'include',
+    headers: buildAdminHeaders(false, candidatePin),
+  });
+  const data = (await res.json()) as AdminPinStatusResponse;
+  if (!res.ok && res.status !== 403 && res.status !== 429) {
+    throw new Error(data.error ?? 'Không thể kiểm tra trạng thái Khóa ấn Quản trị.');
+  }
+  return data;
+}
+
+export async function apiSetupAdminPin(payload: {
+  currentAccountPassword: string;
+  newPin: string;
+  currentPin?: string;
+}): Promise<void> {
+  const res = await fetch('/api/admin/pin-setup', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? 'Không thể thiết lập Mã khóa ấn Quản trị.');
+  }
+}
+
 export async function apiFetchAdminDashboard(): Promise<AdminDashboardReport> {
-  const res = await fetch('/api/admin/dashboard', { credentials: 'include' });
+  const res = await fetch('/api/admin/dashboard', {
+    credentials: 'include',
+    headers: buildAdminHeaders(false),
+  });
   const data = (await res.json()) as AdminDashboardReport & { error?: string };
   if (!res.ok || !data.overview || !Array.isArray(data.readers)) {
     throw new Error(data.error ?? 'Không thể tải Sổ bộ Quản trị.');
@@ -140,7 +241,7 @@ export async function apiAdminResetPassword(userId: string, newPassword: string)
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/reset-password`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildAdminHeaders(true),
     body: JSON.stringify({ newPassword }),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -153,7 +254,7 @@ export async function apiAdminRevokeSessions(userId: string): Promise<void> {
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildAdminHeaders(true),
     body: JSON.stringify({ revoke: true }),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -166,7 +267,7 @@ export async function apiAdminDeleteUser(userId: string, confirmEmail: string): 
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/delete`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildAdminHeaders(true),
     body: JSON.stringify({ confirmEmail }),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };

@@ -25,7 +25,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: 'ducthachhong@gmail.com',
+          email: 'owner-admin@example.com',
           password: 'ownerSecurePassword99',
           displayName: 'Chủ Sở Hữu',
         }),
@@ -35,7 +35,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(ownerReg.status).toBe(201);
     const adminCookie = extractSessionCookie(ownerReg);
 
-    const envWithAdmin = { DB: db, ADMIN_EMAILS: 'ducthachhong@gmail.com' };
+    const envWithAdmin = { DB: db, ADMIN_EMAILS: 'owner-admin@example.com' };
     const mePromoted = await app.request(
       'http://localhost/api/auth/me',
       { headers: { Cookie: adminCookie } },
@@ -211,7 +211,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
   it('blocks unauthenticated or regular readers (401/403), prevents role spoofing on registration, and guards against accidental or self-admin deletion (failure path)', async () => {
     const db = createNodeSqliteDatabase(':memory:');
     const app = createApiApp();
-    const env = { DB: db, ADMIN_EMAILS: 'ducthachhong@gmail.com' };
+    const env = { DB: db, ADMIN_EMAILS: 'owner-admin@example.com' };
 
     // Unauthenticated -> 401
     const unauthRes = await app.request('http://localhost/api/admin/dashboard', {}, env);
@@ -261,7 +261,7 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: 'ducthachhong@gmail.com',
+          email: 'owner-admin@example.com',
           password: 'realOwnerPassword99',
         }),
       },
@@ -301,10 +301,130 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
-        body: JSON.stringify({ confirmEmail: 'ducthachhong@gmail.com' }),
+        body: JSON.stringify({ confirmEmail: 'owner-admin@example.com' }),
       },
       env
     );
     expect(selfDel.status).toBe(400);
+  });
+
+  it('enforces 2nd-factor Step-Up Admin PIN (PBKDF2) across all /api/admin/* endpoints, blocks unauthorized PIN overwrite, and rate-limits PIN brute force', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+    const env = { DB: db, ADMIN_EMAILS: 'owner-admin@example.com' };
+
+    const adminReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'OwnerAccountPassword99',
+        }),
+      },
+      env
+    );
+    const adminCookie = extractSessionCookie(adminReg);
+
+    // 1. Initially unconfigured
+    const status0 = await app.request(
+      'http://localhost/api/admin/pin-status',
+      { headers: { Cookie: adminCookie } },
+      env
+    );
+    expect(await status0.json()).toEqual({ configured: false, verified: false });
+
+    // 2. Setup initial Step-Up PIN requires valid currentAccountPassword
+    const badPassSetup = await app.request(
+      'http://localhost/api/admin/pin-setup',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          currentAccountPassword: 'WrongAccountPassword',
+          newPin: 'HankoSeal#2026',
+        }),
+      },
+      env
+    );
+    expect(badPassSetup.status).toBe(401);
+
+    const okSetup = await app.request(
+      'http://localhost/api/admin/pin-setup',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          currentAccountPassword: 'OwnerAccountPassword99',
+          newPin: 'HankoSeal#2026',
+        }),
+      },
+      env
+    );
+    expect(okSetup.status).toBe(200);
+
+    // 3. Once configured, /api/admin/dashboard WITHOUT X-Fumimichi-Admin-Pin is strictly blocked -> 403
+    const noPinDash = await app.request(
+      'http://localhost/api/admin/dashboard',
+      { headers: { Cookie: adminCookie } },
+      env
+    );
+    expect(noPinDash.status).toBe(403);
+
+    // 4. Attacker with stolen account password CANNOT overwrite existing PIN without knowing currentPin -> 403
+    const hijackPinAttempt = await app.request(
+      'http://localhost/api/admin/pin-setup',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          currentAccountPassword: 'OwnerAccountPassword99',
+          newPin: 'AttackerPin999',
+        }),
+      },
+      env
+    );
+    expect(hijackPinAttempt.status).toBe(403);
+
+    // 5. Valid X-Fumimichi-Admin-Pin unlocks /api/admin/dashboard -> 200
+    const unlockedDash = await app.request(
+      'http://localhost/api/admin/dashboard',
+      {
+        headers: {
+          Cookie: adminCookie,
+          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
+        },
+      },
+      env
+    );
+    expect(unlockedDash.status).toBe(200);
+
+    // 6. Brute-forcing 5 wrong PINs locks out 2nd-factor verification on 6th attempt -> 429
+    for (let i = 1; i <= 5; i++) {
+      const badPin = await app.request(
+        'http://localhost/api/admin/dashboard',
+        {
+          headers: {
+            Cookie: adminCookie,
+            'X-Fumimichi-Admin-Pin': `WrongPinGuess${i}`,
+          },
+        },
+        env
+      );
+      expect(badPin.status).toBe(403);
+    }
+
+    const lockedPin = await app.request(
+      'http://localhost/api/admin/dashboard',
+      {
+        headers: {
+          Cookie: adminCookie,
+          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
+        },
+      },
+      env
+    );
+    expect(lockedPin.status).toBe(429);
   });
 });

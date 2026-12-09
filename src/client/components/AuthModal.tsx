@@ -1,12 +1,81 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { sanitizeProgressPayload } from '../../domain/schema';
 import type { UserProgressState } from '../../domain/types';
-import { apiAuthSubmit, apiLogout, type AuthUser } from '../storage';
+import { apiAuthSubmit, apiLogout, type AuthUser, type ThemeMode } from '../storage';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          action: string;
+          theme?: 'light' | 'dark' | 'auto';
+          callback?: (token: string) => void;
+          'expired-callback'?: () => void;
+          'error-callback'?: () => void;
+        }
+      ) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
+    };
+  }
+}
+
+const TURNSTILE_SCRIPT_ID = 'cf-turnstile-api-script';
+
+function ensureTurnstileScriptLoaded(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (window.turnstile) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const existing = document.getElementById(TURNSTILE_SCRIPT_ID) as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Turnstile load error')), {
+        once: true,
+      });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.id = TURNSTILE_SCRIPT_ID;
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Turnstile load error'));
+    document.head.appendChild(script);
+  });
+}
+
+function countLocalProgressSummary(progress: UserProgressState): {
+  hasData: boolean;
+  chapters: number;
+  cards: number;
+  notes: number;
+} {
+  const chapters = Object.values(progress.lessonStars).filter((r) => r && r.stars >= 1).length;
+  const deleted = progress.deletedCardIds ?? {};
+  const cards = Object.keys(progress.srsDeck).filter((id) => !deleted[id]).length;
+  const notes = Object.values(progress.notes).filter((n) => n && n.text.trim().length > 0).length;
+  const exams = Object.keys(progress.mockExams ?? {}).length;
+  const katas = Object.keys(progress.dojoKatas ?? {}).length;
+  return {
+    hasData: chapters > 0 || cards > 0 || notes > 0 || exams > 0 || katas > 0,
+    chapters,
+    cards,
+    notes,
+  };
+}
 
 interface AuthModalProps {
   user: AuthUser | null;
   progress: UserProgressState;
   syncStatus: string;
+  theme: ThemeMode;
+  turnstileSitekey: string | null;
   onClose: () => void;
   onAuthSuccess: (user: AuthUser, mergedProgress: UserProgressState) => void;
   onLoggedOut: () => void;
@@ -18,6 +87,8 @@ export function AuthModal({
   user,
   progress,
   syncStatus,
+  theme,
+  turnstileSitekey,
   onClose,
   onAuthSuccess,
   onLoggedOut,
@@ -28,26 +99,112 @@ export function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  // Safe default: OFF when logging into an existing account (protects shared PCs), ON when registering a new account
+  const [mergeLocalOnAuth, setMergeLocalOnAuth] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [backupJson, setBackupJson] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const widgetIdRef = useRef<string | null>(null);
+
+  const localSummary = useMemo(() => countLocalProgressSummary(progress), [progress]);
+
+  useEffect(() => {
+    if (user || !turnstileSitekey) {
+      setTurnstileToken('');
+      return;
+    }
+
+    let cancelled = false;
+    setTurnstileToken('');
+
+    ensureTurnstileScriptLoaded()
+      .then(() => {
+        if (cancelled || !turnstileContainerRef.current || !window.turnstile) return;
+        if (widgetIdRef.current) {
+          try {
+            window.turnstile.remove(widgetIdRef.current);
+          } catch {
+            // Ignore cleanup warning
+          }
+          widgetIdRef.current = null;
+        }
+        const actionName = tab === 'register' ? 'signup' : 'login';
+        widgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+          sitekey: turnstileSitekey,
+          action: actionName,
+          theme: theme === 'dark' ? 'dark' : 'light',
+          callback: (token: string) => {
+            if (!cancelled) setTurnstileToken(token);
+          },
+          'expired-callback': () => {
+            if (!cancelled) setTurnstileToken('');
+          },
+          'error-callback': () => {
+            if (!cancelled) setTurnstileToken('');
+          },
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('Không tải được khung chống bot Cloudflare Turnstile. Hãy kiểm tra kết nối mạng.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (widgetIdRef.current && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {
+          // Ignore cleanup warning
+        }
+        widgetIdRef.current = null;
+      }
+    };
+  }, [user, turnstileSitekey, tab, theme]);
+
+  function switchAuthTab(nextTab: 'login' | 'register') {
+    setTab(nextTab);
+    setMergeLocalOnAuth(nextTab === 'register');
+    setError(null);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (turnstileSitekey && !turnstileToken) {
+      setError('Vui lòng chờ khung kiểm chứng chống bot Turnstile hoàn tất.');
+      return;
+    }
+
     setBusy(true);
     try {
+      const shouldSendGuest = localSummary.hasData && mergeLocalOnAuth;
       const result = await apiAuthSubmit(tab, {
         email,
         password,
         displayName: tab === 'register' ? displayName : undefined,
-        guestProgress: progress,
+        guestProgress: shouldSendGuest ? progress : undefined,
+        turnstileToken: turnstileSitekey ? turnstileToken : undefined,
       });
       onAuthSuccess(result.user, result.progress);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Xác thực chưa thành công.');
+      // Single-use token lifecycle: reset widget after any consumed attempt
+      setTurnstileToken('');
+      if (widgetIdRef.current && window.turnstile) {
+        try {
+          window.turnstile.reset(widgetIdRef.current);
+        } catch {
+          // Ignore reset error
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -136,22 +293,18 @@ export function AuthModal({
           </div>
         ) : (
           <form className="stack-md" onSubmit={handleSubmit}>
-            <p className="text-muted prose-measure text-sm">
-              Các dấu ấn hoàn thành, điểm XP, sổ thẻ ôn tập và ghi chú bạn đang học thử trên máy sẽ tự động gộp vào tài khoản ngay khi xác thực.
-            </p>
-
             <div className="volume-strip">
               <button
                 type="button"
                 className={`volume-tab ${tab === 'login' ? 'active' : ''}`}
-                onClick={() => { setTab('login'); setError(null); }}
+                onClick={() => switchAuthTab('login')}
               >
                 Đăng nhập
               </button>
               <button
                 type="button"
                 className={`volume-tab ${tab === 'register' ? 'active' : ''}`}
-                onClick={() => { setTab('register'); setError(null); }}
+                onClick={() => switchAuthTab('register')}
               >
                 Lập hồ sơ mới
               </button>
@@ -198,10 +351,38 @@ export function AuthModal({
               />
             </div>
 
+            {localSummary.hasData && (
+              <div className="auth-checkbox-row">
+                <input
+                  id="auth-merge-local-checkbox"
+                  className="auth-checkbox-input"
+                  type="checkbox"
+                  checked={mergeLocalOnAuth}
+                  onChange={(e) => setMergeLocalOnAuth(e.target.checked)}
+                />
+                <label htmlFor="auth-merge-local-checkbox" className="text-xs">
+                  Gộp tiến độ đang lưu trên trình duyệt này ({localSummary.chapters} chương,{' '}
+                  {localSummary.cards} thẻ SRS) vào tài khoản. Bỏ chọn nếu bạn đang ngồi máy tính công cộng.
+                </label>
+              </div>
+            )}
+
+            {turnstileSitekey && (
+              <div className="turnstile-slot" ref={turnstileContainerRef} />
+            )}
+
             {error && <div className="text-danger text-sm">{error}</div>}
 
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Đang đồng bộ...' : tab === 'login' ? 'Đăng nhập & Gộp sổ học' : 'Tạo hồ sơ & Lưu lên đám mây'}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={busy || Boolean(turnstileSitekey && !turnstileToken)}
+            >
+              {busy
+                ? 'Đang xác thực...'
+                : tab === 'login'
+                  ? 'Đăng nhập tài khoản'
+                  : 'Tạo hồ sơ & Lưu lên đám mây'}
             </button>
           </form>
         )}

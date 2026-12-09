@@ -10,6 +10,9 @@ export interface WorkerEnv {
   DB: D1DatabaseLike;
   ASSETS: AssetsBindingLike;
   ADMIN_EMAILS?: string;
+  TURNSTILE_SECRET?: string;
+  TURNSTILE_HOSTNAMES?: string;
+  TURNSTILE_SITEKEY?: string;
 }
 
 const apiApp = createApiApp();
@@ -20,7 +23,13 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       return apiApp.fetch(
         request,
-        { DB: wrapD1Database(env.DB), ADMIN_EMAILS: env.ADMIN_EMAILS },
+        {
+          DB: wrapD1Database(env.DB),
+          ADMIN_EMAILS: env.ADMIN_EMAILS,
+          TURNSTILE_SECRET: env.TURNSTILE_SECRET,
+          TURNSTILE_HOSTNAMES: env.TURNSTILE_HOSTNAMES,
+          TURNSTILE_SITEKEY: env.TURNSTILE_SITEKEY,
+        },
         ctx
       );
     }

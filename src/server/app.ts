@@ -18,9 +18,23 @@ import {
 } from './crypto';
 import type { SqlDatabase } from './db';
 
+export interface TurnstileVerifyResult {
+  success: boolean;
+  action?: string;
+  hostname?: string;
+}
+
 export interface ApiBindings {
   DB: SqlDatabase;
   ADMIN_EMAILS?: string;
+  TURNSTILE_SECRET?: string;
+  TURNSTILE_HOSTNAMES?: string;
+  TURNSTILE_SITEKEY?: string;
+  TURNSTILE_VERIFY_FN?: (args: {
+    secret: string;
+    token: string;
+    remoteip: string;
+  }) => Promise<TurnstileVerifyResult>;
 }
 
 export interface PublicUser {
@@ -68,7 +82,14 @@ interface RateLimitRow {
   reset_at: string;
 }
 
+interface AdminSecurityRow {
+  pin_hash: string;
+  pin_salt: string;
+  updated_at: string;
+}
+
 const SESSION_COOKIE_NAME = 'fumimichi_session';
+const ADMIN_PIN_HEADER = 'x-fumimichi-admin-pin';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_SESSIONS_PER_USER = 5;
 
@@ -85,7 +106,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
 
 class PayloadTooLargeError extends Error {
@@ -150,35 +171,177 @@ async function checkAndConsumeRateLimit(
   windowMs: number,
   nowMs: number
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
-  const nowIso = new Date(nowMs).toISOString();
-  await db.execute('DELETE FROM rate_limits WHERE reset_at <= ?', [nowIso]);
-
   const existing = await db.queryFirst<RateLimitRow>(
     'SELECT hit_count, reset_at FROM rate_limits WHERE bucket_key = ?',
     [bucketKey]
   );
 
-  if (!existing) {
-    const resetIso = new Date(nowMs + windowMs).toISOString();
+  if (existing) {
+    const resetMs = Date.parse(existing.reset_at);
+    if (Number.isFinite(resetMs) && resetMs > nowMs) {
+      const retryAfterSec = Math.max(1, Math.ceil((resetMs - nowMs) / 1000));
+      if (existing.hit_count >= maxHits) {
+        // Zero D1 writes when rejecting already-saturated spam buckets
+        return { allowed: false, retryAfterSec };
+      }
+      await db.execute(
+        'UPDATE rate_limits SET hit_count = hit_count + 1 WHERE bucket_key = ?',
+        [bucketKey]
+      );
+      return { allowed: true, retryAfterSec: 0 };
+    }
+
+    // Window expired -> reset bucket in place in 1 write
+    const nextResetIso = new Date(nowMs + windowMs).toISOString();
     await db.execute(
-      'INSERT INTO rate_limits (bucket_key, hit_count, reset_at) VALUES (?, 1, ?)',
-      [bucketKey, resetIso]
+      'UPDATE rate_limits SET hit_count = 1, reset_at = ? WHERE bucket_key = ?',
+      [nextResetIso, bucketKey]
     );
     return { allowed: true, retryAfterSec: 0 };
   }
 
-  const resetMs = Date.parse(existing.reset_at);
-  const retryAfterSec = Math.max(1, Math.ceil((resetMs - nowMs) / 1000));
-
-  if (existing.hit_count >= maxHits) {
-    return { allowed: false, retryAfterSec };
+  // Probabilistic background cleanup (~1 in 25 new buckets) to conserve D1 write quota
+  if (Math.random() < 0.04) {
+    const nowIso = new Date(nowMs).toISOString();
+    await db.execute('DELETE FROM rate_limits WHERE reset_at <= ?', [nowIso]);
   }
 
+  const resetIso = new Date(nowMs + windowMs).toISOString();
   await db.execute(
-    'UPDATE rate_limits SET hit_count = hit_count + 1 WHERE bucket_key = ?',
-    [bucketKey]
+    'INSERT INTO rate_limits (bucket_key, hit_count, reset_at) VALUES (?, 1, ?)',
+    [bucketKey, resetIso]
   );
   return { allowed: true, retryAfterSec: 0 };
+}
+
+async function verifyTurnstileIfConfigured(
+  env: ApiBindings,
+  rawToken: unknown,
+  expectedAction: 'signup' | 'login',
+  clientIp: string
+): Promise<{ ok: boolean; error?: string }> {
+  const secret = typeof env.TURNSTILE_SECRET === 'string' ? env.TURNSTILE_SECRET.trim() : '';
+  if (!secret) {
+    return { ok: true };
+  }
+
+  const expectedHostnames = new Set(
+    (env.TURNSTILE_HOSTNAMES ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  if (
+    typeof rawToken !== 'string' ||
+    rawToken.length === 0 ||
+    rawToken.length > 2048 ||
+    expectedHostnames.size === 0
+  ) {
+    return {
+      ok: false,
+      error: 'Vui lòng hoàn tất bước xác thực chống bot tự động (Turnstile) trước khi gửi.',
+    };
+  }
+
+  try {
+    let result: TurnstileVerifyResult;
+    if (env.TURNSTILE_VERIFY_FN) {
+      result = await env.TURNSTILE_VERIFY_FN({
+        secret,
+        token: rawToken,
+        remoteip: clientIp,
+      });
+    } else {
+      const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        signal: AbortSignal.timeout(10_000),
+        body: new URLSearchParams({
+          secret,
+          response: rawToken,
+          remoteip: clientIp,
+        }),
+      });
+      if (!res.ok) {
+        return { ok: false, error: 'Không thể kiểm chứng Turnstile lúc này. Vui lòng thử lại.' };
+      }
+      result = (await res.json()) as TurnstileVerifyResult;
+    }
+
+    const hostname = typeof result.hostname === 'string' ? result.hostname.toLowerCase() : '';
+    if (!result.success || result.action !== expectedAction || !expectedHostnames.has(hostname)) {
+      return {
+        ok: false,
+        error: 'Mã xác thực chống bot (Turnstile) không hợp lệ hoặc đã dùng. Vui lòng thử lại.',
+      };
+    }
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: 'Không thể kết nối cổng xác thực chống bot. Vui lòng thử lại.',
+    };
+  }
+}
+
+async function verifyAdminStepUpGate(
+  db: SqlDatabase,
+  adminUserId: string,
+  rawPinHeader: string | undefined,
+  nowMs: number
+): Promise<
+  | { allowed: true }
+  | { allowed: false; status: 403 | 429; retryAfterSec?: number; code: string; error: string }
+> {
+  const row = await db.queryFirst<AdminSecurityRow>(
+    'SELECT pin_hash, pin_salt, updated_at FROM admin_security WHERE singleton_id = 1'
+  );
+  if (!row) {
+    return { allowed: true };
+  }
+
+  const candidate = typeof rawPinHeader === 'string' ? rawPinHeader : '';
+  if (!candidate || candidate.length > 64) {
+    return {
+      allowed: false,
+      status: 403,
+      code: 'ADMIN_PIN_REQUIRED',
+      error: 'Vui lòng nhập Mã khóa ấn Quản trị lớp 2 để mở Sổ bộ.',
+    };
+  }
+
+  const pinLimit = await checkAndConsumeRateLimit(
+    db,
+    `admin_pin_try:${adminUserId}`,
+    5,
+    15 * 60 * 1000,
+    nowMs
+  );
+  if (!pinLimit.allowed) {
+    return {
+      allowed: false,
+      status: 429,
+      retryAfterSec: pinLimit.retryAfterSec,
+      code: 'ADMIN_PIN_LOCKED',
+      error: 'Nhập sai Mã khóa ấn quá 5 lần. Tạm khóa xác thực lớp 2 trong 15 phút.',
+    };
+  }
+
+  const ok = await verifyPasswordPbkdf2(candidate, row.pin_salt, row.pin_hash);
+  if (!ok) {
+    return {
+      allowed: false,
+      status: 403,
+      code: 'ADMIN_PIN_INVALID',
+      error: 'Mã khóa ấn Quản trị lớp 2 chưa chính xác.',
+    };
+  }
+
+  await db.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
+    `admin_pin_try:${adminUserId}`,
+  ]);
+  return { allowed: true };
 }
 
 function isValidEmail(email: string): boolean {
@@ -374,13 +537,39 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ error: 'Quá nhiều lượt tạo tài khoản. Vui lòng thử lại sau ít phút.' }, 429);
     }
 
+    const globalRl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      'reg_global_hourly',
+      60,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!globalRl.allowed) {
+      c.header('Retry-After', String(globalRl.retryAfterSec));
+      return c.json(
+        { error: 'Hệ thống đang tạm giới hạn mở hồ sơ mới do lưu lượng đột biến. Vui lòng thử lại sau.' },
+        429
+      );
+    }
+
     try {
       const body = await readBoundedJson<{
         email?: unknown;
         password?: unknown;
         displayName?: unknown;
         guestProgress?: unknown;
+        'cf-turnstile-response'?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
+
+      const tsCheck = await verifyTurnstileIfConfigured(
+        c.env,
+        body['cf-turnstile-response'],
+        'signup',
+        clientIp
+      );
+      if (!tsCheck.ok) {
+        return c.json({ error: tsCheck.error ?? 'Xác thực chống bot chưa thành công.' }, 403);
+      }
 
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       const password = typeof body.password === 'string' ? body.password : '';
@@ -465,7 +654,18 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         email?: unknown;
         password?: unknown;
         guestProgress?: unknown;
+        'cf-turnstile-response'?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
+
+      const tsCheck = await verifyTurnstileIfConfigured(
+        c.env,
+        body['cf-turnstile-response'],
+        'login',
+        clientIp
+      );
+      if (!tsCheck.ok) {
+        return c.json({ error: tsCheck.error ?? 'Xác thực chống bot chưa thành công.' }, 403);
+      }
 
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       const password = typeof body.password === 'string' ? body.password : '';
@@ -474,10 +674,34 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         return c.json({ error: 'Vui lòng nhập đầy đủ email và mật khẩu hợp lệ.' }, 400);
       }
 
-      const acctLimit = await checkAndConsumeRateLimit(c.env.DB, `login_acct:${email}`, 6, 5 * 60 * 1000, nowMs);
-      if (!acctLimit.allowed) {
-        c.header('Retry-After', String(acctLimit.retryAfterSec));
-        return c.json({ error: 'Tài khoản tạm khóa đăng nhập vài phút do sai quá nhiều lần.' }, 429);
+      const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+      const isConfiguredAdmin = adminAllowlist.has(email);
+
+      // Pairwise IP + Email rate limit blocks an attacker's IP without locking out the owner's own IP
+      const pairLimit = await checkAndConsumeRateLimit(
+        c.env.DB,
+        `login_pair:${clientIp}:${email}`,
+        5,
+        10 * 60 * 1000,
+        nowMs
+      );
+      if (!pairLimit.allowed) {
+        c.header('Retry-After', String(pairLimit.retryAfterSec));
+        return c.json({ error: 'Tài khoản tạm khóa đăng nhập từ địa chỉ mạng này vài phút do sai quá nhiều lần.' }, 429);
+      }
+
+      if (!isConfiguredAdmin) {
+        const acctLimit = await checkAndConsumeRateLimit(
+          c.env.DB,
+          `login_acct:${email}`,
+          6,
+          5 * 60 * 1000,
+          nowMs
+        );
+        if (!acctLimit.allowed) {
+          c.header('Retry-After', String(acctLimit.retryAfterSec));
+          return c.json({ error: 'Tài khoản tạm khóa đăng nhập vài phút do sai quá nhiều lần.' }, 429);
+        }
       }
 
       const row = await c.env.DB.queryFirst<UserRow>(
@@ -496,10 +720,12 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         return c.json({ error: 'Email hoặc mật khẩu chưa chính xác.' }, 401);
       }
 
-      // Reset failed-login bucket on valid authentication
-      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [`login_acct:${email}`]);
+      // Reset failed-login buckets on valid authentication
+      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key IN (?, ?)', [
+        `login_pair:${clientIp}:${email}`,
+        `login_acct:${email}`,
+      ]);
 
-      const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
       let role = normalizeUserRole(row.role);
       if (adminAllowlist.has(row.email.toLowerCase()) && role !== 'admin') {
         await c.env.DB.execute("UPDATE users SET role = 'admin' WHERE id = ?", [row.id]);
@@ -554,12 +780,16 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const nowIso = new Date().toISOString();
     const rawToken = getCookie(c, SESSION_COOKIE_NAME);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const turnstileSitekey =
+      typeof c.env.TURNSTILE_SITEKEY === 'string' && c.env.TURNSTILE_SITEKEY.trim()
+        ? c.env.TURNSTILE_SITEKEY.trim()
+        : null;
     const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!user) {
-      return c.json({ user: null });
+      return c.json({ user: null, turnstileSitekey });
     }
     const progress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
-    return c.json({ user, progress });
+    return c.json({ user, progress, turnstileSitekey });
   });
 
   app.post('/api/progress/sync', async (c) => {
@@ -596,6 +826,144 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     }
   });
 
+  app.get('/api/admin/pin-status', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    }
+    if (user.role !== 'admin') {
+      return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
+    }
+
+    const row = await c.env.DB.queryFirst<AdminSecurityRow>(
+      'SELECT pin_hash, pin_salt, updated_at FROM admin_security WHERE singleton_id = 1'
+    );
+    if (!row) {
+      return c.json({ configured: false, verified: false });
+    }
+
+    const rawPin = c.req.header(ADMIN_PIN_HEADER);
+    if (!rawPin) {
+      return c.json({ configured: true, verified: false, updatedAt: row.updated_at });
+    }
+
+    const pinGate = await verifyAdminStepUpGate(c.env.DB, user.id, rawPin, nowMs);
+    if (!pinGate.allowed) {
+      if (pinGate.retryAfterSec) {
+        c.header('Retry-After', String(pinGate.retryAfterSec));
+      }
+      return c.json({ configured: true, verified: false, code: pinGate.code, error: pinGate.error }, pinGate.status);
+    }
+    return c.json({ configured: true, verified: true, updatedAt: row.updated_at });
+  });
+
+  app.post('/api/admin/pin-setup', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!adminUser) {
+      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    }
+    if (adminUser.role !== 'admin') {
+      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
+    }
+
+    const setupLimit = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `admin_pin_try:${adminUser.id}`,
+      5,
+      15 * 60 * 1000,
+      nowMs
+    );
+    if (!setupLimit.allowed) {
+      c.header('Retry-After', String(setupLimit.retryAfterSec));
+      return c.json(
+        { error: 'Thử xác thực quá nhiều lần. Vui lòng chờ 15 phút trước khi thiết lập lại.' },
+        429
+      );
+    }
+
+    try {
+      const body = await readBoundedJson<{
+        currentAccountPassword?: unknown;
+        currentPin?: unknown;
+        newPin?: unknown;
+      }>(c.req.raw, AUTH_BODY_MAX_BYTES);
+
+      const currentAccountPassword =
+        typeof body.currentAccountPassword === 'string' ? body.currentAccountPassword : '';
+      const currentPin = typeof body.currentPin === 'string' ? body.currentPin : '';
+      const newPin = typeof body.newPin === 'string' ? body.newPin.trim() : '';
+
+      if (!currentAccountPassword || currentAccountPassword.length > 128) {
+        return c.json({ error: 'Vui lòng nhập mật khẩu tài khoản chủ sở hữu hiện tại.' }, 400);
+      }
+      if (newPin.length < 6 || newPin.length > 64) {
+        return c.json({ error: 'Mã khóa ấn Quản trị lớp 2 cần từ 6 đến 64 ký tự.' }, 400);
+      }
+
+      const ownerRow = await c.env.DB.queryFirst<UserRow>(
+        'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',
+        [adminUser.id]
+      );
+      if (!ownerRow) {
+        return c.json({ error: 'Không tìm thấy tài khoản quản trị.' }, 404);
+      }
+
+      const accountPassOk = await verifyPasswordPbkdf2(
+        currentAccountPassword,
+        ownerRow.password_salt,
+        ownerRow.password_hash
+      );
+      if (!accountPassOk) {
+        return c.json({ error: 'Mật khẩu đăng nhập tài khoản chưa chính xác.' }, 401);
+      }
+
+      const existingPin = await c.env.DB.queryFirst<AdminSecurityRow>(
+        'SELECT pin_hash, pin_salt, updated_at FROM admin_security WHERE singleton_id = 1'
+      );
+      if (existingPin) {
+        if (!currentPin || currentPin.length > 64) {
+          return c.json({ error: 'Cần nhập Mã khóa ấn hiện tại để đổi sang mã mới.' }, 403);
+        }
+        const pinOk = await verifyPasswordPbkdf2(currentPin, existingPin.pin_salt, existingPin.pin_hash);
+        if (!pinOk) {
+          return c.json({ error: 'Mã khóa ấn hiện tại chưa chính xác.' }, 403);
+        }
+      }
+
+      const pinSalt = generateSaltHex();
+      const pinHash = await hashPasswordPbkdf2(newPin, pinSalt);
+
+      await c.env.DB.execute(
+        `INSERT INTO admin_security (singleton_id, pin_hash, pin_salt, updated_at)
+         VALUES (1, ?, ?, ?)
+         ON CONFLICT(singleton_id) DO UPDATE SET
+           pin_hash = excluded.pin_hash,
+           pin_salt = excluded.pin_salt,
+           updated_at = excluded.updated_at`,
+        [pinHash, pinSalt, nowIso]
+      );
+
+      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
+        `admin_pin_try:${adminUser.id}`,
+      ]);
+
+      return c.json({ ok: true, updatedAt: nowIso });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      return c.json({ error: 'Không thể lưu Mã khóa ấn Quản trị.' }, 400);
+    }
+  });
+
   app.get('/api/admin/dashboard', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
@@ -607,6 +975,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     }
     if (user.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
+    }
+
+    const pinGate = await verifyAdminStepUpGate(
+      c.env.DB,
+      user.id,
+      c.req.header(ADMIN_PIN_HEADER),
+      nowMs
+    );
+    if (!pinGate.allowed) {
+      if (pinGate.retryAfterSec) {
+        c.header('Retry-After', String(pinGate.retryAfterSec));
+      }
+      return c.json({ error: pinGate.error, code: pinGate.code }, pinGate.status);
     }
 
     const readLimit = await checkAndConsumeRateLimit(c.env.DB, `admin_read:${user.id}`, 60, 60 * 1000, nowMs);
@@ -654,6 +1035,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
     }
 
+    const resetPinGate = await verifyAdminStepUpGate(
+      c.env.DB,
+      adminUser.id,
+      c.req.header(ADMIN_PIN_HEADER),
+      nowMs
+    );
+    if (!resetPinGate.allowed) {
+      if (resetPinGate.retryAfterSec) {
+        c.header('Retry-After', String(resetPinGate.retryAfterSec));
+      }
+      return c.json({ error: resetPinGate.error, code: resetPinGate.code }, resetPinGate.status);
+    }
+
     const mutLimit = await checkAndConsumeRateLimit(c.env.DB, `admin_mut:${adminUser.id}`, 25, 60 * 1000, nowMs);
     if (!mutLimit.allowed) {
       c.header('Retry-After', String(mutLimit.retryAfterSec));
@@ -687,9 +1081,10 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         'UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?',
         [passwordHash, salt, target.id]
       );
-      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
-        `login_acct:${target.email.toLowerCase()}`,
-      ]);
+      await c.env.DB.execute(
+        'DELETE FROM rate_limits WHERE bucket_key = ? OR bucket_key LIKE ?',
+        [`login_acct:${target.email.toLowerCase()}`, `login_pair:%:${target.email.toLowerCase()}`]
+      );
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [target.id]);
 
       if (target.id === adminUser.id) {
@@ -724,6 +1119,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     }
     if (adminUser.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
+    }
+
+    const resetPinGate = await verifyAdminStepUpGate(
+      c.env.DB,
+      adminUser.id,
+      c.req.header(ADMIN_PIN_HEADER),
+      nowMs
+    );
+    if (!resetPinGate.allowed) {
+      if (resetPinGate.retryAfterSec) {
+        c.header('Retry-After', String(resetPinGate.retryAfterSec));
+      }
+      return c.json({ error: resetPinGate.error, code: resetPinGate.code }, resetPinGate.status);
     }
 
     const mutLimit = await checkAndConsumeRateLimit(c.env.DB, `admin_mut:${adminUser.id}`, 25, 60 * 1000, nowMs);
@@ -770,6 +1178,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     }
     if (adminUser.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
+    }
+
+    const resetPinGate = await verifyAdminStepUpGate(
+      c.env.DB,
+      adminUser.id,
+      c.req.header(ADMIN_PIN_HEADER),
+      nowMs
+    );
+    if (!resetPinGate.allowed) {
+      if (resetPinGate.retryAfterSec) {
+        c.header('Retry-After', String(resetPinGate.retryAfterSec));
+      }
+      return c.json({ error: resetPinGate.error, code: resetPinGate.code }, resetPinGate.status);
     }
 
     const mutLimit = await checkAndConsumeRateLimit(c.env.DB, `admin_mut:${adminUser.id}`, 25, 60 * 1000, nowMs);

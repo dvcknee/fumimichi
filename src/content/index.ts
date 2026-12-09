@@ -11,6 +11,7 @@ export {
   loadAllVolumesBundle,
   loadCourseDictionary,
   loadKanaChartModule,
+  loadKanjiStrokesModule,
   loadLessonById,
   loadVolumeLessons,
   type DictionaryEntry,

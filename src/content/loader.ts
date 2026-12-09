@@ -105,6 +105,10 @@ export function loadKanaChartModule() {
   return import('./kana_chart');
 }
 
+export function loadKanjiStrokesModule() {
+  return import('./kanji_strokes');
+}
+
 export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
   if (!dictionaryPromise) {
     dictionaryPromise = loadAllLessons().then((lessons) => {

@@ -13,6 +13,7 @@ import type { Lesson, PlacementTest, StudyCard, UserProgressState } from '../../
 import { speakJapanese } from '../storage';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
+import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { RubyText, type GlossaryTerm } from './RubyText';
 
 type FuriganaMode = 'on' | 'adaptive' | 'off';
@@ -76,6 +77,7 @@ export function LessonPlayer({
   const [dictQuery, setDictQuery] = useState<string>('');
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
   const [activeGloss, setActiveGloss] = useState<GlossaryTerm | null>(null);
+  const [activeStrokeKanji, setActiveStrokeKanji] = useState<string | null>(null);
 
   const [cardIndex, setCardIndex] = useState<number>(0);
   const [flipped, setFlipped] = useState<boolean>(false);
@@ -171,8 +173,10 @@ export function LessonPlayer({
     setMode(placementTest ? 'quiz' : initialMode);
     setQuizTier(initialTier);
     setActiveGloss(null);
+    setActiveStrokeKanji(null);
     setCardIndex(0);
     setFlipped(false);
+    setActiveStrokeKanji(null);
     setRecallInput('');
     setRecallOutcome(null);
     setQIndex(0);
@@ -248,6 +252,7 @@ export function LessonPlayer({
       }
     }
     setFlipped(false);
+    setActiveStrokeKanji(null);
     setRecallInput('');
     setRecallOutcome(null);
     if (cardIndex + 1 < cards.length) {
@@ -509,21 +514,56 @@ export function LessonPlayer({
                 </div>
 
                 {currentCard.kanjiBreakdown && currentCard.kanjiBreakdown.length > 0 && (
-                  <div className="kanji-breakdown-grid" aria-label="Chiết tự và số nét chữ Hán">
-                    {currentCard.kanjiBreakdown.map((kb) => (
-                      <div key={kb.kanji} className="kanji-breakdown-item">
-                        <div className="genko-box" aria-hidden="true">
-                          <span className="kanji-glyph">{kb.kanji}</span>
-                        </div>
-                        <div className="stack-sm">
-                          <div className="row-wrap">
-                            <span className="sino-tag">{kb.sinoViet}</span>
-                            <span className="mono-folio text-xs text-muted">{kb.strokes} nét</span>
+                  <div className="stack-md">
+                    <div className="kanji-breakdown-grid" aria-label="Chiết tự và số nét chữ Hán">
+                      {currentCard.kanjiBreakdown.map((kb) => {
+                        const isOpen = activeStrokeKanji === kb.kanji;
+                        return (
+                          <div key={kb.kanji} className="kanji-breakdown-item">
+                            <button
+                              type="button"
+                              className={`genko-box genko-box-btn ${isOpen ? 'active' : ''}`}
+                              aria-label={`Xem thứ tự nét viết chữ ${kb.kanji}`}
+                              onClick={() =>
+                                setActiveStrokeKanji((prev) => (prev === kb.kanji ? null : kb.kanji))
+                              }
+                            >
+                              <span className="kanji-glyph">{kb.kanji}</span>
+                            </button>
+                            <div className="stack-sm">
+                              <div className="row-wrap">
+                                <span className="sino-tag">{kb.sinoViet}</span>
+                                <span className="mono-folio text-xs text-muted">{kb.strokes} nét</span>
+                                <button
+                                  type="button"
+                                  className="link-action text-xs"
+                                  onClick={() =>
+                                    setActiveStrokeKanji((prev) => (prev === kb.kanji ? null : kb.kanji))
+                                  }
+                                >
+                                  {isOpen ? 'Ẩn nét viết' : '筆順 · Xem nét viết'}
+                                </button>
+                              </div>
+                              <div className="text-xs text-muted">{kb.components}</div>
+                            </div>
                           </div>
-                          <div className="text-xs text-muted">{kb.components}</div>
-                        </div>
-                      </div>
-                    ))}
+                        );
+                      })}
+                    </div>
+
+                    {activeStrokeKanji && (
+                      (() => {
+                        const targetKb = currentCard.kanjiBreakdown?.find(
+                          (item) => item.kanji === activeStrokeKanji
+                        );
+                        return targetKb ? (
+                          <KanjiStrokeViewer
+                            item={targetKb}
+                            onClose={() => setActiveStrokeKanji(null)}
+                          />
+                        ) : null;
+                      })()
+                    )}
                   </div>
                 )}
 

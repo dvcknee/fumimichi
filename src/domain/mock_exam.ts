@@ -208,9 +208,20 @@ export function gradeMockExam(
   const passed = metTotal && !anyBelowCutoff;
   const failedByCutoff = metTotal && anyBelowCutoff;
 
-  const sortedByWeakest = [...sectionIds].sort(
-    (a, b) => computed[a].scaledScore - computed[b].scaledScore
-  );
+  const belowCutoffIds = sectionIds.filter((sec) => computed[sec].belowCutoff);
+  const minScaledScore = Math.min(...sectionIds.map((sec) => computed[sec].scaledScore));
+  const tiedLowestIds = sectionIds.filter((sec) => computed[sec].scaledScore === minScaledScore);
+
+  const diagnosticLabelVi =
+    belowCutoffIds.length > 0
+      ? belowCutoffIds
+          .map((sec) => `${computed[sec].labelVi} (${computed[sec].scaledScore}/60đ - dưới điểm sàn)`)
+          .join(', ')
+      : minScaledScore === 60
+        ? 'Đồng đều tối đa cả 3 kỹ năng (60/60đ)'
+        : tiedLowestIds
+            .map((sec) => `${computed[sec].labelVi} (${computed[sec].scaledScore}/60đ)`)
+            .join(', ');
 
   const evaluation: MockExamEvaluation = {
     totalScore,
@@ -224,7 +235,7 @@ export function gradeMockExam(
       grammar_reading: computed.grammar_reading,
       listening: computed.listening,
     },
-    weakestSectionLabelVi: computed[sortedByWeakest[0]].labelVi,
+    weakestSectionLabelVi: diagnosticLabelVi,
   };
 
   const record: MockExamRecord = {

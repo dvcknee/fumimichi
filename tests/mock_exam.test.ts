@@ -34,6 +34,13 @@ describe('v3.1: 180-Question JEES JLPT Mock Exam Bank & 4-Mode Dynamic Paper Ass
         expect(q.correctIndex).toBeGreaterThanOrEqual(0);
         expect(q.correctIndex).toBeLessThan(4);
         expect(q.explanation.trim().length).toBeGreaterThan(10);
+
+        // Guard against single-option parenthetical giveaways: either 0 options or all 4 options carry parenthetical readings
+        const optsWithParens = q.options.filter((opt) => opt.includes('(') && opt.includes(')')).length;
+        expect(
+          optsWithParens === 0 || optsWithParens === 4,
+          `Asymmetric parenthetical hint in ${q.id}: ${optsWithParens}/4 options have parentheses`
+        ).toBe(true);
       }
 
       // Set A and Set B must each contain 18 questions (6+6+6) and be 100% disjoint
@@ -120,6 +127,13 @@ describe('v3.1: 180-Question JEES JLPT Mock Exam Bank & 4-Mode Dynamic Paper Ass
     expect(evaluation.passed).toBe(false);
     expect(evaluation.failedByCutoff).toBe(true);
     expect(evaluation.sections.listening.belowCutoff).toBe(true);
+    expect(evaluation.weakestSectionLabelVi).toContain('Nghe hiểu');
+
+    // Empty submission lists all 3 sections below cutoff instead of hiding 2 of them
+    const { evaluation: blankEval } = gradeMockExam(n2Paper, {}, '2026-12-09T11:05:30.000Z');
+    expect(blankEval.weakestSectionLabelVi).toContain('Từ vựng & Chữ Hán');
+    expect(blankEval.weakestSectionLabelVi).toContain('Ngữ pháp & Đọc hiểu');
+    expect(blankEval.weakestSectionLabelVi).toContain('Nghe hiểu');
 
     // Ensure progress payload validation and multi-device merge preserve highest passing mock exam
     const p1 = createEmptyProgress('2026-12-09T11:05:00.000Z');

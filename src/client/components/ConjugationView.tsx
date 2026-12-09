@@ -201,6 +201,7 @@ export function ConjugationView({
   const [inspectWordId, setInspectWordId] = useState<string>('cj-01');
 
   const [showRuleSheet, setShowRuleSheet] = useState<boolean>(false);
+  const [showGroupHint, setShowGroupHint] = useState<boolean>(false);
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -654,7 +655,7 @@ export function ConjugationView({
               className={`volume-tab ${dojoMode === 'table' ? 'active' : ''}`}
               onClick={() => setDojoMode('table')}
             >
-              <span>活用一覧表 · Bảng tra 16 thể</span>
+              <span>活用一覧表 · Bảng tra 17 thể</span>
             </button>
           </div>
         </header>
@@ -665,7 +666,7 @@ export function ConjugationView({
           </div>
         )}
 
-        {(dojoMode === 'free' || dojoMode === 'kata') && (
+        {(dojoMode === 'free' || (dojoMode === 'kata' && kataStage === 'brief')) && (
           <section className="paper-sheet stack-md" aria-label="Bộ lọc và bảng điểm phiên luyện">
             <div className="split-2">
               <div className="field">
@@ -958,10 +959,14 @@ export function ConjugationView({
                         <strong className="title-item jp-serif">
                           {cand.kanji} <span className="text-muted text-sm">({cand.reading})</span>
                         </strong>
-                        <span className="sino-tag">{KIND_LABELS[cand.kind]}</span>
+                        {pairResult ? (
+                          <span className="sino-tag">{KIND_LABELS[cand.kind]}</span>
+                        ) : (
+                          <span className="mono-folio text-xs text-muted">Ẩn nhóm từ khi làm bài</span>
+                        )}
                       </div>
                       <div className="text-sm">{cand.meaningVi}</div>
-                      {cand.transitivity && (
+                      {pairResult && cand.transitivity && (
                         <span className="kicker">
                           {cand.transitivity === 'intransitive'
                             ? '自動詞 · Tự động từ (thường đi với が / に)'
@@ -1076,7 +1081,7 @@ export function ConjugationView({
             )}
           </section>
         ) : dojoMode === 'table' ? (
-          /* ================= MODE 4: 16-FORM PARADIGM TABLE INSPECTOR ================= */
+          /* ================= MODE 4: 17-FORM PARADIGM TABLE INSPECTOR ================= */
           <section className="okuzuke-frame stack-lg" aria-label="Bảng tra cứu đầy đủ các thể của từng từ">
             <div className="split-2">
               <div className="field">
@@ -1210,27 +1215,46 @@ export function ConjugationView({
           <section className="okuzuke-frame stack-lg" aria-live="polite">
             <div className="row-between hairline-bottom">
               <div className="row-wrap">
-                <span className="rubric-tag">{KIND_LABELS[activePrompt.word.kind]}</span>
-                {activePrompt.word.transitivity && (
-                  <span className="sino-tag">
-                    {activePrompt.word.transitivity === 'intransitive' ? '自動詞 (が)' : '他動詞 (を)'}
+                {resultState !== null || (dojoMode === 'free' && showGroupHint) ? (
+                  <>
+                    <span className="rubric-tag">{KIND_LABELS[activePrompt.word.kind]}</span>
+                    {activePrompt.word.transitivity && (
+                      <span className="sino-tag">
+                        {activePrompt.word.transitivity === 'intransitive' ? '自動詞 (が)' : '他動詞 (を)'}
+                      </span>
+                    )}
+                    {activePrompt.word.pairKanji && (
+                      <span className="sino-tag">Đối chiếu: {activePrompt.word.pairKanji}</span>
+                    )}
+                    {activePrompt.word.isTrapGodanRu && (
+                      <span className="sino-tag">Bẫy Nhóm 1 (-iru/-eru)</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="rubric-tag">
+                    {dojoMode === 'kata' ? 'Sát hạch tự nhận diện nhóm từ' : 'Đang ẩn nhóm từ để rèn phản xạ'}
                   </span>
-                )}
-                {activePrompt.word.pairKanji && (
-                  <span className="sino-tag">Đối chiếu: {activePrompt.word.pairKanji}</span>
-                )}
-                {activePrompt.word.isTrapGodanRu && (
-                  <span className="sino-tag">Bẫy Nhóm 1 (-iru/-eru)</span>
                 )}
                 {activePrompt.word.sinoViet && (
                   <span className="sino-tag">[{activePrompt.word.sinoViet}]</span>
                 )}
               </div>
-              <span className="mono-folio text-muted text-xs">
-                {dojoMode === 'kata'
-                  ? `${activeKataSpec.rankJp} · HIỆP ${String(kataIdx + 1).padStart(2, '0')} / ${String(kataQueue.length).padStart(2, '0')}`
-                  : `Thẻ #${(promptIdx % promptPool.length) + 1} / ${promptPool.length}`}
-              </span>
+              <div className="row-wrap">
+                {dojoMode === 'free' && resultState === null && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${showGroupHint ? 'btn-soft' : ''}`}
+                    onClick={() => setShowGroupHint((v) => !v)}
+                  >
+                    {showGroupHint ? 'Ẩn gợi ý nhóm từ' : 'Gợi ý nhóm từ'}
+                  </button>
+                )}
+                <span className="mono-folio text-muted text-xs">
+                  {dojoMode === 'kata'
+                    ? `${activeKataSpec.rankJp} · HIỆP ${String(kataIdx + 1).padStart(2, '0')} / ${String(kataQueue.length).padStart(2, '0')}`
+                    : `Thẻ #${(promptIdx % promptPool.length) + 1} / ${promptPool.length}`}
+                </span>
+              </div>
             </div>
 
             <div className="stack-sm">

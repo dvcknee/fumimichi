@@ -32,6 +32,28 @@ const SEION_HEADERS = ['あ段 (a)', 'い段 (i)', 'う段 (u)', 'え段 (e)', '
 const YOON_HEADERS = ['ゃ段 (ya)', 'ゅ段 (yu)', 'ょ段 (yo)'];
 const GAIRAIGO_HEADERS = ['列 1 (a)', '列 2 (i / e)', '列 3 (u / je)', '列 4 (e / di)', '列 5 (o / dyu)'];
 
+function buildAudioKanaChoices(target: KanaCell, pool: KanaCell[], stepIdx: number): KanaCell[] {
+  const others = pool.filter((c) => !(c.romaji === target.romaji && c.hira === target.hira));
+  const targetLast = target.romaji.slice(-1);
+  const targetFirst = target.romaji[0] ?? '';
+
+  const ranked = others
+    .map((cell, idx) => {
+      let sim = 0;
+      if (cell.romaji.slice(-1) === targetLast) sim += 2;
+      if ((cell.romaji[0] ?? '') === targetFirst) sim += 2;
+      const tieBreak = (idx * 7 + stepIdx * 13 + target.hira.charCodeAt(0)) % 17;
+      return { cell, weight: sim * 20 + tieBreak };
+    })
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 3)
+    .map((item) => item.cell);
+
+  const combined = [target, ...ranked];
+  const shift = (stepIdx * 3 + target.romaji.charCodeAt(0)) % combined.length;
+  return combined.map((_, i) => combined[(i + shift) % combined.length]);
+}
+
 export function KanaChartView({
   progress,
   onBackToRoadmap,
@@ -48,6 +70,7 @@ export function KanaChartView({
   const [drillQueue, setDrillQueue] = useState<KanaCell[]>([]);
   const [drillIdx, setDrillIdx] = useState<number>(0);
   const [drillInput, setDrillInput] = useState<string>('');
+  const [selectedAudioKey, setSelectedAudioKey] = useState<string | null>(null);
   const [drillFeedback, setDrillFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [drillScore, setDrillScore] = useState<number>(0);
 
@@ -104,6 +127,7 @@ export function KanaChartView({
     setDrillQueue(picked);
     setDrillIdx(0);
     setDrillInput('');
+    setSelectedAudioKey(null);
     setDrillFeedback(null);
     setDrillScore(0);
     if (targetMode === 'audio' && picked[0]) {
@@ -119,17 +143,45 @@ export function KanaChartView({
   const currentDrillCell = drillQueue[drillIdx];
   const drillFinished = drillQueue.length > 0 && drillIdx >= drillQueue.length;
 
+  const audioChoices = useMemo(() => {
+    if (drillMode !== 'audio' || !currentDrillCell) return [];
+    return buildAudioKanaChoices(currentDrillCell, flatActiveCells, drillIdx);
+  }, [drillMode, currentDrillCell, flatActiveCells, drillIdx]);
+
+  function advanceDrillQuestion() {
+    const nextIdx = drillIdx + 1;
+    setDrillIdx(nextIdx);
+    setDrillInput('');
+    setSelectedAudioKey(null);
+    setDrillFeedback(null);
+    if (drillMode === 'audio' && drillQueue[nextIdx]) {
+      playAudio(tab === 'gairaigo' ? drillQueue[nextIdx].kata : drillQueue[nextIdx].hira);
+    }
+  }
+
+  function handleSelectAudioChoice(choice: KanaCell) {
+    if (!currentDrillCell || drillFeedback) return;
+    const key = `${choice.hira}-${choice.romaji}`;
+    setSelectedAudioKey(key);
+    const isRight =
+      choice.hira === currentDrillCell.hira && choice.romaji === currentDrillCell.romaji;
+    if (isRight) {
+      setDrillScore((s) => s + 1);
+    }
+    playAudio(tab === 'gairaigo' ? currentDrillCell.kata : currentDrillCell.hira);
+    setDrillFeedback({
+      ok: isRight,
+      text: isRight
+        ? `Chính xác: ${currentDrillCell.hira} / ${currentDrillCell.kata} (${currentDrillCell.romaji}) · Ví dụ: ${currentDrillCell.wordJp} (${currentDrillCell.wordVi})`
+        : `Chưa đúng (bạn chọn ${choice.hira} / ${choice.kata} · ${choice.romaji}) · Đáp án chuẩn: ${currentDrillCell.hira} / ${currentDrillCell.kata} (${currentDrillCell.romaji})`,
+    });
+  }
+
   function handleDrillSubmit(e: FormEvent) {
     e.preventDefault();
     if (!currentDrillCell) return;
     if (drillFeedback) {
-      const nextIdx = drillIdx + 1;
-      setDrillIdx(nextIdx);
-      setDrillInput('');
-      setDrillFeedback(null);
-      if (drillMode === 'audio' && drillQueue[nextIdx]) {
-        playAudio(tab === 'gairaigo' ? drillQueue[nextIdx].kata : drillQueue[nextIdx].hira);
-      }
+      advanceDrillQuestion();
       return;
     }
     const res = evaluateActiveRecallAttempt(
@@ -341,7 +393,10 @@ export function KanaChartView({
                     <span className="kicker">TỪ VỰNG MẪU GẮN VỚI ÂM NÀY</span>
                     <div className="title-section mt-xs">
                       <span className="jp-serif">{selectedCell.wordJp}</span>{' '}
-                      <span className="text-muted text-sm">({selectedCell.wordReading})</span> · {selectedCell.wordVi}
+                      {selectedCell.wordReading !== selectedCell.wordJp && (
+                        <span className="text-muted text-sm">({selectedCell.wordReading}) </span>
+                      )}
+                      · {selectedCell.wordVi}
                     </div>
                   </div>
                   <div className="row-wrap">
@@ -381,10 +436,16 @@ export function KanaChartView({
                       id="kana-drill-mode-select"
                       className="select"
                       value={drillMode}
-                      onChange={(e) => setDrillMode(e.target.value as KanaDrillMode)}
+                      onChange={(e) => {
+                        const nextMode = e.target.value as KanaDrillMode;
+                        setDrillMode(nextMode);
+                        if (drillQueue.length > 0) {
+                          startQuickDrill(nextMode, drillSize);
+                        }
+                      }}
                     >
                       <option value="visual">Nhìn mặt chữ → Gõ âm Romaji / Kana</option>
-                      <option value="audio">聴き取り · Nghe âm đọc → Đoán chữ (ẩn mặt chữ)</option>
+                      <option value="audio">聴き取り · Nghe âm đọc → Nhận diện đúng mặt chữ Kana</option>
                     </select>
                   </div>
 
@@ -394,7 +455,13 @@ export function KanaChartView({
                       id="kana-drill-size-select"
                       className="select"
                       value={drillSize}
-                      onChange={(e) => setDrillSize(Number(e.target.value) as 5 | 10 | 15)}
+                      onChange={(e) => {
+                        const nextSize = Number(e.target.value) as 5 | 10 | 15;
+                        setDrillSize(nextSize);
+                        if (drillQueue.length > 0) {
+                          startQuickDrill(drillMode, nextSize);
+                        }
+                      }}
                     >
                       <option value={5}>Khảo nhanh 5 chữ</option>
                       <option value={10}>Khảo tiêu chuẩn 10 chữ</option>
@@ -435,9 +502,12 @@ export function KanaChartView({
                           : currentDrillCell.hira}
                     </span>
                   </div>
-                  <form className="flex-fill stack-sm" onSubmit={handleDrillSubmit}>
-                    {drillMode === 'audio' && (
-                      <div>
+                  {drillMode === 'audio' ? (
+                    <div className="flex-fill stack-sm">
+                      <div className="row-between">
+                        <span className="text-sm font-semibold">
+                          Nghe âm phát ra rồi bấm chọn đúng mặt chữ Kana tương ứng:
+                        </span>
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -445,38 +515,86 @@ export function KanaChartView({
                             playAudio(tab === 'gairaigo' ? currentDrillCell.kata : currentDrillCell.hira)
                           }
                         >
-                          <IconVolume size={13} /> Phát lại âm cần đoán
+                          <IconVolume size={13} /> Nghe lại âm này
                         </button>
                       </div>
-                    )}
-                    <div className="field">
-                      <label htmlFor="kana-quick-drill-input">
-                        {drillMode === 'audio'
-                          ? 'Nghe âm vừa phát rồi gõ Romaji hoặc chữ Kana tương ứng (nhấn Enter)'
-                          : 'Gõ âm Romaji (hoặc Hiragana) của chữ bên trái rồi nhấn Enter'}
-                      </label>
-                      <div className="recall-input-row">
-                        <div className="flex-fill">
-                          <input
-                            id="kana-quick-drill-input"
-                            className="ink-input jp-sans"
-                            type="text"
-                            autoFocus
-                            value={drillInput}
-                            onChange={(e) => setDrillInput(e.target.value)}
-                          />
+                      <div className="row-wrap" role="group" aria-label="Bốn lựa chọn mặt chữ Kana">
+                        {audioChoices.map((choice) => {
+                          const choiceKey = `${choice.hira}-${choice.romaji}`;
+                          const isTarget =
+                            choice.hira === currentDrillCell.hira &&
+                            choice.romaji === currentDrillCell.romaji;
+                          const isChosen = selectedAudioKey === choiceKey;
+                          let cls = 'quiz-option jp-serif';
+                          if (drillFeedback) {
+                            if (isTarget) cls += ' correct';
+                            else if (isChosen) cls += ' wrong';
+                          }
+                          const labelGlyph =
+                            tab === 'gairaigo' || scriptDisplay === 'kata'
+                              ? choice.kata
+                              : scriptDisplay === 'hira'
+                                ? choice.hira
+                                : `${choice.hira} · ${choice.kata}`;
+                          return (
+                            <button
+                              key={choiceKey}
+                              type="button"
+                              className={cls}
+                              disabled={Boolean(drillFeedback)}
+                              onClick={() => handleSelectAudioChoice(choice)}
+                            >
+                              <strong className="dict-headword">{labelGlyph}</strong>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {drillFeedback && (
+                        <div className="row-between pt-xs">
+                          <div
+                            className={`text-sm font-semibold ${drillFeedback.ok ? 'text-success' : 'text-danger'}`}
+                          >
+                            {drillFeedback.text}
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={advanceDrillQuestion}
+                          >
+                            {drillIdx + 1 < drillQueue.length ? 'Âm tiếp theo →' : 'Xem kết quả'}
+                          </button>
                         </div>
-                        <button type="submit" className="btn btn-primary btn-sm">
-                          {drillFeedback ? 'Chữ tiếp theo →' : 'Đối chiếu'}
-                        </button>
-                      </div>
+                      )}
                     </div>
-                    {drillFeedback && (
-                      <div className={`text-sm font-semibold ${drillFeedback.ok ? 'text-success' : 'text-danger'}`}>
-                        {drillFeedback.text}
+                  ) : (
+                    <form className="flex-fill stack-sm" onSubmit={handleDrillSubmit}>
+                      <div className="field">
+                        <label htmlFor="kana-quick-drill-input">
+                          Gõ âm Romaji (hoặc Hiragana) của chữ bên trái rồi nhấn Enter
+                        </label>
+                        <div className="recall-input-row">
+                          <div className="flex-fill">
+                            <input
+                              id="kana-quick-drill-input"
+                              className="ink-input jp-sans"
+                              type="text"
+                              autoFocus
+                              value={drillInput}
+                              onChange={(e) => setDrillInput(e.target.value)}
+                            />
+                          </div>
+                          <button type="submit" className="btn btn-primary btn-sm">
+                            {drillFeedback ? 'Chữ tiếp theo →' : 'Đối chiếu'}
+                          </button>
+                        </div>
                       </div>
-                    )}
-                  </form>
+                      {drillFeedback && (
+                        <div className={`text-sm font-semibold ${drillFeedback.ok ? 'text-success' : 'text-danger'}`}>
+                          {drillFeedback.text}
+                        </div>
+                      )}
+                    </form>
+                  )}
                 </div>
               </>
             ) : (

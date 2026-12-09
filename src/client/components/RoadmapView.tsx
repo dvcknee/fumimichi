@@ -262,7 +262,7 @@ export function RoadmapView({
                 五十音図 · Bảng tra cứu & phát âm toàn bộ Hiragana / Katakana
               </div>
               <div className="text-muted text-sm">
-                Tra cứu đủ 46 âm cơ bản, 25 âm đục / bán đục, 24 âm ghép nhỏ và 6 cặp chữ Katakana dễ nhầm lẫn kèm khung khảo nhanh phản xạ mặt chữ.
+                Tra cứu đủ 46 âm cơ bản, 25 âm đục / bán đục, 24 âm ghép nhỏ, 19 âm Katakana ngoại lai và 12 cặp chữ Hiragana / Katakana dễ nhầm lẫn kèm khảo bài nghe đoán chữ.
               </div>
             </div>
             <button type="button" className="btn btn-primary" onClick={onOpenKanaChart}>
@@ -277,12 +277,16 @@ export function RoadmapView({
               <div className="title-item">
                 {levelUnlocked
                   ? placementRecord
-                    ? `Đã vượt qua kỳ khảo thí vượt cấp (${placementRecord.score}%)`
-                    : 'Quyển này đã được mở khóa'
+                    ? `Đã vượt qua kỳ khảo thí nhảy cóc (${placementRecord.score}%)`
+                    : selectedLevel === 'n5'
+                      ? 'Quyển 一 mở sẵn chương đầu để học tuần tự · Hoặc thi nhảy cóc mở trọn 20 chương'
+                      : 'Quyển này đã được mở khóa'
                   : 'Quyển này đang khóa · Dành cho người đã có nền tảng trình độ trước'}
               </div>
               <div className="text-muted text-sm">
-                {placement.title}: Đạt từ {placement.passThresholdPercent}% để mở ngay toàn bộ bài học trong quyển và nhận +{placement.bonusXp} XP.
+                {selectedLevel === 'n5'
+                  ? `${placement.title}: Nếu đã có nền sơ cấp N5, đạt từ ${placement.passThresholdPercent}% sẽ mở khóa ngay toàn bộ 20 chương của quyển này (kèm mở chương đầu Quyển 二 · N4) và nhận +${placement.bonusXp} XP.`
+                  : `${placement.title}: Đạt từ ${placement.passThresholdPercent}% để mở ngay toàn bộ bài học trong quyển và nhận +${placement.bonusXp} XP.`}
               </div>
             </div>
             <button
@@ -290,19 +294,19 @@ export function RoadmapView({
               className={`btn ${levelUnlocked ? '' : 'btn-primary'}`}
               onClick={() => onStartPlacement(placement)}
             >
-              {placementRecord ? 'Khảo thí vượt cấp lại' : 'Làm bài thi vượt cấp'}
+              {placementRecord ? 'Khảo thí nhảy cóc lại' : 'Làm bài thi nhảy cóc'}
             </button>
           </div>
         )}
 
-        {(selectedLevel === 'n5' || selectedLevel === 'n4') && (
+        {(selectedLevel === 'n5' || selectedLevel === 'n4' || selectedLevel === 'n3' || selectedLevel === 'n2') && (
           <div className="ruled-callout row-between">
             <div className="stack-sm prose-narrow">
               <div className="title-item">
-                活用道場 · Võ đường luyện phản xạ chia thể Động từ & Tính từ (N5 - N4)
+                活用道場 · Võ đường luyện phản xạ chia 17 thể Động từ & Tính từ (N5 - N2)
               </div>
               <div className="text-muted text-sm">
-                Luyện gõ trực tiếp 8 thể nền tảng (ます · ない · て · た · Khả năng · Ý chí · Điều kiện ば · Bị động) cho cả 3 nhóm động từ và tính từ い / な kèm nhắc bẫy ngoại lệ.
+                Luyện gõ trực tiếp 96 mục từ (1,392 tổ hợp qua 17 thể từ N5 đến N2), sát hạch bấm giờ 10 / 20 / 30 hiệp và 24 bài thực chiến phân biệt động từ đồng âm và Tự / Tha động từ (が / を).
               </div>
             </div>
             <button type="button" className="btn" onClick={onOpenConjugation}>

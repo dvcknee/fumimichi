@@ -679,7 +679,7 @@ export function NotebookView({
               </div>
             ) : (
               <p className="text-muted text-xs">
-                Khi đang đọc bất kỳ chương nào trong 6 quyển, bạn có thể bấm nút "Ghi chú" ở góc trang sách để lưu lại lưu ý riêng cho chương đó tại đây.
+                Khi đang đọc bất kỳ chương nào trong 6 quyển, bạn có thể bấm nút "Ghi chú lề" ở góc trang sách để lưu lại lưu ý riêng cho chương đó tại đây.
               </p>
             )}
           </section>

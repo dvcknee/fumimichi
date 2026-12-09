@@ -74,6 +74,8 @@ describe('SRS Scheduling Engine', () => {
 describe('Progress, Stars, Streak, and Guest-to-Cloud Merge', () => {
   it('evaluates 1-star, 2-star, and strict 100% 3-star thresholds accurately', () => {
     expect(evaluateQuizStars(4, 5, 1)).toEqual({ scorePercent: 80, earnedStars: 1, passed: true });
+    expect(evaluateQuizStars(3, 4, 1)).toEqual({ scorePercent: 75, earnedStars: 1, passed: true });
+    expect(evaluateQuizStars(2, 4, 1)).toEqual({ scorePercent: 50, earnedStars: 0, passed: false });
     expect(evaluateQuizStars(9, 10, 2)).toEqual({ scorePercent: 90, earnedStars: 2, passed: true });
     expect(evaluateQuizStars(9, 10, 3)).toEqual({ scorePercent: 90, earnedStars: 0, passed: false });
     expect(evaluateQuizStars(10, 10, 3)).toEqual({ scorePercent: 100, earnedStars: 3, passed: true });

@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.8 (100 Chương · Tổng hợp Sách tra cứu Ngữ pháp & 269 Chữ Hán · 180 Câu Khảo Thí)</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.9 (100 Chương · Tổng hợp Sách tra cứu Ngữ pháp & 269 Chữ Hán · 180 Câu Khảo Thí)</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -34,7 +34,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
               <tr>
                 <th>Hệ thống ấn hoàn thành</th>
                 <td>
-                  Ấn <strong>可</strong> (Đạt từ 80%) · Ấn <strong>良</strong> (Khá từ 85%) · Ấn <strong>極</strong> (Tinh thông 100%).
+                  Ấn <strong>可</strong> (Đạt từ 75% với bài 4 câu hoặc từ 80% với bài 5 câu trở lên) · Ấn <strong>良</strong> (Khá từ 85%) · Ấn <strong>極</strong> (Tinh thông 100%).
                 </td>
               </tr>
               <tr>

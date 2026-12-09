@@ -9,7 +9,7 @@ import { evaluateQuizStars } from '../../domain/progress';
 import { shuffleQuizOptions } from '../../domain/quiz';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
 import { isSrsLeech } from '../../domain/srs';
-import type { Lesson, PlacementTest, StudyCard, UserProgressState } from '../../domain/types';
+import type { Lesson, PlacementTest, QuizQuestion, StudyCard, UserProgressState } from '../../domain/types';
 import { speakDialogueTurns, speakJapanese, stopJapaneseSpeech } from '../storage';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
@@ -17,6 +17,14 @@ import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { RubyText, type GlossaryTerm } from './RubyText';
 
 type FuriganaMode = 'on' | 'adaptive' | 'off';
+type CardStudyPhase = 'study' | 'recall';
+
+interface QuizHistoryItem {
+  question: QuizQuestion;
+  userAnswerLabel: string;
+  correctAnswerLabel: string;
+  correct: boolean;
+}
 
 interface LessonPlayerProps {
   lesson: Lesson | null;
@@ -38,11 +46,17 @@ interface LessonPlayerProps {
   onCompletePlacement: (test: PlacementTest, passed: boolean, scorePercent: number) => void;
 }
 
-const TIER_SEAL_NAME: Record<1 | 2 | 3, string> = {
-  1: '可 (80%)',
-  2: '良 (85%)',
-  3: '極 (100%)',
-};
+function getTierSealLabel(tier: 1 | 2 | 3, totalQuestions: number): string {
+  if (tier === 1) {
+    if (totalQuestions > 0 && totalQuestions <= 4) {
+      const pct = Math.round(((totalQuestions - 1) / totalQuestions) * 100);
+      return `可 (${pct}%)`;
+    }
+    return '可 (80%)';
+  }
+  if (tier === 2) return '良 (85%)';
+  return '極 (100%)';
+}
 
 const FURIGANA_LABELS: Record<FuriganaMode, string> = {
   on: 'Furigana: Bật',
@@ -83,6 +97,9 @@ export function LessonPlayer({
   const [playingTurnIdx, setPlayingTurnIdx] = useState<number | null>(null);
 
   const [cardIndex, setCardIndex] = useState<number>(0);
+  const [cardStudyPhase, setCardStudyPhase] = useState<CardStudyPhase>(() =>
+    lesson && (progress.lessonStars[lesson.id]?.stars ?? 0) > 0 ? 'recall' : 'study'
+  );
   const [flipped, setFlipped] = useState<boolean>(false);
   const [recallInput, setRecallInput] = useState<string>('');
   const [recallOutcome, setRecallOutcome] = useState<RecallAttemptOutcome | null>(null);
@@ -94,6 +111,7 @@ export function LessonPlayer({
   const [clozeInput, setClozeInput] = useState<string>('');
   const [clozeOutcome, setClozeOutcome] = useState<RecallAttemptOutcome | null>(null);
   const [correctCount, setCorrectCount] = useState<number>(0);
+  const [quizHistory, setQuizHistory] = useState<QuizHistoryItem[]>([]);
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
 
   const noteKey = lesson ? lesson.id : placementTest ? `placement-${placementTest.level}` : 'general';
@@ -181,8 +199,10 @@ export function LessonPlayer({
     setActiveGloss(null);
     setActiveStrokeKanji(null);
     setCardIndex(0);
+    setCardStudyPhase(
+      lesson && (progress.lessonStars[lesson.id]?.stars ?? 0) > 0 ? 'recall' : 'study'
+    );
     setFlipped(false);
-    setActiveStrokeKanji(null);
     setRecallInput('');
     setRecallOutcome(null);
     setQIndex(0);
@@ -190,6 +210,7 @@ export function LessonPlayer({
     setClozeInput('');
     setClozeOutcome(null);
     setCorrectCount(0);
+    setQuizHistory([]);
     setQuizFinished(false);
     setNoteDraft(progress.notes[noteKey]?.text ?? '');
   }, [lesson?.id, placementTest?.level, initialMode, initialTier]);
@@ -244,12 +265,17 @@ export function LessonPlayer({
         playAudio(currentCard.headword);
       } else if (e.key === ' ') {
         e.preventDefault();
-        setFlipped(true);
+        if (cardStudyPhase === 'recall') {
+          setFlipped(true);
+        } else if (cardIndex + 1 < cards.length) {
+          setCardIndex((prev) => prev + 1);
+          setActiveStrokeKanji(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, currentCard]);
+  }, [mode, currentCard, cardStudyPhase, cardIndex, cards.length]);
 
   const questions = placementTest ? placementTest.questions : lesson?.quiz ?? [];
   const currentQuestion = questions[qIndex];
@@ -276,6 +302,7 @@ export function LessonPlayer({
     setClozeInput('');
     setClozeOutcome(null);
     setCorrectCount(0);
+    setQuizHistory([]);
     setQuizFinished(false);
     onModeChange('quiz', tier);
   }
@@ -308,6 +335,17 @@ export function LessonPlayer({
     if (selectedOption !== null || !currentQuestion) return;
     setSelectedOption(optIdx);
     const isRight = optIdx === shuffledMcView.correctShuffledIndex;
+    const chosenLabel = shuffledMcView.options[optIdx] ?? '';
+    const correctLabel = shuffledMcView.options[shuffledMcView.correctShuffledIndex] ?? '';
+    setQuizHistory((prev) => [
+      ...prev,
+      {
+        question: currentQuestion,
+        userAnswerLabel: chosenLabel,
+        correctAnswerLabel: correctLabel,
+        correct: isRight,
+      },
+    ]);
     if (isRight) {
       setCorrectCount((c) => c + 1);
     }
@@ -323,6 +361,16 @@ export function LessonPlayer({
     if (outcome.status === 'nudge') {
       return;
     }
+    const expectedAnswer = currentQuestion.clozeAnswer;
+    setQuizHistory((prev) => [
+      ...prev,
+      {
+        question: currentQuestion,
+        userAnswerLabel: clozeInput.trim() || '(Chưa nhập)',
+        correctAnswerLabel: expectedAnswer,
+        correct: outcome.correct,
+      },
+    ]);
     if (outcome.correct) {
       setCorrectCount((c) => c + 1);
     }
@@ -405,7 +453,7 @@ export function LessonPlayer({
                   className={`btn btn-sm ${mode === 'quiz' ? 'btn-soft' : ''}`}
                   onClick={() => startQuizDirectly(quizTier)}
                 >
-                  Khảo thí ấn {TIER_SEAL_NAME[quizTier]}
+                  Khảo thí ấn {getTierSealLabel(quizTier, questions.length)}
                 </button>
               </div>
             )}
@@ -431,7 +479,7 @@ export function LessonPlayer({
               className={`btn btn-sm ${notebookOpen ? 'btn-primary' : ''}`}
               onClick={() => setNotebookOpen((v) => !v)}
             >
-              <IconBook size={13} /> Sổ tay
+              <IconBook size={13} /> Ghi chú lề
             </button>
           </div>
         </header>
@@ -508,6 +556,35 @@ export function LessonPlayer({
               </span>
             </div>
 
+            <div className="row-between hairline-bottom">
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${cardStudyPhase === 'study' ? 'btn-soft' : ''}`}
+                  onClick={() => setCardStudyPhase('study')}
+                >
+                  1. Đọc mặt chữ & nghĩa
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${cardStudyPhase === 'recall' ? 'btn-soft' : ''}`}
+                  onClick={() => {
+                    setCardStudyPhase('recall');
+                    setFlipped(false);
+                    setRecallInput('');
+                    setRecallOutcome(null);
+                  }}
+                >
+                  2. Tự gõ nhẩm (Active Recall)
+                </button>
+              </div>
+              <span className="text-muted text-xs">
+                {cardStudyPhase === 'study'
+                  ? 'Đọc kỹ âm đọc, trọng âm và câu mẫu trước khi sang bước tự nhẩm'
+                  : 'Ẩn nghĩa để tự nhẩm lại âm đọc trước khi lật mặt sau'}
+              </span>
+            </div>
+
             <div className="row-between pad-y-sm">
               <div className="tango-headword">{currentCard.headword}</div>
               <div className="row-wrap">
@@ -528,24 +605,39 @@ export function LessonPlayer({
               </div>
             </div>
 
-            {!flipped ? (
+            {cardStudyPhase === 'recall' && !flipped ? (
               <div className="row-between hairline-top">
                 <span className="text-muted text-sm">
                   Nhẩm lại âm đọc, trọng âm và nghĩa tiếng Việt trước khi mở mặt sau thẻ từ.
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setFlipped(true)}
-                >
-                  Mở mặt sau & Gõ nhớ <kbd>Space</kbd>
-                </button>
+                <div className="row-wrap">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setCardStudyPhase('study')}
+                  >
+                    Xem lại trang giải nghĩa
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setFlipped(true)}
+                  >
+                    Mở mặt sau & Gõ nhớ <kbd>Space</kbd>
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="stack-lg hairline-top">
                 <div className="stack-sm">
                   <div className="row-between">
-                    <div className="title-section">{currentCard.meaningVi}</div>
+                    <div className="stack-xs">
+                      <div className="title-section">{currentCard.meaningVi}</div>
+                      <div className="row-wrap">
+                        <span className="jp-sans font-semibold">{currentCard.reading}</span>
+                        <span className="mono-folio text-xs text-muted">({currentCard.romaji})</span>
+                      </div>
+                    </div>
                     <PitchDiagram reading={currentCard.reading} downstep={currentCard.pitchAccent} />
                   </div>
                   {currentCard.note && (
@@ -609,47 +701,51 @@ export function LessonPlayer({
                   </div>
                 )}
 
-                <form className="stack-sm" onSubmit={handleCheckRecall}>
-                  <div className="field">
-                    <label htmlFor="lesson-recall-input">
-                      Gõ lại cách đọc bằng Hiragana hoặc Romaji trên dòng kẻ mực
-                    </label>
-                    <div className="recall-input-row">
-                      <div className="flex-fill">
-                        <input
-                          id="lesson-recall-input"
-                          className="ink-input jp-sans"
-                          type="text"
-                          autoFocus
-                          value={recallInput}
-                          onChange={(e) => {
-                            setRecallInput(e.target.value);
-                            setRecallOutcome(null);
-                          }}
-                        />
+                {cardStudyPhase === 'recall' && (
+                  <>
+                    <form className="stack-sm" onSubmit={handleCheckRecall}>
+                      <div className="field">
+                        <label htmlFor="lesson-recall-input">
+                          Gõ lại cách đọc bằng Hiragana hoặc Romaji trên dòng kẻ mực
+                        </label>
+                        <div className="recall-input-row">
+                          <div className="flex-fill">
+                            <input
+                              id="lesson-recall-input"
+                              className="ink-input jp-sans"
+                              type="text"
+                              autoFocus
+                              value={recallInput}
+                              onChange={(e) => {
+                                setRecallInput(e.target.value);
+                                setRecallOutcome(null);
+                              }}
+                            />
+                          </div>
+                          <button type="submit" className="btn btn-soft">
+                            Đối chiếu
+                          </button>
+                        </div>
                       </div>
-                      <button type="submit" className="btn btn-soft">
-                        Đối chiếu
-                      </button>
-                    </div>
-                  </div>
-                  {liveHiraganaPreview && (
-                    <div className="text-muted jp-sans text-xs">
-                      Hiragana nhận diện: <strong>{liveHiraganaPreview}</strong>
-                    </div>
-                  )}
-                </form>
+                      {liveHiraganaPreview && (
+                        <div className="text-muted jp-sans text-xs">
+                          Hiragana nhận diện: <strong>{liveHiraganaPreview}</strong>
+                        </div>
+                      )}
+                    </form>
 
-                {recallOutcome?.status === 'nudge' && (
-                  <div className="nudge-notice">{recallOutcome.nudgeMessage}</div>
-                )}
+                    {recallOutcome?.status === 'nudge' && (
+                      <div className="nudge-notice">{recallOutcome.nudgeMessage}</div>
+                    )}
 
-                {recallOutcome && recallOutcome.status !== 'nudge' && (
-                  <div className={`font-semibold ${recallOutcome.correct ? 'text-success' : 'text-danger'}`}>
-                    {recallOutcome.correct
-                      ? `Chính xác: ${currentCard.reading} (${currentCard.romaji})`
-                      : `Âm đọc chuẩn: ${recallOutcome.normalizedExpected} (${currentCard.romaji})`}
-                  </div>
+                    {recallOutcome && recallOutcome.status !== 'nudge' && (
+                      <div className={`font-semibold ${recallOutcome.correct ? 'text-success' : 'text-danger'}`}>
+                        {recallOutcome.correct
+                          ? `Chính xác: ${currentCard.reading} (${currentCard.romaji})`
+                          : `Âm đọc chuẩn: ${recallOutcome.normalizedExpected} (${currentCard.romaji})`}
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <div className="ruled-callout stack-sm">
@@ -679,6 +775,7 @@ export function LessonPlayer({
                         onClick={() => {
                           setCardIndex(cardIndex - 1);
                           setFlipped(false);
+                          setActiveStrokeKanji(null);
                           setRecallInput('');
                           setRecallOutcome(null);
                         }}
@@ -687,14 +784,55 @@ export function LessonPlayer({
                       </button>
                     )}
                   </div>
-                  <div className="row-wrap">
-                    <button type="button" className="btn" onClick={() => advanceCard(false)}>
-                      Cần ôn lại
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={() => advanceCard(true)}>
-                      {cardIndex + 1 < cards.length ? 'Đã thuộc · Tờ tiếp theo' : 'Hoàn tất sổ thẻ · Vào khảo thí'}
-                    </button>
-                  </div>
+                  {cardStudyPhase === 'study' ? (
+                    <div className="row-wrap">
+                      {cardIndex + 1 < cards.length ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => {
+                            setCardIndex(cardIndex + 1);
+                            setActiveStrokeKanji(null);
+                          }}
+                        >
+                          Đã đọc hiểu · Tờ tiếp theo →
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-soft"
+                            onClick={() => {
+                              setCardIndex(0);
+                              setCardStudyPhase('recall');
+                              setFlipped(false);
+                              setActiveStrokeKanji(null);
+                              setRecallInput('');
+                              setRecallOutcome(null);
+                            }}
+                          >
+                            Luyện gõ nhẩm lại từ thẻ 01
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => startQuizDirectly(1)}
+                          >
+                            Hoàn tất đọc thẻ · Vào khảo thí →
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="row-wrap">
+                      <button type="button" className="btn" onClick={() => advanceCard(false)}>
+                        Cần ôn lại
+                      </button>
+                      <button type="button" className="btn btn-primary" onClick={() => advanceCard(true)}>
+                        {cardIndex + 1 < cards.length ? 'Đã thuộc · Tờ tiếp theo' : 'Hoàn tất sổ thẻ · Vào khảo thí'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -766,10 +904,10 @@ export function LessonPlayer({
               </div>
               <div className="row-wrap">
                 <button type="button" className="btn" onClick={() => startQuizDirectly(1)}>
-                  Khảo thí ấn 可 (80%)
+                  Khảo thí ấn {getTierSealLabel(1, questions.length)}
                 </button>
                 <button type="button" className="btn btn-primary" onClick={() => startQuizDirectly(3)}>
-                  Khảo thí ấn 極 (100%)
+                  Khảo thí ấn {getTierSealLabel(3, questions.length)}
                 </button>
               </div>
             </footer>
@@ -1120,7 +1258,7 @@ export function LessonPlayer({
                 <span className="rubric-tag">
                   {placementTest
                     ? `KHẢO THÍ VƯỢT CẤP ${placementTest.level.toUpperCase()}`
-                    : `KHẢO THÍ ẤN ${TIER_SEAL_NAME[quizTier]}`}
+                    : `KHẢO THÍ ẤN ${getTierSealLabel(quizTier, questions.length)}`}
                 </span>
                 {isClozeQuestion && (
                   <span className="sino-tag">ĐIỀN KHUYẾT GÕ CHỦ ĐỘNG</span>
@@ -1240,7 +1378,7 @@ export function LessonPlayer({
                       <p className="text-muted prose-narrow">
                         {passed
                           ? `Đã mở khóa toàn bộ quyển ${placementTest.level.toUpperCase()} và ghi nhận điểm thưởng vào Nhành mực tích lũy.`
-                          : `Cần đạt từ ${placementTest.passThresholdPercent}% để mở khóa vượt cấp. Bạn có thể đọc lại lời giải và thử sức lại.`}
+                          : `Cần đạt từ ${placementTest.passThresholdPercent}% để mở khóa vượt cấp. Xem bảng đối chiếu các câu bên dưới trước khi thử sức lại.`}
                       </p>
                     </div>
                     <HankoSeal stars={passed ? 3 : 0} animate={passed} />
@@ -1258,7 +1396,7 @@ export function LessonPlayer({
                     <p className="text-muted prose-narrow">
                       {evalRes.passed
                         ? 'Bài học đã được đóng ấn đỏ vào mục lục quyển và điểm danh ngày học hôm nay.'
-                        : 'Chưa đủ tỷ lệ yêu cầu của bậc ấn này. Hãy ôn lại trang bài học hoặc khảo thí lại.'}
+                        : 'Chưa đủ tỷ lệ yêu cầu của bậc ấn này. Xem bảng chữa chi tiết bên dưới để nắm rõ lỗi sai trước khi khảo thí lại.'}
                     </p>
                   </div>
                   <HankoSeal stars={evalRes.earnedStars} animate={evalRes.passed} />
@@ -1266,22 +1404,70 @@ export function LessonPlayer({
               );
             })()}
 
+            {quizHistory.length > 0 && (
+              <div className="stack-md hairline-top">
+                <div className="row-between">
+                  <span className="kicker">正誤対照 · BẢNG CHỮA CHI TIẾT ({quizHistory.length} CÂU)</span>
+                  <span className="mono-folio text-xs text-muted">
+                    Đúng {quizHistory.filter((item) => item.correct).length} · Sai{' '}
+                    {quizHistory.filter((item) => !item.correct).length}
+                  </span>
+                </div>
+                <div className="toc-list">
+                  {quizHistory.map((item, idx) => (
+                    <div key={`${item.question.id}-${idx}`} className="ruled-list-row stack-xs">
+                      <div className="row-between">
+                        <strong className="jp-sans">
+                          Câu {String(idx + 1).padStart(2, '0')}: {item.question.prompt}
+                        </strong>
+                        <span className={`font-semibold text-xs ${item.correct ? 'text-success' : 'text-danger'}`}>
+                          {item.correct ? 'Đúng' : 'Chưa đúng'}
+                        </span>
+                      </div>
+                      <div className="row-wrap text-sm">
+                        <span>
+                          Bạn chọn / gõ:{' '}
+                          <strong className={`jp-sans ${item.correct ? 'text-success' : 'text-danger'}`}>
+                            {item.userAnswerLabel}
+                          </strong>
+                        </span>
+                        {!item.correct && (
+                          <span>
+                            · Đáp án chuẩn:{' '}
+                            <strong className="jp-sans text-success">{item.correctAnswerLabel}</strong>
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-muted text-xs">{item.question.explanation}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="row-wrap hairline-top">
               <button type="button" className="btn btn-primary" onClick={onExit}>
                 Về mục lục quyển
               </button>
+              {lesson && (
+                <button type="button" className="btn" onClick={switchToLearn}>
+                  Xem lại trang học
+                </button>
+              )}
               <button type="button" className="btn" onClick={() => startQuizDirectly(quizTier)}>
                 Khảo thí lại (đảo đề)
               </button>
-              {lesson && quizTier < 3 && (
-                <button
-                  type="button"
-                  className="btn btn-soft"
-                  onClick={() => startQuizDirectly((quizTier + 1) as 2 | 3)}
-                >
-                  Thử sức ấn {TIER_SEAL_NAME[(quizTier + 1) as 2 | 3]}
-                </button>
-              )}
+              {lesson &&
+                quizTier < 3 &&
+                evaluateQuizStars(correctCount, Math.max(1, questions.length), quizTier).passed && (
+                  <button
+                    type="button"
+                    className="btn btn-soft"
+                    onClick={() => startQuizDirectly((quizTier + 1) as 2 | 3)}
+                  >
+                    Thử sức ấn {getTierSealLabel((quizTier + 1) as 2 | 3, questions.length)}
+                  </button>
+                )}
             </div>
           </section>
         )}

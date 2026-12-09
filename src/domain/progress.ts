@@ -64,7 +64,9 @@ export function evaluateQuizStars(
     const passed = scorePercent >= 85;
     return { scorePercent, earnedStars: passed ? 2 : 0, passed };
   }
-  const passed = scorePercent >= 80;
+  // On 3-or-4-item chapter quizzes, allow at most 1 missed item (75% on 4 items) for Tier-1 可 unlock
+  const passed =
+    totalCount >= 3 && totalCount <= 4 ? correctCount >= totalCount - 1 : scorePercent >= 80;
   return { scorePercent, earnedStars: passed ? 1 : 0, passed };
 }
 

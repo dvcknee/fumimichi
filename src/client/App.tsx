@@ -503,12 +503,7 @@ export function App() {
 
   const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
 
-  const isRoadmapActive =
-    route.view === 'roadmap' ||
-    route.view === 'kana_chart' ||
-    route.view === 'conjugation' ||
-    route.view === 'mock_exam' ||
-    inPlayer;
+  const isRoadmapActive = route.view === 'roadmap' || inPlayer;
 
   return (
     <div className="app-shell">

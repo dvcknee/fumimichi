@@ -60,6 +60,10 @@ export function MockExamView({
   const [evaluation, setEvaluation] = useState<MockExamEvaluation | null>(null);
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
+  const [listenRate, setListenRate] = useState<0.8 | 1.0>(1.0);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState<boolean>(false);
+  const [pendingSwitchLevel, setPendingSwitchLevel] = useState<MockExamLevelId | null>(null);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'flagged'>('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +76,9 @@ export function MockExamView({
     setAnswers({});
     setFlagged({});
     setEvaluation(null);
+    setConfirmSubmitOpen(false);
+    setPendingSwitchLevel(null);
+    setReviewFilter('all');
 
     loadMockExamBankByLevel(selectedLevel).then((loaded) => {
       if (!cancelled) {
@@ -91,11 +98,24 @@ export function MockExamView({
     if (!activePaper) return;
     stopJapaneseSpeech();
     setAudioPlaying(false);
+    setConfirmSubmitOpen(false);
+    setPendingSwitchLevel(null);
+    setReviewFilter('all');
     const nowIso = new Date().toISOString();
     const { evaluation: evalRes, record } = gradeMockExam(activePaper, answers, nowIso);
     setEvaluation(evalRes);
     setStage('result');
     onCompleteMockExam(activePaper.level, record);
+  }
+
+  function handleRequestSubmit() {
+    if (!activePaper) return;
+    const countDone = activePaper.questions.filter((q) => answers[q.id] !== undefined).length;
+    if (countDone < activePaper.questions.length) {
+      setConfirmSubmitOpen(true);
+      return;
+    }
+    finishExamNow();
   }
 
   useEffect(() => {
@@ -136,11 +156,14 @@ export function MockExamView({
     setFlagged({});
     setQIdx(0);
     setEvaluation(null);
+    setConfirmSubmitOpen(false);
+    setPendingSwitchLevel(null);
+    setReviewFilter('all');
     setSecondsLeft(assembled.durationMinutes * 60);
     setStage('running');
   }
 
-  function playListeningQuestion(q: MockExamQuestion) {
+  function playListeningQuestion(q: MockExamQuestion, rateOverride?: 0.8 | 1.0) {
     const turns =
       q.audioTurns && q.audioTurns.length > 0
         ? q.audioTurns.map((t) => ({ text: t.text, role: t.role }))
@@ -149,7 +172,7 @@ export function MockExamView({
           : [];
     if (turns.length === 0) return;
 
-    const res = speakDialogueTurns(turns, 0.94, {
+    const res = speakDialogueTurns(turns, rateOverride ?? listenRate, {
       onTurnStart: () => setAudioPlaying(true),
       onComplete: () => setAudioPlaying(false),
     });
@@ -188,7 +211,14 @@ export function MockExamView({
                   role="tab"
                   aria-selected={lvl === selectedLevel}
                   className={`volume-tab ${lvl === selectedLevel ? 'active' : ''}`}
-                  onClick={() => onSelectLevel(lvl)}
+                  onClick={() => {
+                    if (lvl === selectedLevel) return;
+                    if (stage === 'running') {
+                      setPendingSwitchLevel(lvl);
+                      return;
+                    }
+                    onSelectLevel(lvl);
+                  }}
                 >
                   <span>JLPT {lvl.toUpperCase()}</span>
                   {saved?.passed && <span className="sino-tag">合格</span>}
@@ -196,6 +226,34 @@ export function MockExamView({
               );
             })}
           </div>
+
+          {stage === 'running' && pendingSwitchLevel && (
+            <div className="nudge-notice row-between">
+              <span className="text-sm">
+                Bạn đang làm dở đề <strong>JLPT {selectedLevel.toUpperCase()}</strong> ({answeredCount}/{paper.questions.length} câu đã chọn). Đổi sang <strong>JLPT {pendingSwitchLevel.toUpperCase()}</strong> sẽ hủy lượt thi hiện tại.
+              </span>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setPendingSwitchLevel(null)}
+                >
+                  Ở lại làm tiếp
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const target = pendingSwitchLevel;
+                    setPendingSwitchLevel(null);
+                    onSelectLevel(target);
+                  }}
+                >
+                  Hủy bài & Đổi cấp độ
+                </button>
+              </div>
+            </div>
+          )}
         </header>
 
         {voiceMissing && (
@@ -351,13 +409,29 @@ export function MockExamView({
                       Bấm nút phát băng để nghe tình huống tiếng Nhật trước khi chọn đáp án.
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => playListeningQuestion(currentQ)}
-                  >
-                    <IconVolume size={14} /> {audioPlaying ? 'Đang phát băng...' : 'Phát băng câu này'}
-                  </button>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${listenRate === 0.8 ? 'btn-soft' : ''}`}
+                      onClick={() => setListenRate(0.8)}
+                    >
+                      0.8x (Chậm)
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${listenRate === 1.0 ? 'btn-soft' : ''}`}
+                      onClick={() => setListenRate(1.0)}
+                    >
+                      1.0x (Chuẩn)
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => playListeningQuestion(currentQ)}
+                    >
+                      <IconVolume size={14} /> {audioPlaying ? 'Đang phát băng...' : 'Phát băng câu này'}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -381,6 +455,30 @@ export function MockExamView({
                 })}
               </div>
 
+              {confirmSubmitOpen && (
+                <div className="nudge-notice row-between">
+                  <span className="text-sm">
+                    Bạn còn <strong>{activePaper.questions.length - answeredCount} / {activePaper.questions.length} câu</strong> chưa chọn đáp án. Bạn chắc chắn muốn nộp bài và chấm điểm ngay?
+                  </span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setConfirmSubmitOpen(false)}
+                    >
+                      Tiếp tục làm bài
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={finishExamNow}
+                    >
+                      Xác nhận nộp bài ngay
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <footer className="row-between hairline-top">
                 <div className="row-wrap">
                   <button
@@ -390,6 +488,7 @@ export function MockExamView({
                     onClick={() => {
                       stopJapaneseSpeech();
                       setAudioPlaying(false);
+                      setConfirmSubmitOpen(false);
                       setQIdx((i) => Math.max(0, i - 1));
                     }}
                   >
@@ -402,6 +501,7 @@ export function MockExamView({
                     onClick={() => {
                       stopJapaneseSpeech();
                       setAudioPlaying(false);
+                      setConfirmSubmitOpen(false);
                       setQIdx((i) => Math.min(activePaper.questions.length - 1, i + 1));
                     }}
                   >
@@ -413,7 +513,7 @@ export function MockExamView({
                   <span className="mono-folio text-xs text-muted">
                     Đã chọn {answeredCount}/{activePaper.questions.length} câu
                   </span>
-                  <button type="button" className="btn btn-primary" onClick={finishExamNow}>
+                  <button type="button" className="btn btn-primary" onClick={handleRequestSubmit}>
                     Nộp bài & Chấm điểm
                   </button>
                 </div>
@@ -510,54 +610,120 @@ export function MockExamView({
             </article>
 
             <section className="stack-md">
-              <h2 className="title-section">Đối chiếu đáp án & Giải thích chi tiết ({activePaper.questions.length} câu)</h2>
-              <div className="stack-md">
-                {activePaper.questions.map((q, idx) => {
-                  const userChoice = answers[q.id];
-                  const isCorrect = userChoice === q.correctIndex;
-                  return (
-                    <article key={q.id} className="paper-sheet stack-sm">
-                      <div className="row-between hairline-bottom">
-                        <div className="row-wrap">
-                          <span className="kicker">
-                            CÂU {String(idx + 1).padStart(2, '0')} · {SECTION_BADGES[q.section]}
-                          </span>
-                          {q.subType && <span className="sino-tag">{q.subType}</span>}
-                        </div>
-                        <strong className={isCorrect ? 'text-success text-sm' : 'text-danger text-sm'}>
-                          {isCorrect ? 'Đúng' : userChoice === undefined ? 'Bỏ trống' : 'Sai'}
-                        </strong>
+              {(() => {
+                const indexedQuestions = activePaper.questions.map((q, idx) => ({ q, idx }));
+                const wrongCount = indexedQuestions.filter(
+                  ({ q }) => answers[q.id] !== q.correctIndex
+                ).length;
+                const flaggedCount = indexedQuestions.filter(({ q }) => Boolean(flagged[q.id])).length;
+                const visibleItems = indexedQuestions.filter(({ q }) => {
+                  if (reviewFilter === 'wrong') return answers[q.id] !== q.correctIndex;
+                  if (reviewFilter === 'flagged') return Boolean(flagged[q.id]);
+                  return true;
+                });
+
+                return (
+                  <>
+                    <div className="row-between">
+                      <h2 className="title-section">
+                        Đối chiếu đáp án & Giải thích chi tiết ({visibleItems.length}/{activePaper.questions.length} câu)
+                      </h2>
+                      <div className="row-wrap" role="group" aria-label="Bộ lọc câu chữa bài">
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${reviewFilter === 'all' ? 'btn-soft' : ''}`}
+                          onClick={() => setReviewFilter('all')}
+                        >
+                          Tất cả ({activePaper.questions.length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${reviewFilter === 'wrong' ? 'btn-soft' : ''}`}
+                          onClick={() => setReviewFilter('wrong')}
+                        >
+                          Câu sai / bỏ trống ({wrongCount})
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${reviewFilter === 'flagged' ? 'btn-soft' : ''}`}
+                          onClick={() => setReviewFilter('flagged')}
+                        >
+                          Đã đánh dấu ({flaggedCount})
+                        </button>
                       </div>
-                      {q.contextPassageJp && (
-                        <div className="text-sm jp-serif text-muted">{q.contextPassageJp}</div>
-                      )}
-                      <div className="font-semibold jp-sans">{q.prompt}</div>
-                      {q.audioTurns && q.audioTurns.length > 0 ? (
-                        <div className="text-sm jp-serif text-muted stack-xs">
-                          {q.audioTurns.map((turn, tIdx) => (
-                            <div key={`${q.id}-turn-${tIdx}`}>
-                              台本 {turn.speaker ? `(${turn.speaker})` : `[${turn.role}]`}: {turn.text}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        q.audioScriptJp && (
-                          <div className="text-sm jp-serif text-muted">
-                            Kịch bản băng nghe (台本): {q.audioScriptJp}
-                          </div>
-                        )
-                      )}
-                      <div className="text-sm">
-                        Đáp án chuẩn: <strong className="text-success">{q.options[q.correctIndex]}</strong>
-                        {!isCorrect && userChoice !== undefined && (
-                          <span className="text-danger"> (Bạn chọn: {q.options[userChoice]})</span>
-                        )}
+                    </div>
+
+                    {visibleItems.length === 0 ? (
+                      <div className="paper-sheet text-muted text-sm">
+                        Không có câu hỏi nào thuộc nhóm lọc này trong lượt làm bài vừa rồi.
                       </div>
-                      <div className="text-muted text-sm">Giải thích: {q.explanation}</div>
-                    </article>
-                  );
-                })}
-              </div>
+                    ) : (
+                      <div className="stack-md">
+                        {visibleItems.map(({ q, idx }) => {
+                          const userChoice = answers[q.id];
+                          const isCorrect = userChoice === q.correctIndex;
+                          const hasAudio = Boolean(
+                            q.audioScriptJp || (q.audioTurns && q.audioTurns.length > 0)
+                          );
+                          return (
+                            <article key={q.id} className="paper-sheet stack-sm">
+                              <div className="row-between hairline-bottom">
+                                <div className="row-wrap">
+                                  <span className="kicker">
+                                    CÂU {String(idx + 1).padStart(2, '0')} · {SECTION_BADGES[q.section]}
+                                  </span>
+                                  {q.subType && <span className="sino-tag">{q.subType}</span>}
+                                  {flagged[q.id] && <span className="sino-tag">Đã đánh dấu</span>}
+                                </div>
+                                <div className="row-wrap">
+                                  {hasAudio && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm"
+                                      onClick={() => playListeningQuestion(q)}
+                                    >
+                                      <IconVolume size={13} /> Nghe lại băng
+                                    </button>
+                                  )}
+                                  <strong className={isCorrect ? 'text-success text-sm' : 'text-danger text-sm'}>
+                                    {isCorrect ? 'Đúng' : userChoice === undefined ? 'Bỏ trống' : 'Sai'}
+                                  </strong>
+                                </div>
+                              </div>
+                              {q.contextPassageJp && (
+                                <div className="text-sm jp-serif text-muted">{q.contextPassageJp}</div>
+                              )}
+                              <div className="font-semibold jp-sans">{q.prompt}</div>
+                              {q.audioTurns && q.audioTurns.length > 0 ? (
+                                <div className="text-sm jp-serif text-muted stack-xs">
+                                  {q.audioTurns.map((turn, tIdx) => (
+                                    <div key={`${q.id}-turn-${tIdx}`}>
+                                      台本 {turn.speaker ? `(${turn.speaker})` : `[${turn.role}]`}: {turn.text}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                q.audioScriptJp && (
+                                  <div className="text-sm jp-serif text-muted">
+                                    Kịch bản băng nghe (台本): {q.audioScriptJp}
+                                  </div>
+                                )
+                              )}
+                              <div className="text-sm">
+                                Đáp án chuẩn: <strong className="text-success">{q.options[q.correctIndex]}</strong>
+                                {!isCorrect && userChoice !== undefined && (
+                                  <span className="text-danger"> (Bạn chọn: {q.options[userChoice]})</span>
+                                )}
+                              </div>
+                              <div className="text-muted text-sm">Giải thích: {q.explanation}</div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </section>
           </section>
         )}

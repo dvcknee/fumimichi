@@ -309,12 +309,49 @@ export async function apiAdminDeleteUser(userId: string, confirmEmail: string): 
   }
 }
 
-export function speakJapanese(text: string, audioUrl?: string): SpeechOutcome {
+function scoreJapaneseVoiceQuality(v: SpeechSynthesisVoice): number {
+  let score = 0;
+  const name = v.name.toLowerCase();
+  const lang = v.lang.toLowerCase();
+  if (lang === 'ja-jp' || lang === 'ja_jp') score += 10;
+  if (name.includes('natural') || name.includes('neural')) score += 45;
+  if (name.includes('online') || name.includes('enhanced') || name.includes('premium')) score += 30;
+  if (
+    name.includes('nanami') ||
+    name.includes('keita') ||
+    name.includes('google') ||
+    name.includes('kyoko') ||
+    name.includes('o-ren') ||
+    name.includes('hattori')
+  ) {
+    score += 25;
+  }
+  if (name.includes('desktop') || name.includes('compact')) score -= 12;
+  return score;
+}
+
+function getRankedJapaneseVoices(synth: SpeechSynthesis): SpeechSynthesisVoice[] {
+  const all = synth.getVoices();
+  return all
+    .filter((v) => v.lang.toLowerCase().startsWith('ja'))
+    .sort((a, b) => scoreJapaneseVoiceQuality(b) - scoreJapaneseVoiceQuality(a));
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  try {
+    window.speechSynthesis.getVoices();
+  } catch {
+    // Ignore early voice warmup errors
+  }
+}
+
+export function speakJapanese(text: string, audioUrl?: string, rate: number = 0.92): SpeechOutcome {
   if (typeof window === 'undefined') return 'unsupported';
 
   if (audioUrl) {
     try {
       const audio = new Audio(audioUrl);
+      audio.playbackRate = rate;
       void audio.play();
       return 'played';
     } catch {
@@ -328,10 +365,11 @@ export function speakJapanese(text: string, audioUrl?: string): SpeechOutcome {
 
   try {
     const synth = window.speechSynthesis;
-    const voices = synth.getVoices();
-    const jaVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ja'));
+    const allVoices = synth.getVoices();
+    const jaVoices = getRankedJapaneseVoices(synth);
+    const jaVoice = jaVoices[0];
 
-    if (voices.length > 0 && !jaVoice) {
+    if (allVoices.length > 0 && !jaVoice) {
       return 'missing_voice';
     }
 
@@ -341,7 +379,7 @@ export function speakJapanese(text: string, audioUrl?: string): SpeechOutcome {
     if (jaVoice) {
       utterance.voice = jaVoice;
     }
-    utterance.rate = 0.92;
+    utterance.rate = rate;
     synth.speak(utterance);
     return 'played';
   } catch {
@@ -372,10 +410,10 @@ export function speakDialogueTurns(
   }
   try {
     const synth = window.speechSynthesis;
-    const voices = synth.getVoices();
-    const jaVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('ja'));
+    const allVoices = synth.getVoices();
+    const jaVoices = getRankedJapaneseVoices(synth);
 
-    if (voices.length > 0 && jaVoices.length === 0) {
+    if (allVoices.length > 0 && jaVoices.length === 0) {
       return 'missing_voice';
     }
 

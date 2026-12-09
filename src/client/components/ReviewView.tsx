@@ -7,7 +7,7 @@ import {
 } from '../../domain/analytics';
 import { parseBulkCustomCards } from '../../domain/progress';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
-import { getDueSrsCards, isSrsLeech } from '../../domain/srs';
+import { getDueSrsCards, isSrsLeech, scheduleSrsReview } from '../../domain/srs';
 import type { CustomSrsCard, StudyCard, UserProgressState } from '../../domain/types';
 import { getTodayYmd, speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
@@ -52,6 +52,8 @@ export function ReviewView({
   const [bulkText, setBulkText] = useState('');
   const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [courseCards, setCourseCards] = useState<StudyCard[]>([]);
+  const [deckBrowserOpen, setDeckBrowserOpen] = useState(false);
+  const [deckSearch, setDeckSearch] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -117,10 +119,54 @@ export function ReviewView({
   }, [progress.srsDeck, cardLookup]);
 
   const activeCard = dueQueue[0];
+  const activeSrsState = activeCard ? progress.srsDeck[activeCard.id] : undefined;
+  const nextPassPreview = useMemo(() => {
+    if (!activeSrsState) return null;
+    return scheduleSrsReview(activeSrsState, true, new Date().toISOString());
+  }, [activeSrsState]);
+
   const allSrsStates = Object.values(progress.srsDeck);
   const totalDeckCount = allSrsStates.length;
   const masteredCount = allSrsStates.filter((s) => s.box >= 3).length;
   const leechCount = allSrsStates.filter((s) => isSrsLeech(s)).length;
+
+  const fullDeckItems = useMemo(() => {
+    const nowMs = Date.now();
+    const q = deckSearch.trim().toLowerCase();
+    const hiraQ = q ? romajiToHiragana(q) : '';
+    return Object.values(progress.srsDeck)
+      .map((st) => {
+        const meta = cardLookup.get(st.cardId);
+        if (!meta) return null;
+        const dueMs = Date.parse(st.dueAt);
+        const isDueNow = Number.isNaN(dueMs) || dueMs <= nowMs;
+        return {
+          id: st.cardId,
+          headword: meta.headword,
+          reading: meta.reading,
+          sinoViet: meta.sinoViet,
+          meaningVi: meta.meaningVi,
+          box: st.box,
+          lapses: st.lapses,
+          leech: isSrsLeech(st),
+          dueYmd: st.dueAt.slice(0, 10),
+          dueMs: Number.isNaN(dueMs) ? 0 : dueMs,
+          isDueNow,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => {
+        if (!row) return false;
+        if (!q) return true;
+        return (
+          row.headword.toLowerCase().includes(q) ||
+          row.reading.toLowerCase().includes(q) ||
+          (hiraQ.length > 0 && row.reading.includes(hiraQ)) ||
+          (row.sinoViet && row.sinoViet.toLowerCase().includes(q)) ||
+          row.meaningVi.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => a.dueMs - b.dueMs);
+  }, [progress.srsDeck, cardLookup, deckSearch]);
 
   const analytics = useMemo(
     () => computeStudyAnalytics(progress, LESSON_OUTLINES),
@@ -343,22 +389,110 @@ export function ReviewView({
                 )}
                 <div className="row-wrap">
                   <button type="button" className="btn" onClick={() => handleGrade(false)}>
-                    Chưa thuộc (Về Hộp 0)
+                    Chưa thuộc (Về Hộp 0 · Ôn lại sau 10 phút)
                   </button>
                   <button type="button" className="btn btn-primary" onClick={() => handleGrade(true)}>
-                    Đã thuộc ({activeCard.leech ? 'Ôn dày hơn cho từ hay nhầm' : 'Giãn chu kỳ ôn'})
+                    Đã thuộc (Lên Hộp {nextPassPreview?.box ?? 1} · +{nextPassPreview?.intervalDays ?? 1} ngày
+                    {activeCard.leech ? ' · nhịp ôn dày' : ''})
                   </button>
                 </div>
               </div>
             )}
           </section>
         ) : (
-          <div className="ruled-callout stack-sm">
-            <div className="title-item">Sổ thẻ hôm nay đã ôn xong toàn bộ.</div>
-            <div className="text-muted text-sm">
-              Khi đọc bài mới trong Lộ trình hoặc tra mục từ trong Sổ tay, bạn có thể bấm "+ Kẹp Sổ ôn" để đưa từ khó vào đây, hoặc tự ghi thẻ riêng ở khung bên dưới.
+          <div className="ruled-callout row-between">
+            <div className="stack-sm prose-narrow">
+              <div className="title-item">Sổ thẻ hôm nay đã ôn xong toàn bộ.</div>
+              <div className="text-muted text-sm">
+                Khi đọc bài mới trong Lộ trình hoặc tra mục từ trong Sổ tay, bạn có thể bấm "+ Kẹp Sổ ôn" để đưa từ khó vào đây, hoặc mở danh mục toàn bộ thẻ đang kẹp để rà soát lại.
+              </div>
             </div>
+            {totalDeckCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-soft btn-sm"
+                onClick={() => setDeckBrowserOpen((v) => !v)}
+              >
+                {deckBrowserOpen
+                  ? 'Thu gọn danh mục sổ thẻ'
+                  : `Xem toàn bộ sổ thẻ (${totalDeckCount} thẻ)`}
+              </button>
+            )}
           </div>
+        )}
+
+        {totalDeckCount > 0 && (
+          <section className="paper-sheet stack-md" aria-label="Danh mục toàn bộ thẻ đang kẹp trong Sổ ôn tập">
+            <div className="row-between">
+              <div>
+                <span className="kicker">総カード一覧 · QUẢN LÝ TOÀN BỘ THẺ ĐANG KẸP ({totalDeckCount} THẺ)</span>
+                <h2 className="title-item mt-xs">Tra cứu lịch hẹn ôn, bậc hộp nhớ và dọn thẻ đã thuộc kỹ</h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setDeckBrowserOpen((v) => !v)}
+              >
+                {deckBrowserOpen ? 'Thu gọn danh sách' : `Mở danh sách (${totalDeckCount} thẻ)`}
+              </button>
+            </div>
+
+            {deckBrowserOpen && (
+              <div className="stack-md hairline-top">
+                <div className="field">
+                  <label htmlFor="srs-deck-search">
+                    Tìm thẻ đang kẹp trong sổ (Chữ Nhật / Hán Việt / Romaji / Nghĩa tiếng Việt)
+                  </label>
+                  <input
+                    id="srs-deck-search"
+                    className="input"
+                    type="text"
+                    value={deckSearch}
+                    onChange={(e) => setDeckSearch(e.target.value)}
+                  />
+                </div>
+
+                {fullDeckItems.length === 0 ? (
+                  <p className="text-muted text-sm">Không có thẻ nào khớp từ khóa đang tìm.</p>
+                ) : (
+                  <div className="toc-list">
+                    {fullDeckItems.slice(0, 80).map((item) => (
+                      <div key={item.id} className="row-between ruled-list-row">
+                        <div className="row-wrap">
+                          <strong className="jp-serif dict-headword">{item.headword}</strong>
+                          <span className="text-muted jp-sans">({item.reading})</span>
+                          {item.sinoViet && <span className="sino-tag">[{item.sinoViet}]</span>}
+                          <span>· {item.meaningVi}</span>
+                        </div>
+                        <div className="row-wrap">
+                          <span className="rubric-tag">Hộp {item.box}</span>
+                          {item.leech && <span className="leech-tag">Quên {item.lapses} lần</span>}
+                          <span className={`mono-folio text-xs ${item.isDueNow ? 'text-danger font-semibold' : 'text-muted'}`}>
+                            {item.isDueNow ? 'Đến hạn hôm nay' : `Hẹn ôn ${item.dueYmd}`}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            aria-label={`Nghe ${item.headword}`}
+                            onClick={() => playAudio(item.headword)}
+                          >
+                            <IconVolume size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="link-action danger text-xs"
+                            onClick={() => onDeleteCard(item.id)}
+                          >
+                            Bỏ kẹp
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
         )}
 
         <section className="okuzuke-frame stack-lg" aria-label="Thống kê năng lực toàn khóa và xuất sổ thẻ">

@@ -1,7 +1,7 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v3.8 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **Converged Defense-in-Depth Suite (`__Host-` Cookies · 7d Admin TTL · Admin Audit Log · Self-Service Password Rotation · Deep-JSON & NFKC Guard)**
+**Current Milestone:** v3.9 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **Full Pedagogical, UX, Responsive & Neural TTS Polish Suite** + **Converged Defense-in-Depth Security (`__Host-` Cookies · 7d Admin TTL · Admin Audit Log · Turnstile)**
 
 ## Verified & Working
 
@@ -26,6 +26,11 @@
 - **Live Production Deployment (`wrangler.jsonc`, Cloudflare Workers + Static Assets + D1 `fumimichi-db`):**
   - Live URL: `https://fumimichi.fumimichi.workers.dev`.
   - Remote D1 SQLite database `fumimichi-db` (`8ebd850a-67b8-4ee4-93ee-fe625fea9732`, `APAC / SIN`) provisioned with `migrations/0001_init.sql`.
+- **v3.9 Full Pedagogical, UX, Responsive & Neural TTS Polish Suite (`src/domain/progress.ts`, `src/domain/mock_exam.ts`, `src/client/storage.ts`, `src/client/components/LessonPlayer.tsx`, `KanaChartView.tsx`, `MockExamView.tsx`, `ConjugationView.tsx`, `ReviewView.tsx`, `RoadmapView.tsx`, `src/client/styles.css`):**
+  - Teach-first two-phase card study (`1. Đọc mặt chữ & nghĩa` vs `2. Tự gõ nhẩm Active Recall`) for new chapters, full post-quiz question-by-question answer review table, fair `3/4 (75%)` Tier-1 `可` unlock on 3-or-4-question quizzes, and non-spoiler Kana Quiz `kana-01-q4`.
+  - Ranked Neural/Natural Japanese TTS voice selector (`scoreJapaneseVoiceQuality`), true 4-choice Kana glyph recognition in `聴き取り` audio dictation with auto-reset on mode switch and dynamic `.genko-box-lg` digraph width.
+  - Mock Exam early-submit & mid-exam tab-switch confirmation guards, multi-section `19/60` cutoff diagnosis, `0.8x / 1.0x` audio speed & post-exam replay, wrong/flagged review filters, and symmetric option parity across all 180 JLPT items (`optsWithParens === 0 || 4` enforced in Vitest).
+  - Anti-spoiler verb-group & transitivity hiding during Conjugation Dojo timed Kata & Pair-Trap challenges, exact SRS next-interval labels + searchable full SRS deck browser, and responsive header/scrollbar/mobile bottom-nav polish.
 - **Verification & Build Gate:**
   - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (12 suites, 42/42 tests passed) + `node scripts/verify.mjs` (57 source files audited, 0 violations) + `node scripts/import-curriculum.mjs --check` (0 errors).
 

@@ -1,0 +1,77 @@
+interface ColophonViewProps {
+  onReturnHome: () => void;
+}
+
+export function ColophonView({ onReturnHome }: ColophonViewProps) {
+  return (
+    <div className="book-spread">
+      <aside className="book-spine" aria-hidden="true">
+        <span>文道・書誌奥付</span>
+        <span className="book-spine-accent">著作権・凡例</span>
+      </aside>
+
+      <div className="stack-xl">
+        <header className="section-divider-bottom stack-sm">
+          <span className="kicker">奥付 · THÔNG TIN ẤN BẢN & GIẤY PHÉP DỮ LIỆU MỞ</span>
+          <h1 className="title-section">Phàm lệ biên soạn & Nguồn học liệu hợp pháp</h1>
+          <p className="text-muted prose-measure text-sm">
+            Fumimichi (文道) tuân thủ chính sách bản quyền minh bạch cho định hướng phát triển lâu dài: chỉ tích hợp nội dung tự biên soạn và các cơ sở dữ liệu ngôn ngữ mở cho phép khai thác thương mại kèm ghi nhận tác giả đầy đủ.
+          </p>
+        </header>
+
+        <section className="okuzuke-frame stack-md">
+          <div className="row-between hairline-bottom">
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v1.3</div>
+            <span className="brand-seal">文道印</span>
+          </div>
+
+          <table className="okuzuke-table">
+            <tbody>
+              <tr>
+                <th>Cấu trúc ấn phẩm</th>
+                <td>Sáu quyển độc tập từ Bảng chữ cái Kana (Quyển 零) đến JLPT N1 (Quyển 五), kèm 5 kỳ khảo thí vượt cấp và Sổ thẻ lặp lại ngắt quãng (SRS).</td>
+              </tr>
+              <tr>
+                <th>Hệ thống ấn hoàn thành</th>
+                <td>
+                  Ấn <strong>可</strong> (Đạt từ 80%) · Ấn <strong>良</strong> (Khá từ 85%) · Ấn <strong>極</strong> (Tinh thông 100%).
+                </td>
+              </tr>
+              <tr>
+                <th>Phím tắt bàn phím</th>
+                <td>
+                  <kbd>A</kbd> Phát âm mục từ đang mở · <kbd>Space</kbd> Mở mặt sau tờ thẻ từ · <kbd>Enter</kbd> Đối chiếu đáp án gõ Hiragana/Romaji.
+                </td>
+              </tr>
+              <tr>
+                <th>Từ điển & Chữ Hán (Mở rộng)</th>
+                <td>
+                  Chuẩn hóa theo cấu trúc mở tương thích với <strong>JMdict</strong> và <strong>KANJIDIC2</strong> của Electronic Dictionary Research and Development Group (EDRDG, giấy phép <code>CC BY-SA 4.0</code>) cùng danh mục 2,136 chữ <strong>常用漢字表</strong> của Cục Văn hóa Nhật Bản (<code>Public Domain</code>).
+                </td>
+              </tr>
+              <tr>
+                <th>Đồ họa nét viết & Văn liệu</th>
+                <td>
+                  Tương thích chuẩn đường nét SVG <strong>KanjiVG</strong> của Ulrich Apel (<code>CC BY-SA 3.0</code>), kho câu ví dụ mở <strong>Tatoeba Corpus</strong> (<code>CC BY 2.0 FR / CC0</code>) và kho văn bản kinh điển Nhật Bản <strong>青空文庫 Aozora Bunko</strong> (<code>Public Domain</code>).
+                </td>
+              </tr>
+              <tr>
+                <th>Bảo mật & Lưu trữ</th>
+                <td>
+                  Hỗ trợ học ngoại tuyến trên trình duyệt kết hợp đồng bộ hai chiều qua Cloudflare Workers & D1 SQLite (mật khẩu băm PBKDF2-SHA256, phiên HttpOnly, chống xóa hồi sinh qua Tombstone).
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="row-between pt-xs">
+            <span className="kicker">CHẾ BẢN THEO QUY CHUẨN BUNKOBON NHẬT BẢN</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onReturnHome}>
+              Về trang Tổng mục lục
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

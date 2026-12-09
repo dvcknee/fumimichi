@@ -11,6 +11,7 @@ interface ReviewViewProps {
   progress: UserProgressState;
   onReviewCardResult: (cardId: string, remembered: boolean) => void;
   onAddCustomCards: (cards: CustomSrsCard[]) => void;
+  onDeleteCard: (cardId: string) => void;
 }
 
 interface UnifiedReviewCard {
@@ -23,10 +24,16 @@ interface UnifiedReviewCard {
   intervalDays: number;
 }
 
-export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: ReviewViewProps) {
+export function ReviewView({
+  progress,
+  onReviewCardResult,
+  onAddCustomCards,
+  onDeleteCard,
+}: ReviewViewProps) {
   const [recallInput, setRecallInput] = useState('');
   const [revealed, setRevealed] = useState(false);
   const [checkResult, setCheckResult] = useState<boolean | null>(null);
+  const [voiceMissing, setVoiceMissing] = useState(false);
 
   const [headword, setHeadword] = useState('');
   const [reading, setReading] = useState('');
@@ -78,6 +85,12 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
   const totalDeckCount = Object.keys(progress.srsDeck).length;
   const masteredCount = Object.values(progress.srsDeck).filter((s) => s.box >= 3).length;
 
+  function playAudio(text: string) {
+    if (speakJapanese(text) === 'missing_voice') {
+      setVoiceMissing(true);
+    }
+  }
+
   function handleCheck(e: FormEvent) {
     e.preventDefault();
     if (!activeCard) return;
@@ -89,6 +102,14 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
   function handleGrade(remembered: boolean) {
     if (!activeCard) return;
     onReviewCardResult(activeCard.id, remembered);
+    setRecallInput('');
+    setRevealed(false);
+    setCheckResult(null);
+  }
+
+  function handleRemoveActiveCard() {
+    if (!activeCard) return;
+    onDeleteCard(activeCard.id);
     setRecallInput('');
     setRevealed(false);
     setCheckResult(null);
@@ -142,32 +163,44 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
       </aside>
 
       <div className="stack-xl">
-        <header
-          className="row-between"
-          style={{ borderBottom: '1.5px solid var(--ink-rule)', paddingBottom: '0.9rem' }}
-        >
+        <header className="row-between section-divider-bottom">
           <div>
             <span className="kicker">単語帳 · SỔ THẺ LẶP LẠI NGẮT QUÃNG (SRS)</span>
-            <h1 className="title-section" style={{ marginTop: '0.2rem' }}>
+            <h1 className="title-section mt-xs">
               Ôn tập thẻ từ đến hạn
             </h1>
           </div>
-          <div className="mono-folio text-muted" style={{ fontSize: '0.8rem' }}>
+          <div className="mono-folio text-muted text-xs">
             Đến hạn: <strong>{dueQueue.length}</strong> · Tổng kẹp: {totalDeckCount} · Nhớ sâu: {masteredCount}
           </div>
         </header>
+
+        {voiceMissing && (
+          <div className="voice-notice">
+            Hệ điều hành hiện chưa có gói giọng tiếng Nhật (ja-JP). Hãy cài thêm gói ngôn ngữ Japanese để nghe phát âm.
+          </div>
+        )}
 
         {activeCard ? (
           <section className="paper-sheet stack-lg">
             <div className="row-between">
               <span className="kicker">HỘP NHỚ BẬC {activeCard.box}</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => speakJapanese(activeCard.headword)}
-              >
-                <IconVolume size={14} /> Phát âm
-              </button>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => playAudio(activeCard.headword)}
+                >
+                  <IconVolume size={14} /> Phát âm
+                </button>
+                <button
+                  type="button"
+                  className="link-action danger"
+                  onClick={handleRemoveActiveCard}
+                >
+                  Bỏ kẹp thẻ này
+                </button>
+              </div>
             </div>
 
             <div className="tango-headword">{activeCard.headword}</div>
@@ -175,8 +208,8 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
             <form className="stack-sm" onSubmit={handleCheck}>
               <div className="field">
                 <label htmlFor="srs-recall-input">Gõ cách đọc Hiragana hoặc Romaji trên dòng kẻ</label>
-                <div className="row-wrap" style={{ alignItems: 'flex-end', gap: '1rem' }}>
-                  <div style={{ flex: 1, minWidth: '200px' }}>
+                <div className="recall-input-row">
+                  <div className="flex-fill">
                     <input
                       id="srs-recall-input"
                       className="ink-input jp-sans"
@@ -191,14 +224,14 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
                 </div>
               </div>
               {recallInput.trim() && (
-                <div className="text-muted jp-sans" style={{ fontSize: '0.82rem' }}>
+                <div className="text-muted jp-sans text-xs">
                   Hiragana: <strong>{romajiToHiragana(recallInput, { finalizeTrailingN: false })}</strong>
                 </div>
               )}
             </form>
 
             {revealed && (
-              <div className="stack-md" style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+              <div className="stack-md hairline-top">
                 {checkResult !== null && (
                   <strong className={checkResult ? 'text-success' : 'text-danger'}>
                     {checkResult ? 'Gõ chính xác' : `Âm đọc chuẩn: ${activeCard.reading}`}
@@ -224,7 +257,7 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
         ) : (
           <div className="ruled-callout stack-sm">
             <div className="title-item">Sổ thẻ hôm nay đã ôn xong toàn bộ.</div>
-            <div className="text-muted" style={{ fontSize: '0.88rem' }}>
+            <div className="text-muted text-sm">
               Khi đọc bài mới trong Lộ trình hoặc tra mục từ trong Sổ tay, bạn có thể bấm "+ Kẹp Sổ ôn" để đưa từ khó vào đây, hoặc tự ghi thẻ riêng ở khung bên dưới.
             </div>
           </div>
@@ -282,7 +315,7 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
           <form className="paper-sheet stack-md" onSubmit={handleBulkImport}>
             <div className="kicker">NHẬP HÀNG LOẠT</div>
             <h2 className="title-item">Dán danh sách từ bảng tính / tài liệu</h2>
-            <p className="text-muted" style={{ margin: 0, fontSize: '0.84rem' }}>
+            <p className="text-muted prose-measure text-sm">
               Mỗi dòng một mục theo thứ tự: <code>Chữ Nhật | Cách đọc | Nghĩa tiếng Việt</code>.
             </p>
             <div className="field">
@@ -302,9 +335,34 @@ export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: R
         </div>
 
         {formMsg && (
-          <div className={formMsg.kind === 'ok' ? 'text-success' : 'text-danger'} style={{ fontWeight: 600 }}>
+          <div className={`font-semibold ${formMsg.kind === 'ok' ? 'text-success' : 'text-danger'}`}>
             {formMsg.text}
           </div>
+        )}
+
+        {progress.customCards.length > 0 && (
+          <section className="stack-sm">
+            <div className="row-between">
+              <span className="kicker">DANH MỤC THẺ TỰ TẠO ({progress.customCards.length})</span>
+            </div>
+            <div className="toc-list">
+              {progress.customCards.map((card) => (
+                <div key={card.id} className="row-between ruled-list-row">
+                  <div>
+                    <strong className="jp-serif dict-headword">{card.headword}</strong>{' '}
+                    <span className="text-muted jp-sans">({card.reading})</span> · {card.meaningVi}
+                  </div>
+                  <button
+                    type="button"
+                    className="link-action danger"
+                    onClick={() => onDeleteCard(card.id)}
+                  >
+                    Xóa thẻ
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </div>

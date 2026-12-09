@@ -68,7 +68,7 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
             <h1 className="title-display">
               Đọc thông chữ Hán, nắm chắc mạch văn từ nét chữ đầu tiên.
             </h1>
-            <p className="text-muted" style={{ margin: 0, maxWidth: '58ch' }}>
+            <p className="text-muted prose-narrow">
               Biên soạn theo lối sách bỏ túi Nhật Bản: học mặt chữ qua thẻ từ gõ trực tiếp Romaji sang Hiragana, đọc ngữ pháp theo mục rõ ràng và luyện văn bản Dokkai tắt mở Furigana theo từng bậc năng lực.
             </p>
 
@@ -77,7 +77,7 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
               <div className="title-item">
                 {resumeLesson.level.toUpperCase()} · {resumeLesson.title}
               </div>
-              <div className="row-wrap" style={{ paddingTop: '0.3rem' }}>
+              <div className="row-wrap pt-xs">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -96,18 +96,18 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
             <div className="stack-sm">
               <div className="row-between">
                 <span className="kicker">NHÀNH MỰC TÍCH LŨY</span>
-                <span className="mono-folio" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                <span className="mono-folio text-sm font-semibold">
                   {tree.currentXp} XP · {stampedLessonsCount}/{ALL_LESSONS.length} bài
                 </span>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.35rem 0' }}>
+              <div className="sumi-row">
                 <SumiBranch stage={tree.stageNumber} />
                 <div className="stack-sm">
                   <div className="title-item">
                     Bậc {tree.stageNumber}: {tree.name}
                   </div>
-                  <div className="text-muted" style={{ fontSize: '0.82rem' }}>
+                  <div className="text-muted text-sm">
                     {tree.description}
                   </div>
                   <div className="kicker">
@@ -122,7 +122,7 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
             <div className="stack-sm">
               <div className="row-between">
                 <span className="kicker">ẤN ĐIỂM DANH 7 NGÀY (出席印)</span>
-                <span className="mono-folio" style={{ fontSize: '0.78rem' }}>
+                <span className="mono-folio text-xs">
                   {streak} ngày liên tiếp
                 </span>
               </div>
@@ -147,11 +147,11 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
           <div className="row-between">
             <div>
               <div className="kicker">総目次 · TỔNG MỤC LỤC</div>
-              <h2 className="title-section" style={{ marginTop: '0.2rem' }}>
+              <h2 className="title-section mt-xs">
                 Sáu quyển theo lộ trình chuẩn từ Nhập môn đến Cao cấp
               </h2>
             </div>
-            <span className="text-muted" style={{ fontSize: '0.82rem' }}>
+            <span className="text-muted text-sm">
               Ấn hoàn thành: 可 (80%) · 良 (85%) · 極 (100%)
             </span>
           </div>
@@ -174,19 +174,19 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
                     <div className="row-wrap">
                       <span className="kicker">{lvl.code}</span>
                       {!unlocked && (
-                        <span className="kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <span className="kicker inline-icon-note">
                           <IconLock size={12} /> Mở qua bài vượt cấp
                         </span>
                       )}
                     </div>
                     <h3 className="title-item">{lvl.title}</h3>
-                    <p className="text-muted" style={{ margin: 0, fontSize: '0.86rem' }}>
+                    <p className="text-muted prose-measure text-sm">
                       {lvl.subtitle}
                     </p>
                   </div>
 
-                  <div className="stack-sm" style={{ textAlign: 'right', alignItems: 'flex-end' }}>
-                    <span className="mono-folio text-muted" style={{ fontSize: '0.76rem' }}>
+                  <div className="toc-actions-col">
+                    <span className="mono-folio text-muted text-xs">
                       {stampedInLvl} / {lessonsInLvl.length} bài đã đóng dấu
                     </span>
                     <button

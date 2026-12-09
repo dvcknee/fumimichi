@@ -75,7 +75,7 @@ export function IconHome({ size = 15 }: IconProps) {
   );
 }
 
-export function HankoSeal({ stars }: { stars: 0 | 1 | 2 | 3 }) {
+export function HankoSeal({ stars, animate = false }: { stars: 0 | 1 | 2 | 3; animate?: boolean }) {
   if (stars === 0) {
     return (
       <span className="hanko-stamp unstamped" title="Chưa đóng dấu hoàn thành">
@@ -90,8 +90,11 @@ export function HankoSeal({ stars }: { stars: 0 | 1 | 2 | 3 }) {
       : stars === 2
         ? 'Ấn Khá (2/3 - Đạt >= 85%)'
         : 'Ấn Đạt (1/3 - Đạt >= 80%)';
+  const classes = ['hanko-stamp', stars === 3 ? 'mastered' : '', animate ? 'stamped-animate' : '']
+    .filter(Boolean)
+    .join(' ');
   return (
-    <span className={`hanko-stamp ${stars === 3 ? 'mastered' : ''}`} title={title} aria-label={title}>
+    <span className={classes} title={title} aria-label={title}>
       {kanji}
     </span>
   );

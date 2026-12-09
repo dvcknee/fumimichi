@@ -94,13 +94,10 @@ export function AuthModal({
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
       <div className="modal-panel stack-md">
-        <div
-          className="row-between"
-          style={{ borderBottom: '1.5px solid var(--ink-rule)', paddingBottom: '0.65rem' }}
-        >
+        <div className="row-between section-divider-bottom">
           <div>
             <div className="kicker">蔵書印 · HỒ SƠ ĐỘC GIẢ</div>
-            <h2 id="auth-modal-title" className="title-section" style={{ marginTop: '0.1rem' }}>
+            <h2 id="auth-modal-title" className="title-section mt-xs">
               {user ? 'Tài khoản & Đồng bộ sách' : 'Đăng nhập / Lưu sổ đa thiết bị'}
             </h2>
           </div>
@@ -113,7 +110,7 @@ export function AuthModal({
           <div className="stack-md">
             <div className="ruled-callout stack-sm">
               <div className="title-item">{user.displayName}</div>
-              <div className="text-muted" style={{ fontSize: '0.84rem' }}>{user.email}</div>
+              <div className="text-muted text-sm">{user.email}</div>
               <div className="kicker text-success">{syncStatus}</div>
             </div>
             <button type="button" className="btn" disabled={busy} onClick={handleLogout}>
@@ -122,7 +119,7 @@ export function AuthModal({
           </div>
         ) : (
           <form className="stack-md" onSubmit={handleSubmit}>
-            <p className="text-muted" style={{ margin: 0, fontSize: '0.85rem' }}>
+            <p className="text-muted prose-measure text-sm">
               Các dấu ấn hoàn thành, điểm XP, sổ thẻ ôn tập và ghi chú bạn đang học thử trên máy sẽ tự động gộp vào tài khoản ngay khi xác thực.
             </p>
 
@@ -184,7 +181,7 @@ export function AuthModal({
               />
             </div>
 
-            {error && <div className="text-danger" style={{ fontSize: '0.84rem' }}>{error}</div>}
+            {error && <div className="text-danger text-sm">{error}</div>}
 
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? 'Đang đồng bộ...' : tab === 'login' ? 'Đăng nhập & Gộp sổ học' : 'Tạo hồ sơ & Lưu lên đám mây'}
@@ -192,7 +189,7 @@ export function AuthModal({
           </form>
         )}
 
-        <div className="stack-sm" style={{ borderTop: '1px solid var(--border)', paddingTop: '0.9rem' }}>
+        <div className="stack-sm hairline-top">
           <div className="row-between">
             <span className="kicker">SAO LƯU TỆP JSON NGOẠI TUYẾN</span>
             <button type="button" className="link-action" onClick={handleExportJson}>
@@ -214,7 +211,7 @@ export function AuthModal({
               Gộp bản lưu JSON này
             </button>
           )}
-          {info && <div className="text-success" style={{ fontSize: '0.82rem' }}>{info}</div>}
+          {info && <div className="text-success text-xs">{info}</div>}
         </div>
       </div>
     </div>

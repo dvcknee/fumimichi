@@ -67,6 +67,9 @@ for (const file of srcFiles) {
   if (content.includes('dangerouslySetInnerHTML')) {
     errors.push(`Security violation in ${r}: dangerouslySetInnerHTML is banned (use <RubyText /> parser).`);
   }
+  if (r.startsWith('src/client/') && content.includes('style={{')) {
+    errors.push(`Style discipline violation in ${r}: inline style={{ ... }} is banned (use semantic CSS classes in styles.css).`);
+  }
   const imports = [...content.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
 
   for (const imp of imports) {

@@ -50,7 +50,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Tactile Washi paper grain overlay */
 body::before {
   content: '';
   position: fixed;
@@ -97,7 +96,6 @@ body::before {
   color: var(--text);
 }
 
-/* Bunkobon Running Header (柱 Hashira) */
 .top-header {
   position: sticky;
   top: 0;
@@ -200,10 +198,24 @@ body::before {
   width: 100%;
   max-width: 1060px;
   margin: 0 auto;
-  padding: 2rem 1.5rem 4rem;
+  padding: 2rem 1.5rem 2.5rem;
 }
 
-/* Book Spread Layout with Left Vertical Spine */
+.book-footer {
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 2.25rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
 .book-spread {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);
@@ -257,7 +269,11 @@ body::before {
   }
 
   .app-main {
-    padding: 1.25rem 1rem 5.5rem;
+    padding: 1.25rem 1rem 1.75rem;
+  }
+
+  .book-footer {
+    padding: 1rem 1rem 5.5rem;
   }
 
   .bottom-nav {
@@ -295,7 +311,6 @@ body::before {
   }
 }
 
-/* Editorial Asymmetric Frontispiece & Sheets */
 .frontispiece-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
@@ -334,9 +349,41 @@ body::before {
   padding: 1.75rem 2rem;
 }
 
+.okuzuke-frame {
+  background-color: var(--surface);
+  border: 1.5px solid var(--ink-rule);
+  border-radius: 2px;
+  padding: 1.75rem 2rem;
+}
+
+.okuzuke-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.okuzuke-table th,
+.okuzuke-table td {
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.okuzuke-table th {
+  width: 175px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 @media (max-width: 640px) {
-  .paper-sheet {
+  .paper-sheet,
+  .okuzuke-frame {
     padding: 1.2rem 1.1rem;
+  }
+
+  .okuzuke-table th {
+    width: 115px;
   }
 }
 
@@ -346,7 +393,14 @@ body::before {
   padding: 0.9rem 1.15rem;
 }
 
-/* Table of Contents (目次) & Chapter Index Rows */
+.voice-notice {
+  font-size: 0.8rem;
+  color: var(--danger);
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+}
+
 .toc-list {
   border-top: 1.5px solid var(--ink-rule);
 }
@@ -375,6 +429,14 @@ body::before {
 .toc-numeral.locked {
   color: var(--text-muted);
   opacity: 0.65;
+}
+
+.toc-actions-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  text-align: right;
 }
 
 .split-2 {
@@ -422,6 +484,138 @@ body::before {
   gap: 0.55rem;
 }
 
+.chapter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 0.35rem;
+}
+
+.recall-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.flex-fill {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.sumi-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+
+.inline-icon-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+/* Editorial Rhythm & Spacing Helpers */
+.prose-measure {
+  max-width: 64ch;
+  margin: 0;
+}
+
+.prose-narrow {
+  max-width: 58ch;
+  margin: 0;
+}
+
+.reading-column {
+  max-width: 66ch;
+  padding: 0.35rem 0;
+}
+
+.reading-paragraph {
+  margin: 0;
+  font-size: 1.18rem;
+  text-indent: 1em;
+}
+
+.example-ruby-line {
+  font-size: 1.12rem;
+}
+
+.dict-headword {
+  font-size: 1.14rem;
+}
+
+.bullet-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  max-width: 66ch;
+}
+
+.section-divider-bottom {
+  border-bottom: 1.5px solid var(--ink-rule);
+  padding-bottom: 0.95rem;
+}
+
+.hairline-bottom {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.65rem;
+}
+
+.hairline-top {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+
+.ink-top {
+  border-top: 1px solid var(--ink-rule);
+  padding-top: 1.15rem;
+}
+
+.ruled-list-row {
+  padding: 0.7rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.ruled-compact-row {
+  padding: 0.48rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.pad-y-sm {
+  padding: 0.7rem 0;
+}
+
+.pt-xs {
+  padding-top: 0.28rem;
+}
+
+.mt-xs {
+  margin-top: 0.2rem;
+}
+
+.mr-xs {
+  margin-right: 0.5rem;
+}
+
+.text-sm {
+  font-size: 0.86rem;
+}
+
+.text-xs {
+  font-size: 0.78rem;
+}
+
+.font-semibold {
+  font-weight: 600;
+}
+
+.pre-wrap {
+  white-space: pre-wrap;
+}
+
 /* Editorial Typography */
 .kicker {
   font-family: 'JetBrains Mono', monospace;
@@ -451,6 +645,16 @@ body::before {
   text-wrap: balance;
 }
 
+.title-lesson {
+  margin: 0;
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.26;
+  letter-spacing: -0.015em;
+  font-style: normal;
+}
+
 .title-section {
   margin: 0;
   font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
@@ -469,7 +673,18 @@ body::before {
   font-style: normal;
 }
 
-/* Hanko Vermilion Stamps (判子) replacing mobile-game stars */
+/* Hanko Vermilion Stamps (判子) with subtle ink-press motion */
+@keyframes hanko-press {
+  0% {
+    opacity: 0;
+    transform: scale(1.26) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+
 .hanko-stamp {
   display: inline-flex;
   align-items: center;
@@ -488,6 +703,10 @@ body::before {
   user-select: none;
 }
 
+.hanko-stamp.stamped-animate {
+  animation: hanko-press 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .hanko-stamp.mastered {
   background-color: var(--danger);
   color: var(--surface);
@@ -500,7 +719,6 @@ body::before {
   transform: none;
 }
 
-/* Stamp Attendance Card (出席印) */
 .attendance-strip {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -536,7 +754,6 @@ body::before {
   font-weight: 700;
 }
 
-/* Sharp Rectangular Editorial Buttons & Links */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -618,6 +835,10 @@ body::before {
   white-space: nowrap;
 }
 
+.link-action.danger {
+  color: var(--danger);
+}
+
 .link-action:disabled {
   color: var(--text-muted);
   text-decoration: none;
@@ -635,7 +856,6 @@ kbd {
   color: var(--text-muted);
 }
 
-/* Forms & Ink-Underline Recall Inputs */
 .field {
   display: flex;
   flex-direction: column;
@@ -672,7 +892,6 @@ kbd {
   color: var(--text);
 }
 
-/* Volume Tabs in Roadmap */
 .volume-strip {
   display: flex;
   overflow-x: auto;
@@ -708,7 +927,6 @@ kbd {
   font-weight: 700;
 }
 
-/* Lesson Running Bar & Tango-cho Word Slip */
 .lesson-toolbar {
   position: sticky;
   top: 0;

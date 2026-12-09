@@ -4,6 +4,7 @@ import type { UserProgressState } from '../domain/types';
 
 const PROGRESS_STORAGE_KEY = 'fumimichi_progress_v1';
 const THEME_STORAGE_KEY = 'fumimichi_theme_v1';
+const DIRTY_SYNC_STORAGE_KEY = 'fumimichi_dirty_sync_v1';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -12,6 +13,8 @@ export interface AuthUser {
   email: string;
   displayName: string;
 }
+
+export type SpeechOutcome = 'played' | 'missing_voice' | 'unsupported';
 
 export function loadStoredTheme(): ThemeMode {
   try {
@@ -59,6 +62,26 @@ export function saveLocalProgress(state: UserProgressState): void {
   }
 }
 
+export function isSyncDirty(): boolean {
+  try {
+    return window.localStorage.getItem(DIRTY_SYNC_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setSyncDirty(dirty: boolean): void {
+  try {
+    if (dirty) {
+      window.localStorage.setItem(DIRTY_SYNC_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(DIRTY_SYNC_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore quota error
+  }
+}
+
 export async function apiFetchSession(): Promise<{ user: AuthUser | null; progress?: UserProgressState }> {
   const res = await fetch('/api/auth/me', { credentials: 'include' });
   if (!res.ok) {
@@ -79,7 +102,7 @@ export async function apiAuthSubmit(
   });
   const data = (await res.json()) as { user?: AuthUser; progress?: UserProgressState; error?: string };
   if (!res.ok || !data.user || !data.progress) {
-    throw new Error(data.error ?? 'Xác thực không thành công.');
+    throw new Error(data.error ?? 'Xác thực chưa thành công.');
   }
   return { user: data.user, progress: data.progress };
 }
@@ -102,16 +125,43 @@ export async function apiSyncProgress(progress: UserProgressState): Promise<User
   return data.progress;
 }
 
-export function speakJapanese(text: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+export function speakJapanese(text: string, audioUrl?: string): SpeechOutcome {
+  if (typeof window === 'undefined') return 'unsupported';
+
+  if (audioUrl) {
+    try {
+      const audio = new Audio(audioUrl);
+      void audio.play();
+      return 'played';
+    } catch {
+      // Fall back to SpeechSynthesis
+    }
+  }
+
+  if (!('speechSynthesis' in window)) {
+    return 'unsupported';
+  }
+
   try {
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
+    const voices = synth.getVoices();
+    const jaVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ja'));
+
+    if (voices.length > 0 && !jaVoice) {
+      return 'missing_voice';
+    }
+
+    synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ja-JP';
+    if (jaVoice) {
+      utterance.voice = jaVoice;
+    }
     utterance.rate = 0.92;
-    window.speechSynthesis.speak(utterance);
+    synth.speak(utterance);
+    return 'played';
   } catch {
-    // Speech synthesis not supported on device
+    return 'unsupported';
   }
 }
 

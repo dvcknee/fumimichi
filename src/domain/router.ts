@@ -1,0 +1,101 @@
+import { LEVEL_ORDER, type LevelId } from './types';
+
+export type PlacementLevelId = Exclude<LevelId, 'kana'>;
+
+export type AppRoute =
+  | { view: 'home' }
+  | { view: 'roadmap'; level: LevelId }
+  | { view: 'lesson'; lessonId: string; mode: 'learn' | 'quiz'; tier: 1 | 2 | 3 }
+  | { view: 'placement'; level: PlacementLevelId }
+  | { view: 'review' }
+  | { view: 'notebook' }
+  | { view: 'colophon' }
+  | { view: 'not_found'; rawPath: string };
+
+const PLACEMENT_LEVELS: readonly PlacementLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'] as const;
+const SAFE_LESSON_SLUG = /^[a-z0-9-]{2,48}$/;
+
+function isLevelId(val: string): val is LevelId {
+  return (LEVEL_ORDER as readonly string[]).includes(val);
+}
+
+function isPlacementLevelId(val: string): val is PlacementLevelId {
+  return (PLACEMENT_LEVELS as readonly string[]).includes(val);
+}
+
+export function parseAppRoute(pathname: string): AppRoute {
+  const clean = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  if (clean === '/') {
+    return { view: 'home' };
+  }
+
+  const parts = clean.slice(1).split('/');
+
+  if (parts[0] === 'roadmap') {
+    if (parts.length === 1) {
+      return { view: 'roadmap', level: 'kana' };
+    }
+    if (parts.length === 2 && isLevelId(parts[1])) {
+      return { view: 'roadmap', level: parts[1] };
+    }
+    return { view: 'not_found', rawPath: clean };
+  }
+
+  if (parts[0] === 'lesson') {
+    const lessonId = parts[1] ?? '';
+    if (!SAFE_LESSON_SLUG.test(lessonId)) {
+      return { view: 'not_found', rawPath: clean };
+    }
+    if (parts.length === 2) {
+      return { view: 'lesson', lessonId, mode: 'learn', tier: 1 };
+    }
+    if (parts.length === 3 && parts[2] === 'quiz') {
+      return { view: 'lesson', lessonId, mode: 'quiz', tier: 1 };
+    }
+    if (parts.length === 4 && parts[2] === 'quiz' && (parts[3] === '1' || parts[3] === '2' || parts[3] === '3')) {
+      return { view: 'lesson', lessonId, mode: 'quiz', tier: Number(parts[3]) as 1 | 2 | 3 };
+    }
+    return { view: 'not_found', rawPath: clean };
+  }
+
+  if (parts[0] === 'placement' && parts.length === 2 && isPlacementLevelId(parts[1])) {
+    return { view: 'placement', level: parts[1] };
+  }
+
+  if (parts.length === 1 && parts[0] === 'review') {
+    return { view: 'review' };
+  }
+
+  if (parts.length === 1 && parts[0] === 'notebook') {
+    return { view: 'notebook' };
+  }
+
+  if (parts.length === 1 && parts[0] === 'colophon') {
+    return { view: 'colophon' };
+  }
+
+  return { view: 'not_found', rawPath: clean };
+}
+
+export function formatAppRoute(route: AppRoute): string {
+  switch (route.view) {
+    case 'home':
+      return '/';
+    case 'roadmap':
+      return `/roadmap/${route.level}`;
+    case 'lesson':
+      return route.mode === 'quiz'
+        ? `/lesson/${route.lessonId}/quiz/${route.tier}`
+        : `/lesson/${route.lessonId}`;
+    case 'placement':
+      return `/placement/${route.level}`;
+    case 'review':
+      return '/review';
+    case 'notebook':
+      return '/notebook';
+    case 'colophon':
+      return '/colophon';
+    case 'not_found':
+      return route.rawPath || '/';
+  }
+}

@@ -138,11 +138,19 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     return null;
   }
 
+  if (
+    obj.deletedCardIds !== undefined &&
+    (typeof obj.deletedCardIds !== 'object' || obj.deletedCardIds === null || Array.isArray(obj.deletedCardIds))
+  ) {
+    return null;
+  }
+
   // Reject excessive collection counts
   const starEntries = Object.entries(obj.lessonStars as Record<string, unknown>);
   const srsEntries = Object.entries(obj.srsDeck as Record<string, unknown>);
   const noteEntries = Object.entries(obj.notes as Record<string, unknown>);
   const placementEntries = Object.entries(obj.placementPassed as Record<string, unknown>);
+  const deletedEntries = Object.entries((obj.deletedCardIds as Record<string, unknown> | undefined) ?? {});
 
   if (
     starEntries.length > 500 ||
@@ -150,7 +158,8 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     obj.customCards.length > 1000 ||
     noteEntries.length > 200 ||
     obj.studyDays.length > 1500 ||
-    placementEntries.length > 10
+    placementEntries.length > 10 ||
+    deletedEntries.length > 2000
   ) {
     return null;
   }
@@ -250,6 +259,13 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     });
   }
 
+  // 5b. Reconstruct deletedCardIds tombstones
+  const deletedCardIds: Record<string, string> = {};
+  for (const [key, rawTs] of deletedEntries) {
+    if (!isSafeMapKey(key, 80) || !isSafeIsoTimestamp(rawTs)) return null;
+    deletedCardIds[key] = rawTs;
+  }
+
   // 6. Reconstruct notes (strict 4000-char cap per note against DB bloat)
   const notes: Record<string, NoteRecord> = {};
   for (const [key, rawNote] of noteEntries) {
@@ -277,6 +293,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     placementPassed,
     srsDeck,
     customCards,
+    deletedCardIds,
     notes,
     studyDays: Array.from(studyDaySet).sort(),
     lastLessonId: obj.lastLessonId as string | null,

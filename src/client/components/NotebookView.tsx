@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ALL_LESSONS, getCourseDictionary } from '../../content/index';
 import { romajiToHiragana } from '../../domain/romaji';
 import type { UserProgressState } from '../../domain/types';
@@ -11,13 +11,27 @@ interface NotebookViewProps {
     cardId: string,
     customPayload?: { headword: string; reading: string; meaningVi: string; examplePlain: string }
   ) => void;
+  onDeleteCard: (cardId: string) => void;
   onSaveNote: (noteKey: string, text: string) => void;
 }
 
-export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookViewProps) {
+const PAGE_SIZE = 40;
+
+export function NotebookView({
+  progress,
+  onBookmarkCard,
+  onDeleteCard,
+  onSaveNote,
+}: NotebookViewProps) {
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [voiceMissing, setVoiceMissing] = useState(false);
   const [generalNote, setGeneralNote] = useState(progress.notes['general']?.text ?? '');
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, levelFilter]);
 
   const allEntries = useMemo(() => getCourseDictionary(), []);
 
@@ -38,6 +52,10 @@ export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookV
     });
   }, [allEntries, query, levelFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const visibleEntries = filteredEntries.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   const lessonNotesList = Object.entries(progress.notes)
     .filter(([key, val]) => key !== 'general' && val.text.trim().length > 0)
     .map(([key, val]) => {
@@ -49,6 +67,12 @@ export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookV
       };
     });
 
+  function playAudio(text: string) {
+    if (speakJapanese(text) === 'missing_voice') {
+      setVoiceMissing(true);
+    }
+  }
+
   return (
     <div className="book-spread">
       <aside className="book-spine" aria-hidden="true">
@@ -58,17 +82,25 @@ export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookV
 
       <div className="stack-xl">
         <section className="stack-lg">
-          <header
-            className="row-between"
-            style={{ borderBottom: '1.5px solid var(--ink-rule)', paddingBottom: '0.9rem' }}
-          >
+          <header className="row-between section-divider-bottom">
             <div>
               <span className="kicker">索引 · BẢNG CHỈ MỤC TỪ VỰNG TOÀN KHÓA</span>
-              <h1 className="title-section" style={{ marginTop: '0.2rem' }}>
+              <h1 className="title-section mt-xs">
                 Tra cứu chữ Hán & thuật ngữ ({filteredEntries.length} mục)
               </h1>
             </div>
+            {totalPages > 1 && (
+              <span className="mono-folio kicker">
+                TRANG {safePage} / {totalPages}
+              </span>
+            )}
           </header>
+
+          {voiceMissing && (
+            <div className="voice-notice">
+              Hệ điều hành hiện chưa cài gói giọng tiếng Nhật (ja-JP). Hãy cài gói ngôn ngữ Japanese để nghe phát âm.
+            </div>
+          )}
 
           <div className="split-2">
             <div className="field">
@@ -102,20 +134,20 @@ export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookV
           </div>
 
           <div className="toc-list">
-            {filteredEntries.map((item) => {
+            {visibleEntries.map((item) => {
               const saved = Boolean(progress.srsDeck[item.id]);
               return (
                 <div key={item.id} className="toc-row">
-                  <div className="mono-folio kicker" style={{ paddingTop: '0.2rem' }}>
+                  <div className="mono-folio kicker pt-xs">
                     {item.level}
                   </div>
                   <div className="stack-sm">
                     <div>
-                      <strong className="jp-serif" style={{ fontSize: '1.15rem' }}>{item.headword}</strong>{' '}
+                      <strong className="jp-serif dict-headword">{item.headword}</strong>{' '}
                       <span className="text-muted jp-sans">({item.reading})</span> ·{' '}
                       <strong>{item.meaningVi}</strong>
                     </div>
-                    <div className="text-muted jp-serif" style={{ fontSize: '0.88rem' }}>
+                    <div className="text-muted jp-serif text-sm">
                       {item.examplePlain} <span className="kicker">({item.lessonTitle})</span>
                     </div>
                   </div>
@@ -123,29 +155,63 @@ export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookV
                     <button
                       type="button"
                       className="btn btn-sm"
-                      onClick={() => speakJapanese(item.headword)}
+                      onClick={() => playAudio(item.headword)}
                     >
                       <IconVolume size={13} />
                     </button>
-                    <button
-                      type="button"
-                      className="link-action"
-                      onClick={() =>
-                        onBookmarkCard(item.id, {
-                          headword: item.headword,
-                          reading: item.reading,
-                          meaningVi: item.meaningVi,
-                          examplePlain: item.examplePlain,
-                        })
-                      }
-                    >
-                      {saved ? 'Đã kẹp' : '+ Kẹp Sổ ôn'}
-                    </button>
+                    {saved ? (
+                      <button
+                        type="button"
+                        className="link-action danger"
+                        onClick={() => onDeleteCard(item.id)}
+                      >
+                        Bỏ kẹp
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="link-action"
+                        onClick={() =>
+                          onBookmarkCard(item.id, {
+                            headword: item.headword,
+                            reading: item.reading,
+                            meaningVi: item.meaningVi,
+                            examplePlain: item.examplePlain,
+                          })
+                        }
+                      >
+                        + Kẹp Sổ ôn
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
+
+          {totalPages > 1 && (
+            <div className="row-between">
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                ← Trang trước
+              </button>
+              <span className="mono-folio text-xs text-muted">
+                Trang {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Trang sau →
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="paper-sheet stack-md">
@@ -166,15 +232,20 @@ export function NotebookView({ progress, onBookmarkCard, onSaveNote }: NotebookV
           </div>
 
           {lessonNotesList.length > 0 && (
-            <div className="toc-list" style={{ marginTop: '0.5rem' }}>
+            <div className="toc-list">
               {lessonNotesList.map((n) => (
-                <div
-                  key={n.key}
-                  className="stack-sm"
-                  style={{ padding: '0.75rem 0', borderBottom: '1px solid var(--border)' }}
-                >
-                  <div className="title-item">{n.title}</div>
-                  <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.88rem' }}>{n.text}</div>
+                <div key={n.key} className="stack-sm ruled-list-row">
+                  <div className="row-between">
+                    <div className="title-item">{n.title}</div>
+                    <button
+                      type="button"
+                      className="link-action danger"
+                      onClick={() => onSaveNote(n.key, '')}
+                    >
+                      Xóa ghi chú
+                    </button>
+                  </div>
+                  <div className="pre-wrap text-sm">{n.text}</div>
                 </div>
               ))}
             </div>

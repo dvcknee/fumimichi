@@ -14,6 +14,7 @@ interface LessonPlayerProps {
   initialTier: 1 | 2 | 3;
   zenMode: boolean;
   progress: UserProgressState;
+  onModeChange: (mode: 'learn' | 'quiz', tier: 1 | 2 | 3) => void;
   onToggleZen: () => void;
   onExit: () => void;
   onBookmarkCard: (
@@ -39,6 +40,7 @@ export function LessonPlayer({
   initialTier,
   zenMode,
   progress,
+  onModeChange,
   onToggleZen,
   onExit,
   onBookmarkCard,
@@ -54,6 +56,7 @@ export function LessonPlayer({
   const [furiganaOn, setFuriganaOn] = useState<boolean>(levelMeta.defaultFurigana);
   const [notebookOpen, setNotebookOpen] = useState<boolean>(false);
   const [dictQuery, setDictQuery] = useState<string>('');
+  const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
 
   const [cardIndex, setCardIndex] = useState<number>(0);
   const [flipped, setFlipped] = useState<boolean>(false);
@@ -68,6 +71,13 @@ export function LessonPlayer({
 
   const noteKey = lesson ? lesson.id : placementTest ? `placement-${placementTest.level}` : 'general';
   const [noteDraft, setNoteDraft] = useState<string>(progress.notes[noteKey]?.text ?? '');
+
+  function playAudio(text: string) {
+    const res = speakJapanese(text);
+    if (res === 'missing_voice') {
+      setVoiceMissing(true);
+    }
+  }
 
   useEffect(() => {
     setFuriganaOn(levelMeta.defaultFurigana);
@@ -94,7 +104,7 @@ export function LessonPlayer({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'a' || e.key === 'A') {
         e.preventDefault();
-        speakJapanese(currentCard.headword);
+        playAudio(currentCard.headword);
       } else if (e.key === ' ') {
         e.preventDefault();
         setFlipped(true);
@@ -107,6 +117,11 @@ export function LessonPlayer({
   const questions = placementTest ? placementTest.questions : lesson?.quiz ?? [];
   const currentQuestion = questions[qIndex];
 
+  function switchToLearn() {
+    setMode('learn');
+    onModeChange('learn', quizTier);
+  }
+
   function startQuizDirectly(tier: 1 | 2 | 3) {
     setQuizTier(tier);
     setMode('quiz');
@@ -114,6 +129,7 @@ export function LessonPlayer({
     setSelectedOption(null);
     setCorrectCount(0);
     setQuizFinished(false);
+    onModeChange('quiz', tier);
   }
 
   function handleCheckRecall(e: FormEvent) {
@@ -191,8 +207,8 @@ export function LessonPlayer({
 
       <div className="stack-lg">
         <header className="lesson-toolbar" aria-label="Thanh điều khiển trang sách">
-          <div className="row-wrap" style={{ gap: '0.9rem' }}>
-            <button type="button" className="link-action" onClick={onExit}>
+          <div className="row-wrap">
+            <button type="button" className="link-action mr-xs" onClick={onExit}>
               ← Mục lục quyển
             </button>
             {lesson && (
@@ -200,7 +216,7 @@ export function LessonPlayer({
                 <button
                   type="button"
                   className={`btn btn-sm ${mode === 'learn' ? 'btn-soft' : ''}`}
-                  onClick={() => setMode('learn')}
+                  onClick={switchToLearn}
                 >
                   Trang học
                 </button>
@@ -240,6 +256,12 @@ export function LessonPlayer({
           </div>
         </header>
 
+        {voiceMissing && (
+          <div className="voice-notice">
+            Trình duyệt hoặc hệ điều hành trên máy hiện chưa cài gói giọng đọc tiếng Nhật (ja-JP). Bạn có thể cài thêm gói ngôn ngữ Japanese trong Cài đặt Windows/macOS để nghe phát âm trực tiếp.
+          </div>
+        )}
+
         {notebookOpen && (
           <aside className="paper-sheet stack-md" aria-label="Sổ tay tra nhanh và ghi chú lề sách">
             <div className="split-2">
@@ -257,11 +279,7 @@ export function LessonPlayer({
                 {dictionaryMatches.length > 0 && (
                   <div className="toc-list">
                     {dictionaryMatches.map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="row-between"
-                        style={{ padding: '0.45rem 0', borderBottom: '1px solid var(--border)', fontSize: '0.86rem' }}
-                      >
+                      <div key={entry.id} className="row-between ruled-compact-row">
                         <div>
                           <strong className="jp-serif">{entry.headword}</strong>{' '}
                           <span className="text-muted">({entry.reading})</span> · {entry.meaningVi}
@@ -294,23 +312,23 @@ export function LessonPlayer({
 
         {mode === 'learn' && lesson && currentCard && (
           <section className="paper-sheet stack-lg">
-            <div className="row-between" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.65rem' }}>
+            <div className="row-between hairline-bottom">
               <div className="row-wrap">
                 <span className="rubric-tag">{currentCard.pos}</span>
-                <span className="text-muted" style={{ fontSize: '0.84rem' }}>{lesson.title}</span>
+                <span className="text-muted text-sm">{lesson.title}</span>
               </div>
               <span className="mono-folio kicker">
                 THẺ {String(cardIndex + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
               </span>
             </div>
 
-            <div className="row-between" style={{ padding: '0.75rem 0' }}>
+            <div className="row-between pad-y-sm">
               <div className="tango-headword">{currentCard.headword}</div>
               <div className="row-wrap">
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => speakJapanese(currentCard.headword)}
+                  onClick={() => playAudio(currentCard.headword)}
                 >
                   <IconVolume size={14} /> Phát âm <kbd>A</kbd>
                 </button>
@@ -325,11 +343,8 @@ export function LessonPlayer({
             </div>
 
             {!flipped ? (
-              <div
-                className="row-between"
-                style={{ borderTop: '1px solid var(--border)', paddingTop: '1.1rem' }}
-              >
-                <span className="text-muted" style={{ fontSize: '0.9rem' }}>
+              <div className="row-between hairline-top">
+                <span className="text-muted text-sm">
                   Nhẩm lại âm đọc và nghĩa tiếng Việt trong đầu trước khi mở mặt sau thẻ từ.
                 </span>
                 <button
@@ -341,11 +356,11 @@ export function LessonPlayer({
                 </button>
               </div>
             ) : (
-              <div className="stack-lg" style={{ borderTop: '1px solid var(--border)', paddingTop: '1.1rem' }}>
+              <div className="stack-lg hairline-top">
                 <div className="stack-sm">
                   <div className="title-section">{currentCard.meaningVi}</div>
                   {currentCard.note && (
-                    <div className="text-muted" style={{ fontSize: '0.88rem' }}>
+                    <div className="text-muted text-sm">
                       {currentCard.note}
                     </div>
                   )}
@@ -356,8 +371,8 @@ export function LessonPlayer({
                     <label htmlFor="lesson-recall-input">
                       Gõ lại cách đọc bằng Hiragana hoặc Romaji trên dòng kẻ mực
                     </label>
-                    <div className="row-wrap" style={{ alignItems: 'flex-end', gap: '1rem' }}>
-                      <div style={{ flex: 1, minWidth: '200px' }}>
+                    <div className="recall-input-row">
+                      <div className="flex-fill">
                         <input
                           id="lesson-recall-input"
                           className="ink-input jp-sans"
@@ -376,17 +391,14 @@ export function LessonPlayer({
                     </div>
                   </div>
                   {liveHiraganaPreview && (
-                    <div className="text-muted jp-sans" style={{ fontSize: '0.82rem' }}>
+                    <div className="text-muted jp-sans text-xs">
                       Hiragana nhận diện: <strong>{liveHiraganaPreview}</strong>
                     </div>
                   )}
                 </form>
 
                 {recallChecked && (
-                  <div
-                    className={recallChecked.correct ? 'text-success' : 'text-danger'}
-                    style={{ fontSize: '0.92rem', fontWeight: 600 }}
-                  >
+                  <div className={`font-semibold ${recallChecked.correct ? 'text-success' : 'text-danger'}`}>
                     {recallChecked.correct
                       ? `Chính xác: ${currentCard.reading} (${currentCard.romaji})`
                       : `Âm đọc chuẩn: ${recallChecked.expected} (${currentCard.romaji})`}
@@ -395,23 +407,23 @@ export function LessonPlayer({
 
                 <div className="ruled-callout stack-sm">
                   <div className="row-between">
-                    <div className="jp-serif jp-ruby" style={{ fontSize: '1.1rem' }}>
+                    <div className="jp-serif jp-ruby example-ruby-line">
                       <RubyText markup={currentCard.exampleRubyHtml} />
                     </div>
                     <button
                       type="button"
                       className="btn btn-sm"
-                      onClick={() => speakJapanese(currentCard.examplePlain)}
+                      onClick={() => playAudio(currentCard.examplePlain)}
                     >
                       <IconVolume size={13} /> Câu mẫu
                     </button>
                   </div>
-                  <div className="text-muted" style={{ fontSize: '0.88rem' }}>
+                  <div className="text-muted text-sm">
                     {currentCard.exampleVi}
                   </div>
                 </div>
 
-                <div className="row-between" style={{ paddingTop: '0.25rem' }}>
+                <div className="row-between pt-xs">
                   <div>
                     {cardIndex > 0 && (
                       <button
@@ -444,10 +456,10 @@ export function LessonPlayer({
 
         {mode === 'learn' && lesson && lesson.grammar && (
           <article className="paper-sheet stack-xl">
-            <header className="stack-sm" style={{ borderBottom: '1.5px solid var(--ink-rule)', paddingBottom: '1rem' }}>
+            <header className="stack-sm section-divider-bottom">
               <span className="kicker">文法解説 · CHUYÊN ĐỀ NGỮ PHÁP</span>
-              <h1 className="title-display" style={{ fontSize: '1.75rem' }}>{lesson.title}</h1>
-              <p className="text-muted" style={{ margin: 0, maxWidth: '66ch' }}>
+              <h1 className="title-lesson">{lesson.title}</h1>
+              <p className="text-muted prose-measure">
                 {lesson.grammar.coreMeaning}
               </p>
             </header>
@@ -456,11 +468,7 @@ export function LessonPlayer({
               <h2 className="title-item">一、 Quy tắc kết hợp</h2>
               <div className="toc-list">
                 {lesson.grammar.structure.map((rule) => (
-                  <div
-                    key={rule}
-                    className="jp-sans"
-                    style={{ padding: '0.7rem 0.25rem', borderBottom: '1px solid var(--border)', fontWeight: 600 }}
-                  >
+                  <div key={rule} className="jp-sans ruled-list-row font-semibold">
                     {rule}
                   </div>
                 ))}
@@ -473,19 +481,19 @@ export function LessonPlayer({
                 {lesson.grammar.examples.map((ex) => (
                   <div key={ex.plainJp} className="ruled-callout stack-sm">
                     <div className="row-between">
-                      <div className="jp-serif jp-ruby" style={{ fontSize: '1.15rem' }}>
+                      <div className="jp-serif jp-ruby example-ruby-line">
                         <RubyText markup={ex.rubyHtml} />
                       </div>
                       <button
                         type="button"
                         className="btn btn-sm"
-                        onClick={() => speakJapanese(ex.plainJp)}
+                        onClick={() => playAudio(ex.plainJp)}
                       >
                         <IconVolume size={13} /> Nghe
                       </button>
                     </div>
-                    <div style={{ fontWeight: 600 }}>{ex.vi}</div>
-                    <div className="text-muted" style={{ fontSize: '0.86rem' }}>
+                    <div className="font-semibold">{ex.vi}</div>
+                    <div className="text-muted text-sm">
                       Chú giải: {ex.analysis}
                     </div>
                   </div>
@@ -495,20 +503,17 @@ export function LessonPlayer({
 
             <section className="stack-sm">
               <h2 className="title-item">三、 Lỗi sai thường gặp</h2>
-              <ul style={{ margin: 0, paddingLeft: '1.25rem', maxWidth: '66ch' }} className="stack-sm">
+              <ul className="bullet-list stack-sm">
                 {lesson.grammar.commonMistakes.map((m) => (
-                  <li key={m} style={{ fontSize: '0.92rem' }}>{m}</li>
+                  <li key={m}>{m}</li>
                 ))}
               </ul>
             </section>
 
-            <footer
-              className="row-between"
-              style={{ borderTop: '1px solid var(--ink-rule)', paddingTop: '1.15rem' }}
-            >
+            <footer className="row-between ink-top">
               <div>
                 <div className="title-item">Chuyển sang phần khảo thí</div>
-                <div className="text-muted" style={{ fontSize: '0.84rem' }}>
+                <div className="text-muted text-sm">
                   Vào thẳng Câu hỏi 01 để đóng dấu hoàn thành bài học này.
                 </div>
               </div>
@@ -526,21 +531,17 @@ export function LessonPlayer({
 
         {mode === 'learn' && lesson && lesson.reading && (
           <article className="paper-sheet stack-xl">
-            <header className="stack-sm" style={{ borderBottom: '1.5px solid var(--ink-rule)', paddingBottom: '1rem' }}>
+            <header className="stack-sm section-divider-bottom">
               <span className="kicker">読解本文 · TRANG ĐỌC HIỂU NGUYÊN BẢN</span>
-              <h1 className="title-display" style={{ fontSize: '1.75rem' }}>{lesson.reading.title}</h1>
-              <p className="text-muted" style={{ margin: 0, fontSize: '0.88rem', maxWidth: '66ch' }}>
+              <h1 className="title-lesson">{lesson.reading.title}</h1>
+              <p className="text-muted prose-measure text-sm">
                 {lesson.reading.contextNote}
               </p>
             </header>
 
-            <div className="stack-lg" style={{ maxWidth: '66ch', padding: '0.35rem 0' }}>
+            <div className="stack-lg reading-column">
               {lesson.reading.paragraphsRubyHtml.map((para, idx) => (
-                <p
-                  key={idx}
-                  className="jp-serif jp-ruby"
-                  style={{ margin: 0, fontSize: '1.18rem', textIndent: '1em' }}
-                >
+                <p key={idx} className="jp-serif jp-ruby reading-paragraph">
                   <RubyText markup={para} />
                 </p>
               ))}
@@ -553,20 +554,16 @@ export function LessonPlayer({
                   const customId = `${lesson.id}-${kt.term}`;
                   const saved = Boolean(progress.srsDeck[customId]);
                   return (
-                    <div
-                      key={kt.term}
-                      className="row-between"
-                      style={{ padding: '0.7rem 0.25rem', borderBottom: '1px solid var(--border)' }}
-                    >
+                    <div key={kt.term} className="row-between ruled-list-row">
                       <div>
-                        <strong className="jp-serif" style={{ fontSize: '1.08rem' }}>{kt.term}</strong>{' '}
+                        <strong className="jp-serif dict-headword">{kt.term}</strong>{' '}
                         <span className="text-muted jp-sans">({kt.reading})</span> · {kt.meaningVi}
                       </div>
                       <div className="row-wrap">
                         <button
                           type="button"
                           className="btn btn-sm"
-                          onClick={() => speakJapanese(kt.term)}
+                          onClick={() => playAudio(kt.term)}
                         >
                           <IconVolume size={13} />
                         </button>
@@ -591,13 +588,10 @@ export function LessonPlayer({
               </div>
             </section>
 
-            <footer
-              className="row-between"
-              style={{ borderTop: '1px solid var(--ink-rule)', paddingTop: '1.15rem' }}
-            >
+            <footer className="row-between ink-top">
               <div>
                 <div className="title-item">Khảo thí đọc hiểu văn bản</div>
-                <div className="text-muted" style={{ fontSize: '0.84rem' }}>
+                <div className="text-muted text-sm">
                   Đối chiếu luận điểm và chi tiết thông tin vừa đọc.
                 </div>
               </div>
@@ -610,7 +604,7 @@ export function LessonPlayer({
 
         {mode === 'quiz' && !quizFinished && currentQuestion && (
           <section className="paper-sheet stack-lg">
-            <div className="row-between" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.65rem' }}>
+            <div className="row-between hairline-bottom">
               <div className="row-wrap">
                 <span className="rubric-tag">
                   {placementTest
@@ -640,7 +634,7 @@ export function LessonPlayer({
                     disabled={selectedOption !== null}
                     onClick={() => handleSelectQuizOption(idx)}
                   >
-                    <strong className="mono-folio" style={{ marginRight: '0.5rem' }}>
+                    <strong className="mono-folio mr-xs">
                       {String.fromCharCode(65 + idx)}.
                     </strong>
                     {opt}
@@ -654,8 +648,8 @@ export function LessonPlayer({
                 <strong className={selectedOption === currentQuestion.correctIndex ? 'text-success' : 'text-danger'}>
                   {selectedOption === currentQuestion.correctIndex ? 'Chính xác' : 'Chưa chính xác'}
                 </strong>
-                <p style={{ margin: 0, fontSize: '0.9rem' }}>{currentQuestion.explanation}</p>
-                <div className="row-between" style={{ paddingTop: '0.3rem' }}>
+                <p className="prose-measure text-sm">{currentQuestion.explanation}</p>
+                <div className="row-between pt-xs">
                   <span />
                   <button type="button" className="btn btn-primary" onClick={handleNextQuestion}>
                     {qIndex + 1 < questions.length ? 'Câu tiếp theo →' : 'Tổng kết kết quả'}
@@ -679,13 +673,13 @@ export function LessonPlayer({
                       <h2 className="title-section">
                         Đúng {correctCount} / {questions.length} câu ({scorePercent}%)
                       </h2>
-                      <p className="text-muted" style={{ margin: 0, maxWidth: '58ch' }}>
+                      <p className="text-muted prose-narrow">
                         {passed
                           ? `Đã mở khóa toàn bộ quyển ${placementTest.level.toUpperCase()} và ghi nhận điểm thưởng vào Nhành mực tích lũy.`
                           : `Cần đạt từ ${placementTest.passThresholdPercent}% để mở khóa vượt cấp. Bạn có thể đọc lại lời giải và thử sức lại.`}
                       </p>
                     </div>
-                    <HankoSeal stars={passed ? 3 : 0} />
+                    <HankoSeal stars={passed ? 3 : 0} animate={passed} />
                   </div>
                 );
               }
@@ -697,18 +691,18 @@ export function LessonPlayer({
                     <h2 className="title-section">
                       Đúng {correctCount} / {questions.length} câu ({evalRes.scorePercent}%)
                     </h2>
-                    <p className="text-muted" style={{ margin: 0, maxWidth: '58ch' }}>
+                    <p className="text-muted prose-narrow">
                       {evalRes.passed
                         ? 'Bài học đã được đóng ấn đỏ vào mục lục quyển và điểm danh ngày học hôm nay.'
                         : 'Chưa đủ tỷ lệ yêu cầu của bậc ấn này. Hãy ôn lại trang bài học hoặc khảo thí lại.'}
                     </p>
                   </div>
-                  <HankoSeal stars={evalRes.earnedStars} />
+                  <HankoSeal stars={evalRes.earnedStars} animate={evalRes.passed} />
                 </div>
               );
             })()}
 
-            <div className="row-wrap" style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+            <div className="row-wrap hairline-top">
               <button type="button" className="btn btn-primary" onClick={onExit}>
                 Về mục lục quyển
               </button>

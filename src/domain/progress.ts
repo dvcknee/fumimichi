@@ -35,6 +35,7 @@ export function createEmptyProgress(nowIso: string): UserProgressState {
     placementPassed: {},
     srsDeck: {},
     customCards: [],
+    deletedCardIds: {},
     notes: {},
     studyDays: [],
     lastLessonId: null,
@@ -218,16 +219,43 @@ export function mergeProgressStates(
     }
   }
 
-  const srsDeck: UserProgressState['srsDeck'] = { ...remote.srsDeck };
+  const deletedCardIds: Record<string, string> = { ...(remote.deletedCardIds ?? {}) };
+  for (const [cardId, locDelAt] of Object.entries(local.deletedCardIds ?? {})) {
+    const remDelAt = deletedCardIds[cardId];
+    if (!remDelAt || Date.parse(locDelAt) > Date.parse(remDelAt)) {
+      deletedCardIds[cardId] = locDelAt;
+    }
+  }
+
+  const srsDeck: UserProgressState['srsDeck'] = {};
+  for (const [cardId, remCard] of Object.entries(remote.srsDeck)) {
+    const delAt = deletedCardIds[cardId];
+    if (!delAt || Date.parse(remCard.lastReviewedAt) > Date.parse(delAt)) {
+      srsDeck[cardId] = remCard;
+    }
+  }
   for (const [cardId, locCard] of Object.entries(local.srsDeck)) {
+    const delAt = deletedCardIds[cardId];
+    if (delAt && Date.parse(locCard.lastReviewedAt) <= Date.parse(delAt)) {
+      continue;
+    }
     const remCard = srsDeck[cardId];
     if (!remCard || Date.parse(locCard.lastReviewedAt) > Date.parse(remCard.lastReviewedAt)) {
       srsDeck[cardId] = locCard;
     }
   }
 
+  // Clear tombstones for cards that were actively re-added after deletion
+  for (const activeId of Object.keys(srsDeck)) {
+    delete deletedCardIds[activeId];
+  }
+
   const customMap = new Map<string, CustomSrsCard>();
   for (const card of [...remote.customCards, ...local.customCards]) {
+    const delAt = deletedCardIds[card.id];
+    if (delAt && Date.parse(card.createdAt) <= Date.parse(delAt)) {
+      continue;
+    }
     customMap.set(card.id, card);
   }
 
@@ -251,9 +279,30 @@ export function mergeProgressStates(
     placementPassed,
     srsDeck,
     customCards: Array.from(customMap.values()),
+    deletedCardIds,
     notes,
     studyDays,
     lastLessonId,
+    updatedAt: nowIso,
+  };
+}
+
+export function deleteCardFromProgress(
+  state: UserProgressState,
+  cardId: string,
+  nowIso: string
+): UserProgressState {
+  const nextDeck = { ...state.srsDeck };
+  delete nextDeck[cardId];
+  const nextCustom = state.customCards.filter((c) => c.id !== cardId);
+  return {
+    ...state,
+    srsDeck: nextDeck,
+    customCards: nextCustom,
+    deletedCardIds: {
+      ...(state.deletedCardIds ?? {}),
+      [cardId]: nowIso,
+    },
     updatedAt: nowIso,
   };
 }

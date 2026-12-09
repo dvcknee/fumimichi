@@ -129,6 +129,7 @@ export interface UserProgressState {
   placementPassed: Record<string, PlacementPassRecord>;
   srsDeck: Record<string, SrsCardState>;
   customCards: CustomSrsCard[];
+  deletedCardIds?: Record<string, string>;
   notes: Record<string, NoteRecord>;
   studyDays: string[];
   lastLessonId: string | null;

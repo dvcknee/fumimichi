@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALL_LESSONS } from '../content/index';
-import { mergeProgressStates, recomputeLevelUnlocks } from '../domain/progress';
+import { ALL_LESSONS, CURRICULUM_BUNDLE } from '../content/index';
+import {
+  deleteCardFromProgress,
+  isLessonUnlocked,
+  mergeProgressStates,
+  recomputeLevelUnlocks,
+} from '../domain/progress';
+import { formatAppRoute, parseAppRoute, type AppRoute } from '../domain/router';
 import { createInitialSrsCard, getDueSrsCards, scheduleSrsReview } from '../domain/srs';
 import type {
   CustomSrsCard,
@@ -10,6 +16,7 @@ import type {
   UserProgressState,
 } from '../domain/types';
 import { AuthModal } from './components/AuthModal';
+import { ColophonView } from './components/ColophonView';
 import { HomeView } from './components/HomeView';
 import {
   IconBook,
@@ -27,15 +34,15 @@ import {
   apiFetchSession,
   apiSyncProgress,
   getTodayYmd,
+  isSyncDirty,
   loadLocalProgress,
   loadStoredTheme,
   saveLocalProgress,
   saveStoredTheme,
+  setSyncDirty,
   type AuthUser,
   type ThemeMode,
 } from './storage';
-
-type PrimaryTab = 'home' | 'roadmap' | 'review' | 'notebook';
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
@@ -44,20 +51,56 @@ export function App() {
   const [syncStatus, setSyncStatus] = useState<string>('Bản lưu cục bộ trên máy');
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
 
-  const [tab, setTab] = useState<PrimaryTab>('home');
-  const [selectedLevel, setSelectedLevel] = useState<LevelId>('kana');
-  const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
-  const [activePlacement, setActivePlacement] = useState<PlacementTest | null>(null);
-  const [lessonMode, setLessonMode] = useState<'learn' | 'quiz'>('learn');
-  const [lessonTier, setLessonTier] = useState<1 | 2 | 3>(1);
+  const [route, setRoute] = useState<AppRoute>(() =>
+    parseAppRoute(typeof window !== 'undefined' ? window.location.pathname : '/')
+  );
+  const [lastRoadmapLevel, setLastRoadmapLevel] = useState<LevelId>('kana');
   const [zenMode, setZenMode] = useState<boolean>(false);
 
   const syncTimerRef = useRef<number | null>(null);
+  const latestProgressRef = useRef<UserProgressState>(progress);
+  latestProgressRef.current = progress;
 
   useEffect(() => {
     saveStoredTheme(theme);
   }, [theme]);
 
+  // Listen to browser Back / Forward navigation
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseAppRoute(window.location.pathname);
+      setRoute(parsed);
+      if (parsed.view !== 'lesson' && parsed.view !== 'placement') {
+        setZenMode(false);
+      }
+      if (parsed.view === 'roadmap') {
+        setLastRoadmapLevel(parsed.level);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  function navigate(nextRoute: AppRoute, replace: boolean = false) {
+    const nextPath = formatAppRoute(nextRoute);
+    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+      if (replace) {
+        window.history.replaceState(null, '', nextPath);
+      } else {
+        window.history.pushState(null, '', nextPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    if (nextRoute.view !== 'lesson' && nextRoute.view !== 'placement') {
+      setZenMode(false);
+    }
+    if (nextRoute.view === 'roadmap') {
+      setLastRoadmapLevel(nextRoute.level);
+    }
+    setRoute(nextRoute);
+  }
+
+  // Restore session and flush any pending dirty offline progress
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -65,14 +108,33 @@ export function App() {
         const session = await apiFetchSession();
         if (cancelled || !session.user) return;
         setUser(session.user);
-        if (session.progress) {
-          setProgress((prev) => {
-            const merged = mergeProgressStates(prev, session.progress!, new Date().toISOString());
-            saveLocalProgress(merged);
-            return merged;
-          });
+
+        const localNow = latestProgressRef.current;
+        const baseMerged = session.progress
+          ? mergeProgressStates(localNow, session.progress, new Date().toISOString())
+          : localNow;
+
+        saveLocalProgress(baseMerged);
+        setProgress(baseMerged);
+
+        if (isSyncDirty()) {
+          setSyncStatus('Đang đồng bộ bản lưu ngoại tuyến...');
+          try {
+            const synced = await apiSyncProgress(baseMerged);
+            if (!cancelled) {
+              saveLocalProgress(synced);
+              setProgress(synced);
+              setSyncDirty(false);
+              setSyncStatus('Đã đồng bộ đám mây');
+            }
+          } catch {
+            if (!cancelled) {
+              setSyncStatus('Lưu tạm trên máy · Chờ mạng');
+            }
+          }
+        } else {
+          setSyncStatus('Đã đồng bộ đám mây');
         }
-        setSyncStatus('Đã đồng bộ đám mây');
       } catch {
         // Offline guest fallback
       }
@@ -82,12 +144,33 @@ export function App() {
     };
   }, []);
 
+  // Auto-flush dirty progress when network comes back online
+  useEffect(() => {
+    if (!user) return;
+    const onOnline = async () => {
+      if (!isSyncDirty()) return;
+      setSyncStatus('Đang đồng bộ lại...');
+      try {
+        const synced = await apiSyncProgress(latestProgressRef.current);
+        saveLocalProgress(synced);
+        setProgress(synced);
+        setSyncDirty(false);
+        setSyncStatus('Đã đồng bộ đám mây');
+      } catch {
+        setSyncStatus('Lưu tạm trên máy · Chờ mạng');
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [user]);
+
   function commitProgress(updater: (prev: UserProgressState) => UserProgressState) {
     setProgress((prev) => {
       const next = updater(prev);
       saveLocalProgress(next);
 
       if (user) {
+        setSyncDirty(true);
         setSyncStatus('Đang đồng bộ...');
         if (syncTimerRef.current !== null) {
           window.clearTimeout(syncTimerRef.current);
@@ -96,6 +179,7 @@ export function App() {
           try {
             const synced = await apiSyncProgress(next);
             saveLocalProgress(synced);
+            setSyncDirty(false);
             setSyncStatus('Đã đồng bộ đám mây');
           } catch {
             setSyncStatus('Lưu tạm trên máy · Chờ mạng');
@@ -113,30 +197,23 @@ export function App() {
   }
 
   function handleOpenLesson(lesson: Lesson, initialMode: 'learn' | 'quiz', tier: 1 | 2 | 3 = 1) {
-    setSelectedLevel(lesson.level);
-    setActivePlacement(null);
-    setActiveLesson(lesson);
-    setLessonMode(initialMode);
-    setLessonTier(tier);
+    setLastRoadmapLevel(lesson.level);
     commitProgress((prev) => ({
       ...prev,
       lastLessonId: lesson.id,
       updatedAt: new Date().toISOString(),
     }));
+    navigate({
+      view: 'lesson',
+      lessonId: lesson.id,
+      mode: initialMode,
+      tier,
+    });
   }
 
   function handleStartPlacement(test: PlacementTest) {
-    setActiveLesson(null);
-    setActivePlacement(test);
-    setLessonMode('quiz');
-    setLessonTier(1);
-  }
-
-  function handleExitPlayer() {
-    setActiveLesson(null);
-    setActivePlacement(null);
-    setZenMode(false);
-    setTab('roadmap');
+    setLastRoadmapLevel(test.level);
+    navigate({ view: 'placement', level: test.level });
   }
 
   function handleBookmarkCard(
@@ -156,6 +233,9 @@ export function App() {
           createdAt: nowIso,
         });
       }
+      const nextDeleted = { ...(prev.deletedCardIds ?? {}) };
+      delete nextDeleted[cardId];
+
       return {
         ...prev,
         srsDeck: {
@@ -163,10 +243,16 @@ export function App() {
           [cardId]: createInitialSrsCard(cardId, nowIso),
         },
         customCards: nextCustom,
+        deletedCardIds: nextDeleted,
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
     });
+  }
+
+  function handleDeleteCard(cardId: string) {
+    const nowIso = new Date().toISOString();
+    commitProgress((prev) => deleteCardFromProgress(prev, cardId, nowIso));
   }
 
   function handleReviewCardResult(cardId: string, remembered: boolean) {
@@ -174,12 +260,16 @@ export function App() {
     commitProgress((prev) => {
       const existing = prev.srsDeck[cardId] ?? createInitialSrsCard(cardId, nowIso);
       const updatedCard = scheduleSrsReview(existing, remembered, nowIso);
+      const nextDeleted = { ...(prev.deletedCardIds ?? {}) };
+      delete nextDeleted[cardId];
+
       return {
         ...prev,
         srsDeck: {
           ...prev.srsDeck,
           [cardId]: updatedCard,
         },
+        deletedCardIds: nextDeleted,
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
@@ -190,13 +280,16 @@ export function App() {
     const nowIso = new Date().toISOString();
     commitProgress((prev) => {
       const nextDeck = { ...prev.srsDeck };
+      const nextDeleted = { ...(prev.deletedCardIds ?? {}) };
       for (const c of cards) {
         nextDeck[c.id] = createInitialSrsCard(c.id, nowIso);
+        delete nextDeleted[c.id];
       }
       return {
         ...prev,
         srsDeck: nextDeck,
         customCards: [...prev.customCards, ...cards],
+        deletedCardIds: nextDeleted,
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
@@ -268,15 +361,29 @@ export function App() {
     });
   }
 
-  const inPlayer = activeLesson !== null || activePlacement !== null;
+  // Resolve active Lesson or PlacementTest from URL route
+  const resolvedLesson: Lesson | null =
+    route.view === 'lesson' ? ALL_LESSONS.find((l) => l.id === route.lessonId) ?? null : null;
+  const resolvedPlacement: PlacementTest | null =
+    route.view === 'placement'
+      ? CURRICULUM_BUNDLE.placementTests.find((t) => t.level === route.level) ?? null
+      : null;
+
+  const isLockedLessonDirectUrl =
+    resolvedLesson !== null &&
+    !isLessonUnlocked(
+      resolvedLesson,
+      ALL_LESSONS.filter((l) => l.level === resolvedLesson.level),
+      progress
+    );
+
+  const inPlayer =
+    (route.view === 'lesson' && resolvedLesson !== null && !isLockedLessonDirectUrl) ||
+    (route.view === 'placement' && resolvedPlacement !== null);
+
   const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
 
-  function navigateTab(nextTab: PrimaryTab) {
-    setActiveLesson(null);
-    setActivePlacement(null);
-    setZenMode(false);
-    setTab(nextTab);
-  }
+  const isRoadmapActive = route.view === 'roadmap' || inPlayer;
 
   return (
     <div className="app-shell">
@@ -286,7 +393,7 @@ export function App() {
             <button
               type="button"
               className="brand-btn"
-              onClick={() => navigateTab('home')}
+              onClick={() => navigate({ view: 'home' })}
             >
               <span className="brand-seal">文道</span>
               <span className="brand-name">Fumimichi</span>
@@ -296,29 +403,29 @@ export function App() {
             <nav className="desktop-nav" aria-label="Điều hướng chính">
               <button
                 type="button"
-                className={`nav-tab ${!inPlayer && tab === 'home' ? 'active' : ''}`}
-                onClick={() => navigateTab('home')}
+                className={`nav-tab ${route.view === 'home' ? 'active' : ''}`}
+                onClick={() => navigate({ view: 'home' })}
               >
                 <span className="nav-kanji">扉</span> Trang chủ
               </button>
               <button
                 type="button"
-                className={`nav-tab ${inPlayer || tab === 'roadmap' ? 'active' : ''}`}
-                onClick={() => navigateTab('roadmap')}
+                className={`nav-tab ${isRoadmapActive ? 'active' : ''}`}
+                onClick={() => navigate({ view: 'roadmap', level: lastRoadmapLevel })}
               >
                 <span className="nav-kanji">目次</span> Lộ trình
               </button>
               <button
                 type="button"
-                className={`nav-tab ${!inPlayer && tab === 'review' ? 'active' : ''}`}
-                onClick={() => navigateTab('review')}
+                className={`nav-tab ${route.view === 'review' ? 'active' : ''}`}
+                onClick={() => navigate({ view: 'review' })}
               >
                 <span className="nav-kanji">単語帳</span> Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}
               </button>
               <button
                 type="button"
-                className={`nav-tab ${!inPlayer && tab === 'notebook' ? 'active' : ''}`}
-                onClick={() => navigateTab('notebook')}
+                className={`nav-tab ${route.view === 'notebook' ? 'active' : ''}`}
+                onClick={() => navigate({ view: 'notebook' })}
               >
                 <span className="nav-kanji">索引</span> Sổ tay
               </button>
@@ -357,83 +464,153 @@ export function App() {
       <main className="app-main">
         {inPlayer ? (
           <LessonPlayer
-            lesson={activeLesson}
-            placementTest={activePlacement}
-            initialMode={lessonMode}
-            initialTier={lessonTier}
+            lesson={resolvedLesson}
+            placementTest={resolvedPlacement}
+            initialMode={route.view === 'lesson' ? route.mode : 'quiz'}
+            initialTier={route.view === 'lesson' ? route.tier : 1}
             zenMode={zenMode}
             progress={progress}
+            onModeChange={(nextMode, nextTier) => {
+              if (resolvedLesson) {
+                navigate(
+                  {
+                    view: 'lesson',
+                    lessonId: resolvedLesson.id,
+                    mode: nextMode,
+                    tier: nextTier,
+                  },
+                  true
+                );
+              }
+            }}
             onToggleZen={() => setZenMode((z) => !z)}
-            onExit={handleExitPlayer}
+            onExit={() => {
+              const targetLvl = resolvedLesson
+                ? resolvedLesson.level
+                : resolvedPlacement
+                  ? resolvedPlacement.level
+                  : lastRoadmapLevel;
+              navigate({ view: 'roadmap', level: targetLvl });
+            }}
             onBookmarkCard={handleBookmarkCard}
             onReviewCardResult={handleReviewCardResult}
             onSaveNote={handleSaveNote}
             onCompleteLessonQuiz={handleCompleteLessonQuiz}
             onCompletePlacement={handleCompletePlacement}
           />
-        ) : tab === 'home' ? (
+        ) : isLockedLessonDirectUrl && resolvedLesson ? (
+          <section className="paper-sheet stack-md">
+            <span className="kicker">CHƯƠNG SÁCH ĐANG KHÓA</span>
+            <h1 className="title-section">
+              Bài "{resolvedLesson.title}" thuộc quyển {resolvedLesson.level.toUpperCase()} chưa mở khóa.
+            </h1>
+            <p className="text-muted prose-measure text-sm">
+              Bạn có thể hoàn thành bài học liền trước hoặc làm kỳ khảo thí vượt cấp của quyển {resolvedLesson.level.toUpperCase()} để đọc ngay chương này.
+            </p>
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate({ view: 'roadmap', level: resolvedLesson.level })}
+              >
+                Đến mục lục quyển {resolvedLesson.level.toUpperCase()}
+              </button>
+            </div>
+          </section>
+        ) : route.view === 'home' ? (
           <HomeView
             progress={progress}
-            onSelectLevel={(lvl) => {
-              setSelectedLevel(lvl);
-              setTab('roadmap');
-            }}
+            onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
-            onOpenReview={() => setTab('review')}
+            onOpenReview={() => navigate({ view: 'review' })}
           />
-        ) : tab === 'roadmap' ? (
+        ) : route.view === 'roadmap' ? (
           <RoadmapView
-            selectedLevel={selectedLevel}
+            selectedLevel={route.level}
             progress={progress}
-            onSelectLevel={setSelectedLevel}
+            onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
           />
-        ) : tab === 'review' ? (
+        ) : route.view === 'review' ? (
           <ReviewView
             progress={progress}
             onReviewCardResult={handleReviewCardResult}
             onAddCustomCards={handleAddCustomCards}
+            onDeleteCard={handleDeleteCard}
           />
-        ) : (
+        ) : route.view === 'notebook' ? (
           <NotebookView
             progress={progress}
             onBookmarkCard={handleBookmarkCard}
+            onDeleteCard={handleDeleteCard}
             onSaveNote={handleSaveNote}
           />
+        ) : route.view === 'colophon' ? (
+          <ColophonView onReturnHome={() => navigate({ view: 'home' })} />
+        ) : (
+          <section className="paper-sheet stack-md">
+            <span className="kicker">404 · KHÔNG TÌM THẤY TRANG SÁCH</span>
+            <h1 className="title-section">Đường dẫn bạn vừa mở không khớp với mục lục nào trong sách.</h1>
+            <p className="text-muted prose-measure text-sm">
+              Hãy kiểm tra lại địa chỉ URL hoặc quay về Tổng mục lục để chọn quyển đang đọc.
+            </p>
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate({ view: 'home' })}
+              >
+                Về trang Tổng mục lục
+              </button>
+            </div>
+          </section>
         )}
       </main>
+
+      {!(inPlayer && zenMode) && (
+        <footer className="book-footer">
+          <span>文道 Fumimichi · Độc tập tiếng Nhật Kana đến JLPT N1 ({syncStatus})</span>
+          <button
+            type="button"
+            className="link-action"
+            onClick={() => navigate({ view: 'colophon' })}
+          >
+            奥付 · Thông tin ấn bản & Giấy phép mở
+          </button>
+        </footer>
+      )}
 
       {!(inPlayer && zenMode) && (
         <nav className="bottom-nav" aria-label="Điều hướng di động">
           <button
             type="button"
-            className={`bottom-nav-btn ${!inPlayer && tab === 'home' ? 'active' : ''}`}
-            onClick={() => navigateTab('home')}
+            className={`bottom-nav-btn ${route.view === 'home' ? 'active' : ''}`}
+            onClick={() => navigate({ view: 'home' })}
           >
             <IconHome size={16} />
             <span>Trang chủ</span>
           </button>
           <button
             type="button"
-            className={`bottom-nav-btn ${inPlayer || tab === 'roadmap' ? 'active' : ''}`}
-            onClick={() => navigateTab('roadmap')}
+            className={`bottom-nav-btn ${isRoadmapActive ? 'active' : ''}`}
+            onClick={() => navigate({ view: 'roadmap', level: lastRoadmapLevel })}
           >
             <IconPath size={16} />
             <span>Lộ trình</span>
           </button>
           <button
             type="button"
-            className={`bottom-nav-btn ${!inPlayer && tab === 'review' ? 'active' : ''}`}
-            onClick={() => navigateTab('review')}
+            className={`bottom-nav-btn ${route.view === 'review' ? 'active' : ''}`}
+            onClick={() => navigate({ view: 'review' })}
           >
             <IconLayers size={16} />
             <span>Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}</span>
           </button>
           <button
             type="button"
-            className={`bottom-nav-btn ${!inPlayer && tab === 'notebook' ? 'active' : ''}`}
-            onClick={() => navigateTab('notebook')}
+            className={`bottom-nav-btn ${route.view === 'notebook' ? 'active' : ''}`}
+            onClick={() => navigate({ view: 'notebook' })}
           >
             <IconBook size={16} />
             <span>Sổ tay</span>
@@ -451,10 +628,12 @@ export function App() {
             setUser(authedUser);
             setProgress(mergedProgress);
             saveLocalProgress(mergedProgress);
+            setSyncDirty(false);
             setSyncStatus('Đã đồng bộ đám mây');
           }}
           onLoggedOut={() => {
             setUser(null);
+            setSyncDirty(false);
             setSyncStatus('Bản lưu cục bộ trên máy');
           }}
           onImportProgress={(imported) => {

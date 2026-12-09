@@ -83,7 +83,7 @@ export function RoadmapView({
           })}
         </div>
 
-        <header className="stack-sm" style={{ paddingTop: '0.25rem' }}>
+        <header className="stack-sm pt-xs">
           <div className="row-between">
             <span className="kicker">{levelMeta.code}</span>
             <span className="kicker">
@@ -91,14 +91,14 @@ export function RoadmapView({
             </span>
           </div>
           <h1 className="title-section">{levelMeta.title}</h1>
-          <p className="text-muted" style={{ margin: 0, maxWidth: '64ch' }}>
+          <p className="text-muted prose-measure">
             {levelMeta.subtitle}
           </p>
         </header>
 
         {placement && (
           <div className="ruled-callout row-between">
-            <div className="stack-sm" style={{ maxWidth: '60ch' }}>
+            <div className="stack-sm prose-narrow">
               <div className="title-item">
                 {levelUnlocked
                   ? placementRecord
@@ -106,7 +106,7 @@ export function RoadmapView({
                     : 'Quyển này đã được mở khóa'
                   : 'Quyển này đang khóa · Dành cho người đã có nền tảng trình độ trước'}
               </div>
-              <div className="text-muted" style={{ fontSize: '0.84rem' }}>
+              <div className="text-muted text-sm">
                 {placement.title}: Đạt từ {placement.passThresholdPercent}% để mở ngay toàn bộ bài học trong quyển và nhận +{placement.bonusXp} XP.
               </div>
             </div>
@@ -135,17 +135,17 @@ export function RoadmapView({
                 <div className="stack-sm">
                   <div className="row-wrap">
                     <span className="rubric-tag">{RUBRIC_KANJI[lesson.kind]}</span>
-                    <span className="mono-folio text-muted" style={{ fontSize: '0.75rem' }}>
+                    <span className="mono-folio text-muted text-xs">
                       +{lesson.xpReward} XP
                     </span>
                   </div>
 
                   <h2 className="title-item">{lesson.title}</h2>
-                  <p className="text-muted" style={{ margin: 0, fontSize: '0.87rem' }}>
+                  <p className="text-muted prose-measure text-sm">
                     {lesson.summary}
                   </p>
 
-                  <div className="row-wrap" style={{ paddingTop: '0.35rem', gap: '1rem' }}>
+                  <div className="chapter-actions">
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
@@ -181,7 +181,7 @@ export function RoadmapView({
                   </div>
 
                   {!unlocked && (
-                    <div className="text-muted" style={{ fontSize: '0.78rem' }}>
+                    <div className="text-muted text-xs">
                       {levelUnlocked
                         ? 'Đạt tối thiểu ấn 可 (80%) ở bài đứng trước để đọc tiếp bài này.'
                         : 'Hoàn thành quyển trước hoặc làm bài thi vượt cấp ở khung phía trên.'}
@@ -189,7 +189,7 @@ export function RoadmapView({
                   )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.3rem' }}>
+                <div className="toc-actions-col">
                   <HankoSeal stars={stars} />
                 </div>
               </article>

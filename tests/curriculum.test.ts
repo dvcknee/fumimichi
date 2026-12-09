@@ -17,7 +17,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(result.valid).toBe(true);
     expect(bundle.levels.map((l) => l.id)).toEqual(['kana', 'n5', 'n4', 'n3', 'n2', 'n1']);
     expect(bundle.placementTests).toHaveLength(5);
-    expect(bundle.lessons).toHaveLength(56);
+    expect(bundle.lessons).toHaveLength(67);
     expect(LESSON_OUTLINES).toHaveLength(bundle.lessons.length);
 
     const validUnitIds = new Set(SYLLABUS_UNITS.map((u) => u.id));
@@ -38,12 +38,15 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
       expect(outline.cardCount).toBe(full.cards?.length ?? 0);
     }
 
-    // Verify Kana (3 active units, 8 chapters) & N5 (6 active spiral units, 20 chapters) completeness
+    // Verify Kana (3 units, 8 chapters), N5 (6 units, 20 chapters) & N4 (6 units, 18 chapters) completeness
     expect(getUnitsForLevel('kana')).toHaveLength(3);
     expect(getUnitsForLevel('n5')).toHaveLength(6);
+    expect(getUnitsForLevel('n4')).toHaveLength(6);
     expect(bundle.lessons.filter((l) => l.level === 'kana')).toHaveLength(8);
     expect(bundle.lessons.filter((l) => l.level === 'n5')).toHaveLength(20);
+    expect(bundle.lessons.filter((l) => l.level === 'n4')).toHaveLength(18);
     expect(LEVEL_BENCHMARKS.n5.targetVocab).toContain('800');
+    expect(LEVEL_BENCHMARKS.n4.targetVocab).toContain('1,500');
 
     // Verify adaptive Furigana defaults per SPEC 2.2.4
     const n5 = bundle.levels.find((l) => l.id === 'n5');
@@ -54,7 +57,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(n1?.defaultFurigana).toBe(false);
 
     const dict = await loadCourseDictionary();
-    expect(dict.length).toBeGreaterThanOrEqual(145);
+    expect(dict.length).toBeGreaterThanOrEqual(175);
   });
 
   it('catches unsafe HTML tags or unbalanced <ruby> markup in curriculum validation (failure path)', async () => {

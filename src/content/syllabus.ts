@@ -22,8 +22,8 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~300 - 320 chữ (+200 mới)',
     targetVocab: '~1,500 từ (+700 mới)',
     targetGrammar: '~200 - 220 mẫu (+130 mới)',
-    equivalentScope: 'Tương đương khung Sơ cấp 2 (Minna no Nihongo II Bài 26 - 50 / Genki II)',
-    rolloutNote: 'Đang mở 3 Chặng trọng tâm; các chặng Bị động, Sai khiến & Kính ngữ sẽ mở tiếp theo đợt cuốn chiếu N4.',
+    equivalentScope: 'Tương đương trọn khung Sơ cấp 2 (Minna no Nihongo II Bài 26 - 50 / Genki II)',
+    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ Tự/Tha động từ, 4 câu điều kiện, Bị động/Sai khiến đến Kính ngữ công sở.',
   },
   n3: {
     level: 'n3',
@@ -119,61 +119,48 @@ export const SYLLABUS_UNITS: readonly SyllabusUnit[] = [
     scopeSummary: 'Tương đương Bài 22 - 25 Sơ cấp 1: Dùng mệnh đề thể ngắn bổ nghĩa cho danh từ, mệnh đề thời điểm 〜とき, nguyên nhân 〜から / 〜ので, giả định 〜たら và bài đọc du lịch Kyoto.',
   },
 
-  // ================= JLPT N4 (3 ACTIVE UNITS + 3 PLANNED SPIRAL UNITS) =================
+  // ================= JLPT N4 (6 COMPLETE SPIRAL UNITS · 18 CHAPTERS) =================
   {
     id: 'n4-u1',
     level: 'n4',
     unitNumber: 1,
-    title: 'Kế hoạch, Cặp Tự động từ / Tha động từ & Mục đích hành động',
-    scopeSummary: 'Từ vựng chuẩn bị công việc, quy luật cặp chữ Hán 自動詞 (が) / 他動詞 (を), phân biệt mục đích 〜ために vs 〜ように và điều kiện 〜たら.',
+    title: 'Kế hoạch, Tự động từ / Tha động từ, Thể Khả năng & Mục đích hành động',
+    scopeSummary: 'Tương đương Bài 26 - 30 & 36 Sơ cấp 2: Từ vựng kế hoạch, cặp chữ Hán 自動詞 (が) / 他動詞 (を), thể Khả năng, 〜てある / 〜ておく và mục đích 〜ために vs 〜ように.',
   },
   {
     id: 'n4-u2',
     level: 'n4',
     unitNumber: 2,
-    title: 'Trao đổi công sở, Đọc thông báo & Hệ thống Cho - Nhận ân huệ',
-    scopeSummary: 'Đọc bảng tin thực tế, từ vựng xử lý sự cố (連絡・相談・故障) và trục hướng tâm 〜てあげる / 〜てくれる / 〜てもらう.',
+    title: 'Chữ Hán giao thông, Thể Ý chí, 4 câu điều kiện (と・ば・たら・なら) & Đọc bảng tin',
+    scopeSummary: 'Tương đương Bài 31 - 35 Sơ cấp 2: Chữ Hán di chuyển đô thị, dự định 〜ようと思う, lời khuyên 〜たほうがいい, so sánh 4 câu điều kiện và đọc thông báo thực tế.',
   },
   {
     id: 'n4-u3',
     level: 'n4',
     unitNumber: 3,
-    title: 'Nghe hiểu thực chiến N4: Sắp xếp thứ tự ưu tiên công việc',
-    scopeSummary: 'Luyện dạng bài 課題理解 trong đề thi JLPT N4: lọc hành động cần thực hiện ngay lập tức giữa nhiều thông tin gây nhiễu.',
+    title: 'Trao đổi công sở, Cho - Nhận ân huệ & Động từ bổ trợ (〜てみる・〜てしまう・〜すぎる)',
+    scopeSummary: 'Tương đương Bài 39 - 42 Sơ cấp 2: Từ vựng xử lý sự cố (連絡・相談・故障), trục hướng tâm 〜てあげる/くれる/もらう, sắc thái 〜てしまう và câu hỏi gián tiếp 〜かどうか.',
   },
   {
     id: 'n4-u4',
     level: 'n4',
     unitNumber: 4,
-    title: 'Thể Khả năng, Ý chí, 4 câu điều kiện (と・ば・たら・なら) & Phỏng đoán',
-    scopeSummary: 'So sánh sắc thái 4 cấu trúc điều kiện và phân biệt 3 mức suy đoán ngoại quan / truyền văn (〜そうだ・〜ようだ・〜らしい).',
-    plannedTopics: [
-      '200 chữ Hán N4 nhóm Giao thông, Đô thị & Nghề nghiệp',
-      'Động từ phức ghép sau V-ます (〜始める・〜終わる・〜続ける・〜すぎる)',
-      'Thử làm 〜てみる & Hoàn tất / Tiếc nuối 〜てしまう',
-    ],
+    title: 'Sắc thái Suy đoán, Truyền văn (〜そうだ・〜ようだ・〜らしい) & Nghe hiểu thứ tự ưu tiên',
+    scopeSummary: 'Tương đương Bài 43 - 47 Sơ cấp 2: Từ vựng tâm lý / xã hội, phân biệt 4 mẫu phỏng đoán - truyền văn dễ nhầm nhất N4 và luyện nghe 課題理解 nơi công sở.',
   },
   {
     id: 'n4-u5',
     level: 'n4',
     unitNumber: 5,
-    title: 'Thể Bị động (受身), Sai khiến (使役) & Bị động sai khiến',
-    scopeSummary: 'Làm chủ cấu trúc chuyển đổi vai chủ thể / tác nhân với trợ từ に trong câu bị động trực tiếp, bị động gián tiếp và sai khiến.',
-    plannedTopics: [
-      'Xin phép lịch sự bằng thể sai khiến + いただけませんか',
-      'Trích dẫn câu hỏi gián tiếp 〜かどうか / Từ để hỏi + か',
-    ],
+    title: 'Chữ Hán quy tắc xã hội, Thể Bị động (受身), Sai khiến (使役) & Bị động sai khiến',
+    scopeSummary: 'Tương đương Bài 37 & 48 Sơ cấp 2: Chữ Hán học thuật / quy định, chuyển đổi vai chủ thể - tác nhân trong câu bị động, sai khiến và mẫu xin phép V-させていただけませんか.',
   },
   {
     id: 'n4-u6',
     level: 'n4',
     unitNumber: 6,
-    title: 'Hệ thống Kính ngữ N4: Tôn kính ngữ, Khiêm nhường ngữ & Lịch sự ngữ',
-    scopeSummary: 'Bảng biến đổi động từ đặc biệt (いらっしゃる・おっしゃる・伺う・参る・いたす) và mẫu お/ご〜になる trong giao tiếp dịch vụ - công sở.',
-    plannedTopics: [
-      'Đọc hiểu thư điện tử hẹn lịch & thông báo dịch vụ khách hàng N4',
-      'Tổng ôn từ vựng phó từ mức độ & từ nối chuyển ý N4',
-    ],
+    title: 'Hệ thống Kính ngữ N4 (尊敬語・謙譲語) & Đọc hiểu Thư điện tử doanh nghiệp',
+    scopeSummary: 'Tương đương Bài 49 - 50 Sơ cấp 2: Bảng động từ kính ngữ đặc biệt (いらっしゃる・おっしゃる・伺う・参る・いたす), mẫu お/ご〜になる và thư điện tử hẹn lịch phỏng vấn.',
   },
 
   // ================= JLPT N3 (3 ACTIVE UNITS + 3 PLANNED SPIRAL UNITS) =================

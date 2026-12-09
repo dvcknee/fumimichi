@@ -46,8 +46,8 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~2,000 - 2,136 常用漢字',
     targetVocab: '~10,000 - 12,000+ từ',
     targetGrammar: '~800 - 850+ mẫu học thuật',
-    equivalentScope: 'Đọc hiểu học thuật, triết luận & văn ngôn cổ điển (Shin Kanzen Master N1)',
-    rolloutNote: 'Đang mở 3 Chặng nghị luận, cổ văn & chính sách; tiếp tục mở rộng theo lộ trình cuốn chiếu.',
+    equivalentScope: 'Trọn khung Cao cấp Học thuật, Triết luận & Văn ngôn cổ điển (Shin Kanzen Master N1)',
+    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ Hòa ngữ bậc cao, Tứ tự thành ngữ, ngữ pháp Văn ngôn đến phê bình mỹ học & triết luận ngôn ngữ.',
   },
 };
 
@@ -251,38 +251,48 @@ export const SYLLABUS_UNITS: readonly SyllabusUnit[] = [
     scopeSummary: 'Phân biệt 〜た上で vs 〜る上で, 〜次第だ vs 〜次第, kỹ thuật đọc so sánh 2 văn bản A/B chuẩn đề thi N2 và bài xã luận hạ tầng đô thị.',
   },
 
-  // ================= JLPT N1 (3 ACTIVE UNITS + 2 PLANNED SPIRAL UNITS) =================
+  // ================= JLPT N1 (6 COMPLETE SPIRAL UNITS · 18 CHAPTERS) =================
   {
     id: 'n1-u1',
     level: 'n1',
     unitNumber: 1,
-    title: 'Từ vựng bình luận cô đọng & Cấu trúc nhấn mạnh tuyệt đối',
-    scopeSummary: 'Lớp từ Hán Việt tinh tế, ngữ pháp 〜たりとも〜ない・〜を皮切りに・〜に即して và bài bình luận triết học về giá trị của nguyên tác.',
+    title: 'Từ vựng bình luận cô đọng, Nhấn mạnh tuyệt đối & Phê bình văn hóa đọc',
+    scopeSummary: 'Lớp từ Hán Việt tinh tế (培う・網羅・緻密・礎), ngữ pháp 〜たりとも〜ない・〜を皮切りに・〜に即して và bài bình luận giá trị nguyên tác.',
   },
   {
     id: 'n1-u2',
     level: 'n1',
     unitNumber: 2,
-    title: 'Hán tự tư tưởng, Ngữ pháp văn ngôn cổ điển & Tuyệt tác Natsume Soseki',
-    scopeSummary: 'Từ vựng học thuật (踏襲・淘汰・示唆), cấu trúc cổ văn (〜をおいてほかにない・〜にたえない) và trích đoạn mở đầu 『草枕』.',
+    title: 'Động từ Hòa ngữ bậc cao (和語), Phó từ tinh vi & Di sản Văn ngôn (〜んがため・〜べからず)',
+    scopeSummary: 'Nhóm Hòa ngữ đa sắc thái (覆す・侮る・捗る・紛らわしい), phó từ hô ứng N1 (強ち・自ずと・偏に) và ngữ pháp cổ văn trang trọng.',
   },
   {
     id: 'n1-u3',
     level: 'n1',
     unitNumber: 3,
-    title: 'Nghe hiểu tọa đàm đa chiều (統合理解): Chính sách công & Di sản',
-    scopeSummary: 'Theo dõi luồng tranh luận nhiều bên ở tốc độ tự nhiên và tổng hợp phương án dung hòa lợi ích (折り合いをつける).',
+    title: 'Hán tự tư tưởng, Khẳng định độc nhất (〜をおいてほかにない) & Tuyệt tác Natsume Soseki',
+    scopeSummary: 'Từ vựng học thuật (踏襲・示唆・顕著・淘汰), mẫu 〜にたえない・〜ないとも限らない và khúc mở đầu kinh điển 『草枕』.',
   },
   {
     id: 'n1-u4',
     level: 'n1',
     unitNumber: 4,
-    title: 'Từ thuần Nhật cổ (和語), Thành ngữ bốn chữ (四字熟語) & Văn ngôn bậc cao',
-    scopeSummary: 'Hoàn thiện bảng 2,136 常用漢字, nhóm cấu trúc văn ngôn (〜んがため・〜べからず・〜を余儀なくされる・〜極まりない) và đọc phê bình trừu tượng dài.',
-    plannedTopics: [
-      'Luyện phân biệt các cặp từ Hòa ngữ đa nghĩa & phó từ văn viết N1',
-      'Đọc hiểu trường văn 1,000+ chữ chủ đề triết học ngôn ngữ & thẩm mỹ Nhật Bản',
-    ],
+    title: 'Thành ngữ bốn chữ (四字熟語), Tình thế bất khả kháng & Phê bình mỹ học Nhật Bản',
+    scopeSummary: 'Tứ tự thành ngữ trọng tâm (試行錯誤・本末転倒・臨機応変・単刀直入), mẫu 〜を余儀なくされる・〜極まりない và bài luận mỹ học khoảng trống 「余白」.',
+  },
+  {
+    id: 'n1-u5',
+    level: 'n1',
+    unitNumber: 5,
+    title: 'Chữ Hán Chính sách công, Nhượng bộ toàn diện (〜であれ・〜といえども) & Tọa đàm di sản',
+    scopeSummary: 'Từ ghép điều tiết vĩ mô (是正・緩和・均衡・抑止), cấu trúc 〜ならでは・〜といえども và nghe hiểu tọa đàm quy hoạch phố cổ.',
+  },
+  {
+    id: 'n1-u6',
+    level: 'n1',
+    unitNumber: 6,
+    title: 'Ngưỡng vị thế (〜ともなると・〜にひきかえ), Phản biện nhận thức & Triết luận ngôn ngữ N1',
+    scopeSummary: 'Cấu trúc 〜ともなると・〜そばから, nghe thảo luận học thuật về trí nhớ con người và trường văn tổng kết 100 chương Văn Đạo.',
   },
 ];
 

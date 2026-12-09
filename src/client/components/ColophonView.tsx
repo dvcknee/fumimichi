@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v2.7</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.0 (100 Chương)</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -29,7 +29,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
             <tbody>
               <tr>
                 <th>Cấu trúc ấn phẩm</th>
-                <td>Sáu quyển độc tập từ Kana (Quyển 零 · 8 Chương), Sơ cấp 1 (Quyển 一 JLPT N5 · 20 Chương), Sơ cấp 2 (Quyển 二 JLPT N4 · 18 Chương), Trung cấp (Quyển 三 JLPT N3 · 18 Chương) và Trung - Cao cấp hoàn chỉnh (Quyển 四 JLPT N2 · 6 Chặng · 18 Chương) đến JLPT N1 (Quyển 五), kèm Phòng thi thử JLPT 180 điểm bấm giờ, Võ đường luyện chia thể và Sổ thẻ SRS xuất tệp .tsv.</td>
+                <td>Trọn bộ 6 quyển độc tập hoàn chỉnh gồm 100 Chương và 33 Chặng xoắn ốc: Quyển 零 Kana (8 Chương), Quyển 一 JLPT N5 (20 Chương), Quyển 二 JLPT N4 (18 Chương), Quyển 三 JLPT N3 (18 Chương), Quyển 四 JLPT N2 (18 Chương) và Quyển 五 JLPT N1 (18 Chương), kèm 269 đồ họa thứ tự nét viết, Phòng thi thử JLPT 180 điểm bấm giờ, Võ đường luyện chia thể và Sổ thẻ SRS xuất tệp .tsv.</td>
               </tr>
               <tr>
                 <th>Hệ thống ấn hoàn thành</th>

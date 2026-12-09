@@ -1,21 +1,21 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v2.7 Live - Complete Sequential Rollout of `Kana` (8), `JLPT N5` (20), `JLPT N4` (18), `JLPT N3` (18) & `JLPT N2` (18 Chapters · 89 Chapters Total · 245 KanjiVG Vectors)
+**Current Milestone:** v3.0 Live - Complete 6-Volume Edition (`Kana` 8 · `JLPT N5` 20 · `JLPT N4` 18 · `JLPT N3` 18 · `JLPT N2` 18 · `JLPT N1` 18 = **100 Chapters Total** · **33 Complete Spiral Units** · **269 KanjiVG Vectors**)
 
 ## Verified & Working
 
 - **v2.3 Sequential Unit Syllabus & Full Kana + N5 Rollout (`src/content/syllabus.ts`, `src/content/volumes/kana.ts`, `src/content/volumes/n5.ts`, `src/client/components/RoadmapView.tsx`):**
   - **6-Level JLPT Benchmark Cards & Unit-Grouped TOC:** Every volume displays transparent JLPT cumulative/incremental benchmarks (`LEVEL_BENCHMARKS`) and groups chapters into sequential pedagogical units (`SYLLABUS_UNITS`, `第〇章`), with planned upcoming spiral units surfaced cleanly for `N4 -> N1`.
-  - **Complete Volumes 零..四 (`Kana` 8 · `JLPT N5` 20 · `JLPT N4` 18 · `JLPT N3` 18 · `JLPT N2` 18 Chapters):** Covers Beginner through Upper-Intermediate progression (89 total chapters across the 6 volumes), **245 distinct Kanji** with exact **KanjiVG (`CC BY-SA 3.0`)** vector stroke-order parity, and **240+ indexed dictionary terms**.
+  - **Complete 6-Volume Publication (`零..五`, 100 Chapters, 33 Spiral Units):** All six volumes (`Kana` 8 · `JLPT N5` 20 · `JLPT N4` 18 · `JLPT N3` 18 · `JLPT N2` 18 · `JLPT N1` 18 Chapters) are 100% authored with zero unfinished placeholder units, **269 distinct Kanji** with exact **KanjiVG (`CC BY-SA 3.0`)** vector stroke-order parity, and **270+ indexed dictionary terms**.
 - **v2.0 Complete Practice, Assessment & Analytics Suite:**
   - **Timed 180-Point JLPT Mock Exam Simulator (`/mock-exam/:level`, `src/domain/mock_exam.ts`, `src/content/mock_exams.ts`, `src/client/components/MockExamView.tsx`):** Full 3-section (`文字・語彙`, `文法・読解`, `聴解`) timed mock exam papers across `N5 -> N1` with official JEES section cutoff (`19/60`), level pass thresholds, question flagging palette, `合否結果通知書` score certificate, and cloud/local persistence (`UserProgressState.mockExams`).
   - **Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** Active Romaji/Hiragana typing drills across Godan (`五段` + `行く` and `買う` exceptions), Ichidan (`一段` + colloquial `ら抜き言葉` gentle nudge), Irregular (`する`, `来る`), `i`-adjectives (`いい -> よ-`), and `na`-adjectives (`じゃない / ではない`) covering 8 core N5/N4 forms.
   - **Mastery Analytics & Safe `.tsv` Deck Exporter (`src/domain/analytics.ts`, `src/client/components/ReviewView.tsx`):** Per-volume progress table (`Kana -> N1`), SRS maturity buckets (`newLearning`, `young`, `mature`, `leechCount`), mock exam pass counts, and UTF-8 BOM `.tsv` download compatible with Anki & Excel with spreadsheet formula-injection sanitization.
 - **v1.6 - v1.9 Study & Offline Foundation:**
   - **Interactive Gojuon Kana Table (`/kana-chart`):** Seion (46), Dakuten/Handakuten (25), Yoon (24), 6 confusable Katakana pairs, and 5-character quick recall drill.
-  - **KanjiVG Stroke Order (`src/content/kanji_strokes.ts`, `src/client/components/KanjiStrokeViewer.tsx`):** Lazy-loaded vector stroke paths (`CC BY-SA 3.0`) for all 85 course Kanji.
-  - **JLPT Choukai Multi-Turn Listening (`n5-07..n1-07`):** 40 total chapters across 6 volumes with `0.8x / 1.0x` dialogue playback and hidden transcripts (`台本`).
+  - **KanjiVG Stroke Order (`src/content/kanji_strokes.ts`, `src/client/components/KanjiStrokeViewer.tsx`):** Lazy-loaded vector stroke paths (`CC BY-SA 3.0`) for all 269 course Kanji.
+  - **JLPT Choukai Multi-Turn Listening (`kana-08`, `n5-07..n1-17`):** Multi-turn dialogues across all 6 volumes with `0.8x / 1.0x` playback and hidden transcripts (`台本`).
   - **Offline PWA Bookcase (`public/sw.js`, `preloadAllOfflineVolumes`):** Cache-first immutable chunks + network-first SPA shell fallback (strictly bypassing `/api/*`) and one-click offline preloader.
 - **Live Production Deployment (`wrangler.jsonc`, Cloudflare Workers + Static Assets + D1 `fumimichi-db`):**
   - Live URL: `https://fumimichi.fumimichi.workers.dev`.
@@ -26,7 +26,7 @@
 ## In Progress / Blockers
 
 - **In Progress / Sequential Rollout Queue:**
-  - `Kana`, `JLPT N5`, `JLPT N4`, `JLPT N3`, and `JLPT N2` (all 6/6 Units) are 100% authored and live; final sequential curriculum wave expands `JLPT N1` (Advanced Academic & Literary, 6/6 Units).
+  - None. All 6 volumes (`Kana -> JLPT N1`, 33/33 Spiral Units, 100/100 Chapters) are completely authored, mechanically verified, and deployed live.
 
 ## Next Concrete Steps
 

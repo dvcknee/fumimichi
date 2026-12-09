@@ -1,0 +1,312 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { getAllCourseCards } from '../../content/index';
+import { parseBulkCustomCards } from '../../domain/progress';
+import { checkActiveRecallAnswer, romajiToHiragana } from '../../domain/romaji';
+import { getDueSrsCards } from '../../domain/srs';
+import type { CustomSrsCard, UserProgressState } from '../../domain/types';
+import { speakJapanese } from '../storage';
+import { IconVolume } from './Icons';
+
+interface ReviewViewProps {
+  progress: UserProgressState;
+  onReviewCardResult: (cardId: string, remembered: boolean) => void;
+  onAddCustomCards: (cards: CustomSrsCard[]) => void;
+}
+
+interface UnifiedReviewCard {
+  id: string;
+  headword: string;
+  reading: string;
+  meaningVi: string;
+  examplePlain: string;
+  box: number;
+  intervalDays: number;
+}
+
+export function ReviewView({ progress, onReviewCardResult, onAddCustomCards }: ReviewViewProps) {
+  const [recallInput, setRecallInput] = useState('');
+  const [revealed, setRevealed] = useState(false);
+  const [checkResult, setCheckResult] = useState<boolean | null>(null);
+
+  const [headword, setHeadword] = useState('');
+  const [reading, setReading] = useState('');
+  const [meaning, setMeaning] = useState('');
+  const [example, setExample] = useState('');
+
+  const [bulkText, setBulkText] = useState('');
+  const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const cardLookup = useMemo(() => {
+    const map = new Map<string, { headword: string; reading: string; meaningVi: string; examplePlain: string }>();
+    for (const c of getAllCourseCards()) {
+      map.set(c.id, {
+        headword: c.headword,
+        reading: c.reading,
+        meaningVi: c.meaningVi,
+        examplePlain: c.examplePlain,
+      });
+    }
+    for (const c of progress.customCards) {
+      map.set(c.id, {
+        headword: c.headword,
+        reading: c.reading,
+        meaningVi: c.meaningVi,
+        examplePlain: c.examplePlain,
+      });
+    }
+    return map;
+  }, [progress.customCards]);
+
+  const dueQueue: UnifiedReviewCard[] = useMemo(() => {
+    const dueStates = getDueSrsCards(progress.srsDeck, new Date().toISOString());
+    const out: UnifiedReviewCard[] = [];
+    for (const st of dueStates) {
+      const meta = cardLookup.get(st.cardId);
+      if (meta) {
+        out.push({
+          id: st.cardId,
+          ...meta,
+          box: st.box,
+          intervalDays: st.intervalDays,
+        });
+      }
+    }
+    return out;
+  }, [progress.srsDeck, cardLookup]);
+
+  const activeCard = dueQueue[0];
+  const totalDeckCount = Object.keys(progress.srsDeck).length;
+  const masteredCount = Object.values(progress.srsDeck).filter((s) => s.box >= 3).length;
+
+  function handleCheck(e: FormEvent) {
+    e.preventDefault();
+    if (!activeCard) return;
+    const res = checkActiveRecallAnswer(recallInput, activeCard.reading);
+    setCheckResult(res.correct);
+    setRevealed(true);
+  }
+
+  function handleGrade(remembered: boolean) {
+    if (!activeCard) return;
+    onReviewCardResult(activeCard.id, remembered);
+    setRecallInput('');
+    setRevealed(false);
+    setCheckResult(null);
+  }
+
+  function handleAddSingle(e: FormEvent) {
+    e.preventDefault();
+    setFormMsg(null);
+    if (!headword.trim() || !reading.trim() || !meaning.trim()) {
+      setFormMsg({ kind: 'err', text: 'Vui lòng điền đủ mặt chữ, cách đọc và nghĩa tiếng Việt.' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const card: CustomSrsCard = {
+      id: `custom-${Date.now()}`,
+      headword: headword.trim(),
+      reading: romajiToHiragana(reading.trim()),
+      meaningVi: meaning.trim(),
+      examplePlain: example.trim(),
+      createdAt: nowIso,
+    };
+    onAddCustomCards([card]);
+    setHeadword('');
+    setReading('');
+    setMeaning('');
+    setExample('');
+    setFormMsg({ kind: 'ok', text: `Đã ghi thêm thẻ "${card.headword}" vào sổ ôn tập.` });
+  }
+
+  function handleBulkImport(e: FormEvent) {
+    e.preventDefault();
+    setFormMsg(null);
+    try {
+      const parsed = parseBulkCustomCards(bulkText, new Date().toISOString()).map((c) => ({
+        ...c,
+        reading: romajiToHiragana(c.reading),
+      }));
+      onAddCustomCards(parsed);
+      setBulkText('');
+      setFormMsg({ kind: 'ok', text: `Đã chép thành công ${parsed.length} thẻ mới vào sổ ôn tập.` });
+    } catch (err) {
+      setFormMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Định dạng dòng chưa khớp.' });
+    }
+  }
+
+  return (
+    <div className="book-spread">
+      <aside className="book-spine" aria-hidden="true">
+        <span>文道・単語帳反復</span>
+        <span className="book-spine-accent">記憶定着</span>
+      </aside>
+
+      <div className="stack-xl">
+        <header
+          className="row-between"
+          style={{ borderBottom: '1.5px solid var(--ink-rule)', paddingBottom: '0.9rem' }}
+        >
+          <div>
+            <span className="kicker">単語帳 · SỔ THẺ LẶP LẠI NGẮT QUÃNG (SRS)</span>
+            <h1 className="title-section" style={{ marginTop: '0.2rem' }}>
+              Ôn tập thẻ từ đến hạn
+            </h1>
+          </div>
+          <div className="mono-folio text-muted" style={{ fontSize: '0.8rem' }}>
+            Đến hạn: <strong>{dueQueue.length}</strong> · Tổng kẹp: {totalDeckCount} · Nhớ sâu: {masteredCount}
+          </div>
+        </header>
+
+        {activeCard ? (
+          <section className="paper-sheet stack-lg">
+            <div className="row-between">
+              <span className="kicker">HỘP NHỚ BẬC {activeCard.box}</span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => speakJapanese(activeCard.headword)}
+              >
+                <IconVolume size={14} /> Phát âm
+              </button>
+            </div>
+
+            <div className="tango-headword">{activeCard.headword}</div>
+
+            <form className="stack-sm" onSubmit={handleCheck}>
+              <div className="field">
+                <label htmlFor="srs-recall-input">Gõ cách đọc Hiragana hoặc Romaji trên dòng kẻ</label>
+                <div className="row-wrap" style={{ alignItems: 'flex-end', gap: '1rem' }}>
+                  <div style={{ flex: 1, minWidth: '200px' }}>
+                    <input
+                      id="srs-recall-input"
+                      className="ink-input jp-sans"
+                      type="text"
+                      value={recallInput}
+                      onChange={(e) => setRecallInput(e.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-soft">
+                    Đối chiếu
+                  </button>
+                </div>
+              </div>
+              {recallInput.trim() && (
+                <div className="text-muted jp-sans" style={{ fontSize: '0.82rem' }}>
+                  Hiragana: <strong>{romajiToHiragana(recallInput, { finalizeTrailingN: false })}</strong>
+                </div>
+              )}
+            </form>
+
+            {revealed && (
+              <div className="stack-md" style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+                {checkResult !== null && (
+                  <strong className={checkResult ? 'text-success' : 'text-danger'}>
+                    {checkResult ? 'Gõ chính xác' : `Âm đọc chuẩn: ${activeCard.reading}`}
+                  </strong>
+                )}
+                <div className="title-item">
+                  {activeCard.reading} · {activeCard.meaningVi}
+                </div>
+                {activeCard.examplePlain && (
+                  <div className="ruled-callout jp-serif">{activeCard.examplePlain}</div>
+                )}
+                <div className="row-wrap">
+                  <button type="button" className="btn" onClick={() => handleGrade(false)}>
+                    Chưa thuộc (Về Hộp 0)
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={() => handleGrade(true)}>
+                    Đã thuộc (Giãn chu kỳ ôn)
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        ) : (
+          <div className="ruled-callout stack-sm">
+            <div className="title-item">Sổ thẻ hôm nay đã ôn xong toàn bộ.</div>
+            <div className="text-muted" style={{ fontSize: '0.88rem' }}>
+              Khi đọc bài mới trong Lộ trình hoặc tra mục từ trong Sổ tay, bạn có thể bấm "+ Kẹp Sổ ôn" để đưa từ khó vào đây, hoặc tự ghi thẻ riêng ở khung bên dưới.
+            </div>
+          </div>
+        )}
+
+        <div className="split-2">
+          <form className="paper-sheet stack-md" onSubmit={handleAddSingle}>
+            <div className="kicker">GHI THẺ LẺ</div>
+            <h2 className="title-item">Viết thêm tờ thẻ mới</h2>
+            <div className="field">
+              <label htmlFor="custom-headword">Mặt chữ tiếng Nhật (Kanji hoặc Kana)</label>
+              <input
+                id="custom-headword"
+                className="input jp-sans"
+                type="text"
+                value={headword}
+                onChange={(e) => setHeadword(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="custom-reading">Cách đọc (Hiragana hoặc Romaji)</label>
+              <input
+                id="custom-reading"
+                className="input jp-sans"
+                type="text"
+                value={reading}
+                onChange={(e) => setReading(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="custom-meaning">Nghĩa tiếng Việt</label>
+              <input
+                id="custom-meaning"
+                className="input"
+                type="text"
+                value={meaning}
+                onChange={(e) => setMeaning(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="custom-example">Câu văn ví dụ (tùy chọn)</label>
+              <input
+                id="custom-example"
+                className="input jp-sans"
+                type="text"
+                value={example}
+                onChange={(e) => setExample(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary">
+              Kẹp vào Sổ thẻ ôn tập
+            </button>
+          </form>
+
+          <form className="paper-sheet stack-md" onSubmit={handleBulkImport}>
+            <div className="kicker">NHẬP HÀNG LOẠT</div>
+            <h2 className="title-item">Dán danh sách từ bảng tính / tài liệu</h2>
+            <p className="text-muted" style={{ margin: 0, fontSize: '0.84rem' }}>
+              Mỗi dòng một mục theo thứ tự: <code>Chữ Nhật | Cách đọc | Nghĩa tiếng Việt</code>.
+            </p>
+            <div className="field">
+              <label htmlFor="bulk-cards-textarea">Danh sách mục từ cần chép vào sổ</label>
+              <textarea
+                id="bulk-cards-textarea"
+                className="textarea jp-sans"
+                rows={6}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-soft">
+              Chép toàn bộ vào Sổ thẻ
+            </button>
+          </form>
+        </div>
+
+        {formMsg && (
+          <div className={formMsg.kind === 'ok' ? 'text-success' : 'text-danger'} style={{ fontWeight: 600 }}>
+            {formMsg.text}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

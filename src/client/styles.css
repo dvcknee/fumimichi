@@ -1,0 +1,810 @@
+:root,
+[data-theme='light'] {
+  --bg: #f7f4ec;
+  --surface: #fffdf9;
+  --surface-muted: #efece2;
+  --border: #d8d1c2;
+  --ink-rule: #1c1b18;
+  --text: #1c1b18;
+  --text-muted: #5c584f;
+  --accent: #1e4d6b;
+  --accent-hover: #163a52;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6eff5;
+  --success: #2e6f4e;
+  --danger: #9e2a2b;
+}
+
+[data-theme='dark'] {
+  --bg: #131819;
+  --surface: #1b2224;
+  --surface-muted: #222b2e;
+  --border: #2c3639;
+  --ink-rule: #ece9e1;
+  --text: #ece9e1;
+  --text-muted: #9aa4a3;
+  --accent: #4db6ac;
+  --accent-hover: #3d9e94;
+  --accent-fg: #0b1d1b;
+  --accent-soft: #1d3332;
+  --success: #56c288;
+  --danger: #e06d65;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Be Vietnam Pro', 'Noto Sans JP', sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tactile Washi paper grain overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.jp-sans {
+  font-family: 'Noto Sans JP', 'Be Vietnam Pro', sans-serif;
+}
+
+.jp-serif,
+.editorial-serif {
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+}
+
+.mono-folio {
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-ruby {
+  line-height: 2.28;
+}
+
+.jp-ruby ruby rt {
+  font-size: 0.6em;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+[data-furigana='off'] ruby rt {
+  visibility: hidden;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+/* Bunkobon Running Header (柱 Hashira) */
+.top-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.top-header-inner {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0.85rem 1.5rem 0.75rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-bottom: 1.5px solid var(--ink-rule);
+}
+
+.brand-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  color: var(--text);
+}
+
+.brand-seal {
+  display: inline-block;
+  border: 1.5px solid var(--danger);
+  color: var(--danger);
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  padding: 0.05rem 0.32rem;
+  line-height: 1.2;
+}
+
+.brand-name {
+  font-family: 'Newsreader', 'Noto Serif JP', serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.desktop-nav {
+  display: flex;
+  align-items: baseline;
+  gap: 1.35rem;
+}
+
+.nav-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  padding: 0.25rem 0.1rem 0.35rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.nav-tab:hover {
+  color: var(--text);
+}
+
+.nav-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.nav-kanji {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+/* Book Spread Layout with Left Vertical Spine */
+.book-spread {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: stretch;
+}
+
+.book-spine {
+  writing-mode: vertical-rl;
+  border-right: 1px solid var(--border);
+  padding-right: 0.75rem;
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.24em;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.book-spine-accent {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .book-spread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-spine {
+    display: none;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .desktop-nav {
+    display: none;
+  }
+
+  .top-header-inner {
+    padding: 0.7rem 1rem;
+  }
+
+  .app-main {
+    padding: 1.25rem 1rem 5.5rem;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background-color: var(--surface);
+    border-top: 1px solid var(--ink-rule);
+    padding: 0.35rem 0.4rem;
+  }
+
+  .bottom-nav-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.35rem 0.2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .bottom-nav-btn.active {
+    color: var(--accent);
+    font-weight: 700;
+  }
+}
+
+/* Editorial Asymmetric Frontispiece & Sheets */
+.frontispiece-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+  gap: 2.25rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.colophon-aside {
+  border-left: 1px solid var(--border);
+  padding-left: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+@media (max-width: 820px) {
+  .frontispiece-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .colophon-aside {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding-left: 0;
+    padding-top: 1.5rem;
+  }
+}
+
+.paper-sheet {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 1.75rem 2rem;
+}
+
+@media (max-width: 640px) {
+  .paper-sheet {
+    padding: 1.2rem 1.1rem;
+  }
+}
+
+.ruled-callout {
+  background-color: var(--surface-muted);
+  border-left: 2.5px solid var(--accent);
+  padding: 0.9rem 1.15rem;
+}
+
+/* Table of Contents (目次) & Chapter Index Rows */
+.toc-list {
+  border-top: 1.5px solid var(--ink-rule);
+}
+
+.toc-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1.05rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  transition: background-color 140ms ease;
+}
+
+.toc-row:hover {
+  background-color: var(--surface);
+}
+
+.toc-numeral {
+  font-family: 'Noto Serif JP', 'Newsreader', serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.toc-numeral.locked {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.split-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.75rem;
+}
+
+.stack-xl {
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+}
+
+.stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.stack-md {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.row-between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+/* Editorial Typography */
+.kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.73rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.rubric-tag {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.76rem;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  background-color: var(--accent-soft);
+  padding: 0.08rem 0.45rem;
+  border-radius: 1px;
+}
+
+.title-display {
+  margin: 0;
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+  font-size: 2.05rem;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  font-style: normal;
+  text-wrap: balance;
+}
+
+.title-section {
+  margin: 0;
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+  font-size: 1.38rem;
+  font-weight: 600;
+  line-height: 1.32;
+  font-style: normal;
+}
+
+.title-item {
+  margin: 0;
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.4;
+  font-style: normal;
+}
+
+/* Hanko Vermilion Stamps (判子) replacing mobile-game stars */
+.hanko-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.35rem;
+  border: 1.5px solid var(--danger);
+  border-radius: 1px;
+  color: var(--danger);
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-2deg);
+  user-select: none;
+}
+
+.hanko-stamp.mastered {
+  background-color: var(--danger);
+  color: var(--surface);
+}
+
+.hanko-stamp.unstamped {
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-weight: 400;
+  transform: none;
+}
+
+/* Stamp Attendance Card (出席印) */
+.attendance-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.attendance-cell {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.4rem 0.2rem;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.attendance-mark {
+  width: 20px;
+  height: 20px;
+  margin: 0.2rem auto 0;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.68rem;
+}
+
+.attendance-mark.stamped {
+  border: 1.5px solid var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Sharp Rectangular Editorial Buttons & Links */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.48rem 0.95rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--ink-rule);
+  background-color: var(--surface-muted);
+}
+
+.btn:active:not(:disabled),
+.nav-tab:active,
+.bottom-nav-btn:active,
+.volume-tab:active,
+.link-action:active {
+  transform: scale(0.98);
+}
+
+.btn:focus-visible,
+.input:focus-visible,
+.ink-input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-soft {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-sm {
+  font-size: 0.76rem;
+  padding: 0.3rem 0.62rem;
+}
+
+.link-action {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.link-action:disabled {
+  color: var(--text-muted);
+  text-decoration: none;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  padding: 0.08rem 0.34rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+/* Forms & Ink-Underline Recall Inputs */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  font-size: 0.92rem;
+  font-family: inherit;
+  padding: 0.5rem 0.7rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.ink-input {
+  width: 100%;
+  font-size: 1.15rem;
+  padding: 0.4rem 0.1rem;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink-rule);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--text);
+}
+
+/* Volume Tabs in Roadmap */
+.volume-strip {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1.5px solid var(--ink-rule);
+  gap: 0.25rem;
+}
+
+.volume-tab {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  padding: 0.55rem 0.95rem;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.volume-tab:hover {
+  color: var(--text);
+}
+
+.volume-tab.active {
+  background-color: var(--surface);
+  border-color: var(--ink-rule);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Lesson Running Bar & Tango-cho Word Slip */
+.lesson-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  background-color: var(--bg);
+  border-top: 1px solid var(--ink-rule);
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.tango-headword {
+  font-family: 'Noto Serif JP', 'Newsreader', serif;
+  font-size: 3.35rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 640px) {
+  .tango-headword {
+    font-size: 2.5rem;
+  }
+}
+
+.quiz-option {
+  width: 100%;
+  text-align: left;
+  padding: 0.8rem 1rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.quiz-option.correct {
+  border-color: var(--success);
+  border-left-width: 4px;
+  background-color: var(--accent-soft);
+}
+
+.quiz-option.wrong {
+  border-color: var(--danger);
+  border-left-width: 4px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background-color: rgba(15, 18, 20, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--surface);
+  border: 1.5px solid var(--ink-rule);
+  border-radius: 2px;
+  padding: 1.6rem;
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-success {
+  color: var(--success);
+}
+
+.text-danger {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

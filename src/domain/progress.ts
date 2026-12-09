@@ -1,0 +1,295 @@
+import {
+  LEVEL_ORDER,
+  type CustomSrsCard,
+  type Lesson,
+  type LevelId,
+  type TreeStageInfo,
+  type UserProgressState,
+} from './types';
+
+const TREE_STAGES: ReadonlyArray<{
+  stageNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  name: string;
+  description: string;
+  floorXp: number;
+}> = [
+  { stageNumber: 1, name: 'Hạt giống', description: 'Khởi đầu hành trình làm quen mặt chữ tiếng Nhật.', floorXp: 0 },
+  { stageNumber: 2, name: 'Nảy mầm', description: 'Nắm vững Kana và cấu trúc câu sơ cấp.', floorXp: 150 },
+  { stageNumber: 3, name: 'Phát triển thân', description: 'Tích lũy chữ Hán và chia thể động từ vững vàng.', floorXp: 400 },
+  { stageNumber: 4, name: 'Phân cành', description: 'Đọc hiểu đoạn văn trung cấp N3 không cần phụ thuộc Furigana.', floorXp: 800 },
+  { stageNumber: 5, name: 'Ra lá', description: 'Xử lý ngữ pháp học thuật và văn bản dài trình độ N2.', floorXp: 1350 },
+  { stageNumber: 6, name: 'Kết trái', description: 'Làm chủ sắc thái lập luận và đọc hiểu cao cấp N1.', floorXp: 2000 },
+];
+
+export function createEmptyProgress(nowIso: string): UserProgressState {
+  return {
+    lessonStars: {},
+    unlockedLevels: {
+      kana: true,
+      n5: true,
+      n4: false,
+      n3: false,
+      n2: false,
+      n1: false,
+    },
+    placementPassed: {},
+    srsDeck: {},
+    customCards: [],
+    notes: {},
+    studyDays: [],
+    lastLessonId: null,
+    updatedAt: nowIso,
+  };
+}
+
+export function evaluateQuizStars(
+  correctCount: number,
+  totalCount: number,
+  targetTier: 1 | 2 | 3
+): { scorePercent: number; earnedStars: 0 | 1 | 2 | 3; passed: boolean } {
+  if (totalCount <= 0 || correctCount < 0 || correctCount > totalCount) {
+    throw new Error('Invalid quiz counts');
+  }
+  const scorePercent = Math.round((correctCount / totalCount) * 100);
+  if (targetTier === 3) {
+    const passed = scorePercent === 100;
+    return { scorePercent, earnedStars: passed ? 3 : 0, passed };
+  }
+  if (targetTier === 2) {
+    const passed = scorePercent >= 85;
+    return { scorePercent, earnedStars: passed ? 2 : 0, passed };
+  }
+  const passed = scorePercent >= 80;
+  return { scorePercent, earnedStars: passed ? 1 : 0, passed };
+}
+
+export function computeTotalXp(progress: UserProgressState, lessons: Lesson[]): number {
+  const lessonMap = new Map(lessons.map((l) => [l.id, l]));
+  let xp = 0;
+
+  for (const [lessonId, rec] of Object.entries(progress.lessonStars)) {
+    const lesson = lessonMap.get(lessonId);
+    const baseXp = lesson ? lesson.xpReward : 40;
+    if (rec.stars === 1) xp += baseXp;
+    else if (rec.stars === 2) xp += Math.round(baseXp * 1.35);
+    else if (rec.stars === 3) xp += Math.round(baseXp * 1.75);
+  }
+
+  for (const passRec of Object.values(progress.placementPassed)) {
+    if (passRec.score >= 80) {
+      xp += 120;
+    }
+  }
+
+  // Reward active SRS mastery (cards in box >= 1)
+  for (const card of Object.values(progress.srsDeck)) {
+    xp += card.box * 8;
+  }
+
+  return xp;
+}
+
+export function getTreeStage(totalXp: number): TreeStageInfo {
+  const safeXp = Math.max(0, Math.floor(totalXp));
+  let idx = 0;
+  for (let i = TREE_STAGES.length - 1; i >= 0; i--) {
+    if (safeXp >= TREE_STAGES[i].floorXp) {
+      idx = i;
+      break;
+    }
+  }
+
+  const stage = TREE_STAGES[idx];
+  const next = TREE_STAGES[idx + 1] ?? null;
+  let progressPercent = 100;
+  if (next) {
+    const span = next.floorXp - stage.floorXp;
+    progressPercent = Math.min(100, Math.max(0, Math.round(((safeXp - stage.floorXp) / span) * 100)));
+  }
+
+  return {
+    stageNumber: stage.stageNumber,
+    name: stage.name,
+    description: stage.description,
+    currentXp: safeXp,
+    stageFloorXp: stage.floorXp,
+    nextStageXp: next ? next.floorXp : null,
+    progressPercent,
+  };
+}
+
+export function computeStreakDays(studyDays: string[], todayYmd: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(todayYmd)) {
+    throw new Error(`Invalid YYYY-MM-DD date: ${todayYmd}`);
+  }
+  const daySet = new Set(studyDays);
+  const shiftDay = (ymd: string, delta: number): string => {
+    const d = new Date(`${ymd}T00:00:00.000Z`);
+    d.setUTCDate(d.getUTCDate() + delta);
+    return d.toISOString().slice(0, 10);
+  };
+
+  let cursor = todayYmd;
+  if (!daySet.has(cursor)) {
+    const yesterday = shiftDay(todayYmd, -1);
+    if (!daySet.has(yesterday)) return 0;
+    cursor = yesterday;
+  }
+
+  let streak = 0;
+  while (daySet.has(cursor)) {
+    streak += 1;
+    cursor = shiftDay(cursor, -1);
+  }
+  return streak;
+}
+
+export function isLessonUnlocked(
+  lesson: Lesson,
+  allLessonsInLevel: Lesson[],
+  progress: UserProgressState
+): boolean {
+  if (!progress.unlockedLevels[lesson.level]) {
+    return false;
+  }
+  const sorted = [...allLessonsInLevel].sort((a, b) => a.order - b.order);
+  const idx = sorted.findIndex((item) => item.id === lesson.id);
+  if (idx <= 0) return true;
+  const prev = sorted[idx - 1];
+  return (progress.lessonStars[prev.id]?.stars ?? 0) >= 1;
+}
+
+export function recomputeLevelUnlocks(progress: UserProgressState, allLessons: Lesson[]): Record<LevelId, boolean> {
+  const nextUnlocks: Record<LevelId, boolean> = {
+    ...progress.unlockedLevels,
+    kana: true,
+    n5: true,
+  };
+
+  for (let i = 1; i < LEVEL_ORDER.length; i++) {
+    const lvl = LEVEL_ORDER[i];
+    const prevLvl = LEVEL_ORDER[i - 1];
+    if (progress.placementPassed[lvl]?.score >= 80) {
+      nextUnlocks[lvl] = true;
+      continue;
+    }
+    const prevLessons = allLessons.filter((l) => l.level === prevLvl);
+    if (prevLessons.length > 0 && prevLessons.every((l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1)) {
+      nextUnlocks[lvl] = true;
+    }
+  }
+
+  return nextUnlocks;
+}
+
+export function mergeProgressStates(
+  local: UserProgressState,
+  remote: UserProgressState,
+  nowIso: string
+): UserProgressState {
+  const lessonStars: UserProgressState['lessonStars'] = { ...remote.lessonStars };
+  for (const [lessonId, locRec] of Object.entries(local.lessonStars)) {
+    const remRec = lessonStars[lessonId];
+    if (!remRec) {
+      lessonStars[lessonId] = locRec;
+    } else if (locRec.stars > remRec.stars || (locRec.stars === remRec.stars && locRec.bestScore > remRec.bestScore)) {
+      lessonStars[lessonId] = {
+        stars: locRec.stars,
+        bestScore: Math.max(locRec.bestScore, remRec.bestScore),
+        updatedAt: locRec.updatedAt > remRec.updatedAt ? locRec.updatedAt : remRec.updatedAt,
+      };
+    }
+  }
+
+  const unlockedLevels: Record<LevelId, boolean> = {
+    kana: true,
+    n5: true,
+    n4: Boolean(local.unlockedLevels.n4 || remote.unlockedLevels.n4),
+    n3: Boolean(local.unlockedLevels.n3 || remote.unlockedLevels.n3),
+    n2: Boolean(local.unlockedLevels.n2 || remote.unlockedLevels.n2),
+    n1: Boolean(local.unlockedLevels.n1 || remote.unlockedLevels.n1),
+  };
+
+  const placementPassed: UserProgressState['placementPassed'] = { ...remote.placementPassed };
+  for (const [lvl, locPass] of Object.entries(local.placementPassed)) {
+    const remPass = placementPassed[lvl];
+    if (!remPass || locPass.score > remPass.score) {
+      placementPassed[lvl] = locPass;
+    }
+  }
+
+  const srsDeck: UserProgressState['srsDeck'] = { ...remote.srsDeck };
+  for (const [cardId, locCard] of Object.entries(local.srsDeck)) {
+    const remCard = srsDeck[cardId];
+    if (!remCard || Date.parse(locCard.lastReviewedAt) > Date.parse(remCard.lastReviewedAt)) {
+      srsDeck[cardId] = locCard;
+    }
+  }
+
+  const customMap = new Map<string, CustomSrsCard>();
+  for (const card of [...remote.customCards, ...local.customCards]) {
+    customMap.set(card.id, card);
+  }
+
+  const notes: UserProgressState['notes'] = { ...remote.notes };
+  for (const [key, locNote] of Object.entries(local.notes)) {
+    const remNote = notes[key];
+    if (!remNote || Date.parse(locNote.updatedAt) >= Date.parse(remNote.updatedAt)) {
+      notes[key] = locNote;
+    }
+  }
+
+  const studyDays = Array.from(new Set([...remote.studyDays, ...local.studyDays])).sort();
+  const localNewer = Date.parse(local.updatedAt) >= Date.parse(remote.updatedAt);
+  const lastLessonId = localNewer
+    ? local.lastLessonId ?? remote.lastLessonId
+    : remote.lastLessonId ?? local.lastLessonId;
+
+  return {
+    lessonStars,
+    unlockedLevels,
+    placementPassed,
+    srsDeck,
+    customCards: Array.from(customMap.values()),
+    notes,
+    studyDays,
+    lastLessonId,
+    updatedAt: nowIso,
+  };
+}
+
+export function parseBulkCustomCards(rawText: string, nowIso: string): CustomSrsCard[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    throw new Error('Danh sách thẻ trống.');
+  }
+
+  const parsed: CustomSrsCard[] = [];
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+    const parts = line.includes('\t')
+      ? line.split('\t').map((p) => p.trim())
+      : line.split('|').length >= 3
+        ? line.split('|').map((p) => p.trim())
+        : line.split(',').map((p) => p.trim());
+
+    if (parts.length < 3 || !parts[0] || !parts[1] || !parts[2]) {
+      throw new Error(`Dòng ${idx + 1} sai định dạng (cần: Từ tiếng Nhật | Cách đọc | Nghĩa tiếng Việt).`);
+    }
+
+    parsed.push({
+      id: `custom-${Date.parse(nowIso) || 0}-${idx + 1}`,
+      headword: parts[0],
+      reading: parts[1],
+      meaningVi: parts[2],
+      examplePlain: parts[3] ?? '',
+      createdAt: nowIso,
+    });
+  }
+
+  return parsed;
+}

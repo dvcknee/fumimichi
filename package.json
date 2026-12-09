@@ -1,0 +1,31 @@
+{
+  "name": "fumimichi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Structured Japanese self-study platform from Kana to JLPT N1 with active recall and multi-device sync.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify:gate": "node scripts/verify.mjs",
+    "verify": "npm run typecheck && npm test && npm run verify:gate"
+  },
+  "dependencies": {
+    "hono": "^4.7.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "@types/node": "^22.13.0",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}

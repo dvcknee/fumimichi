@@ -1,0 +1,146 @@
+export type LevelId = 'kana' | 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+
+export const LEVEL_ORDER: readonly LevelId[] = ['kana', 'n5', 'n4', 'n3', 'n2', 'n1'] as const;
+
+export interface LevelMeta {
+  id: LevelId;
+  code: string;
+  title: string;
+  subtitle: string;
+  defaultFurigana: boolean;
+  unlockedByDefault: boolean;
+}
+
+export type LessonKind = 'kana' | 'vocab' | 'kanji' | 'grammar' | 'reading';
+
+export interface StudyCard {
+  id: string;
+  headword: string;
+  reading: string;
+  romaji: string;
+  meaningVi: string;
+  pos: string;
+  note?: string;
+  exampleRubyHtml: string;
+  examplePlain: string;
+  exampleVi: string;
+}
+
+export interface GrammarExample {
+  rubyHtml: string;
+  plainJp: string;
+  vi: string;
+  analysis: string;
+}
+
+export interface GrammarTheory {
+  coreMeaning: string;
+  structure: string[];
+  examples: GrammarExample[];
+  commonMistakes: string[];
+}
+
+export interface ReadingPassage {
+  title: string;
+  contextNote: string;
+  paragraphsRubyHtml: string[];
+  keyTerms: Array<{
+    term: string;
+    reading: string;
+    meaningVi: string;
+  }>;
+}
+
+export interface QuizQuestion {
+  id: string;
+  tier: 1 | 2 | 3;
+  prompt: string;
+  promptRubyHtml?: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface Lesson {
+  id: string;
+  level: LevelId;
+  order: number;
+  kind: LessonKind;
+  title: string;
+  summary: string;
+  xpReward: number;
+  cards?: StudyCard[];
+  grammar?: GrammarTheory;
+  reading?: ReadingPassage;
+  quiz: QuizQuestion[];
+}
+
+export interface PlacementTest {
+  level: Exclude<LevelId, 'kana'>;
+  title: string;
+  passThresholdPercent: number;
+  bonusXp: number;
+  questions: QuizQuestion[];
+}
+
+export interface CurriculumBundle {
+  levels: LevelMeta[];
+  lessons: Lesson[];
+  placementTests: PlacementTest[];
+}
+
+export interface SrsCardState {
+  cardId: string;
+  box: number;
+  intervalDays: number;
+  dueAt: string;
+  lapses: number;
+  lastReviewedAt: string;
+}
+
+export interface CustomSrsCard {
+  id: string;
+  headword: string;
+  reading: string;
+  meaningVi: string;
+  examplePlain: string;
+  createdAt: string;
+}
+
+export interface LessonStarRecord {
+  stars: 0 | 1 | 2 | 3;
+  bestScore: number;
+  updatedAt: string;
+}
+
+export interface PlacementPassRecord {
+  score: number;
+  passedAt: string;
+}
+
+export interface NoteRecord {
+  text: string;
+  updatedAt: string;
+}
+
+export interface UserProgressState {
+  lessonStars: Record<string, LessonStarRecord>;
+  unlockedLevels: Record<LevelId, boolean>;
+  placementPassed: Record<string, PlacementPassRecord>;
+  srsDeck: Record<string, SrsCardState>;
+  customCards: CustomSrsCard[];
+  notes: Record<string, NoteRecord>;
+  studyDays: string[];
+  lastLessonId: string | null;
+  updatedAt: string;
+}
+
+export interface TreeStageInfo {
+  stageNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  name: string;
+  description: string;
+  currentXp: number;
+  stageFloorXp: number;
+  nextStageXp: number | null;
+  progressPercent: number;
+}

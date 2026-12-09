@@ -1,0 +1,289 @@
+import {
+  LEVEL_ORDER,
+  type CurriculumBundle,
+  type CustomSrsCard,
+  type LessonStarRecord,
+  type LevelId,
+  type NoteRecord,
+  type PlacementPassRecord,
+  type SrsCardState,
+  type UserProgressState,
+} from './types';
+
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const LESSON_ID_REGEX = /^[a-z0-9-]{2,48}$/;
+const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function isSafeIsoTimestamp(val: unknown): val is string {
+  return typeof val === 'string' && val.length <= 40 && !Number.isNaN(Date.parse(val));
+}
+
+function isSafeMapKey(key: string, maxLen: number = 80): boolean {
+  if (!key || key.length > maxLen) return false;
+  if (FORBIDDEN_OBJECT_KEYS.has(key)) return false;
+  // Reject ASCII control characters
+  return !/[\u0000-\u001f\u007f]/.test(key);
+}
+
+function hasBalancedSimpleRuby(html: string): boolean {
+  const strippedAllowed = html.replace(/<\/?(ruby|rt|strong|mark)>/g, '');
+  if (/[<>]/.test(strippedAllowed)) {
+    return false;
+  }
+  const openRuby = (html.match(/<ruby>/g) ?? []).length;
+  const closeRuby = (html.match(/<\/ruby>/g) ?? []).length;
+  const openRt = (html.match(/<rt>/g) ?? []).length;
+  const closeRt = (html.match(/<\/rt>/g) ?? []).length;
+  return openRuby === closeRuby && openRt === closeRt;
+}
+
+export function validateCurriculumBundle(bundle: CurriculumBundle): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+
+  const levelIds = bundle.levels.map((l) => l.id);
+  for (const expected of LEVEL_ORDER) {
+    if (!levelIds.includes(expected)) {
+      errors.push(`Missing level metadata for '${expected}'.`);
+    }
+  }
+
+  const seenLessonIds = new Set<string>();
+  for (const lesson of bundle.lessons) {
+    if (seenLessonIds.has(lesson.id)) {
+      errors.push(`Duplicate lesson id '${lesson.id}'.`);
+    }
+    seenLessonIds.add(lesson.id);
+
+    if (!LEVEL_ORDER.includes(lesson.level)) {
+      errors.push(`Invalid level '${String(lesson.level)}' in lesson '${lesson.id}'.`);
+    }
+    if (!lesson.title.trim() || !lesson.summary.trim()) {
+      errors.push(`Lesson '${lesson.id}' has empty title or summary.`);
+    }
+    if (lesson.quiz.length < 3) {
+      errors.push(`Lesson '${lesson.id}' must contain at least 3 quiz questions.`);
+    }
+
+    for (const q of lesson.quiz) {
+      if (q.options.length < 3 || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+        errors.push(`Invalid quiz options/correctIndex in question '${q.id}' of lesson '${lesson.id}'.`);
+      }
+      if (q.promptRubyHtml && !hasBalancedSimpleRuby(q.promptRubyHtml)) {
+        errors.push(`Unsafe or unbalanced ruby HTML in question '${q.id}'.`);
+      }
+    }
+
+    if (lesson.kind === 'kana' || lesson.kind === 'vocab' || lesson.kind === 'kanji') {
+      if (!lesson.cards || lesson.cards.length < 3) {
+        errors.push(`Card lesson '${lesson.id}' must have at least 3 study cards.`);
+      } else {
+        for (const card of lesson.cards) {
+          if (!card.headword || !card.reading || !card.meaningVi) {
+            errors.push(`Incomplete card '${card.id}' in lesson '${lesson.id}'.`);
+          }
+          if (!hasBalancedSimpleRuby(card.exampleRubyHtml)) {
+            errors.push(`Unsafe or unbalanced ruby HTML in card '${card.id}'.`);
+          }
+        }
+      }
+    }
+
+    if (lesson.kind === 'grammar' && (!lesson.grammar || lesson.grammar.examples.length < 2)) {
+      errors.push(`Grammar lesson '${lesson.id}' must include grammar theory with >= 2 examples.`);
+    }
+
+    if (lesson.kind === 'reading') {
+      if (!lesson.reading || lesson.reading.paragraphsRubyHtml.length === 0) {
+        errors.push(`Reading lesson '${lesson.id}' must include paragraphs.`);
+      } else {
+        for (const p of lesson.reading.paragraphsRubyHtml) {
+          if (!hasBalancedSimpleRuby(p)) {
+            errors.push(`Unsafe or unbalanced ruby HTML in reading lesson '${lesson.id}'.`);
+          }
+        }
+      }
+    }
+  }
+
+  for (const lvl of LEVEL_ORDER) {
+    const count = bundle.lessons.filter((l) => l.level === lvl).length;
+    if (count < 2) {
+      errors.push(`Level '${lvl}' must have at least 2 complete lessons (found ${count}).`);
+    }
+  }
+
+  const requiredPlacements: Array<Exclude<LevelId, 'kana'>> = ['n5', 'n4', 'n3', 'n2', 'n1'];
+  for (const lvl of requiredPlacements) {
+    const pt = bundle.placementTests.find((t) => t.level === lvl);
+    if (!pt || pt.questions.length < 3) {
+      errors.push(`Missing or incomplete placement test for '${lvl}'.`);
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+export function sanitizeProgressPayload(input: unknown): UserProgressState | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const obj = input as Record<string, unknown>;
+
+  if (!isSafeIsoTimestamp(obj.updatedAt)) return null;
+  if (!obj.lessonStars || typeof obj.lessonStars !== 'object' || Array.isArray(obj.lessonStars)) return null;
+  if (!obj.unlockedLevels || typeof obj.unlockedLevels !== 'object' || Array.isArray(obj.unlockedLevels)) return null;
+  if (!obj.placementPassed || typeof obj.placementPassed !== 'object' || Array.isArray(obj.placementPassed)) return null;
+  if (!obj.srsDeck || typeof obj.srsDeck !== 'object' || Array.isArray(obj.srsDeck)) return null;
+  if (!Array.isArray(obj.customCards) || !Array.isArray(obj.studyDays)) return null;
+  if (!obj.notes || typeof obj.notes !== 'object' || Array.isArray(obj.notes)) return null;
+  if (obj.lastLessonId !== null && (typeof obj.lastLessonId !== 'string' || !LESSON_ID_REGEX.test(obj.lastLessonId))) {
+    return null;
+  }
+
+  // Reject excessive collection counts
+  const starEntries = Object.entries(obj.lessonStars as Record<string, unknown>);
+  const srsEntries = Object.entries(obj.srsDeck as Record<string, unknown>);
+  const noteEntries = Object.entries(obj.notes as Record<string, unknown>);
+  const placementEntries = Object.entries(obj.placementPassed as Record<string, unknown>);
+
+  if (
+    starEntries.length > 500 ||
+    srsEntries.length > 2000 ||
+    obj.customCards.length > 1000 ||
+    noteEntries.length > 200 ||
+    obj.studyDays.length > 1500 ||
+    placementEntries.length > 10
+  ) {
+    return null;
+  }
+
+  // 1. Reconstruct lessonStars
+  const lessonStars: Record<string, LessonStarRecord> = {};
+  for (const [key, rawVal] of starEntries) {
+    if (!LESSON_ID_REGEX.test(key) || FORBIDDEN_OBJECT_KEYS.has(key)) return null;
+    if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) return null;
+    const rec = rawVal as Record<string, unknown>;
+    if (rec.stars !== 0 && rec.stars !== 1 && rec.stars !== 2 && rec.stars !== 3) return null;
+    if (typeof rec.bestScore !== 'number' || !Number.isFinite(rec.bestScore) || rec.bestScore < 0 || rec.bestScore > 100) {
+      return null;
+    }
+    if (!isSafeIsoTimestamp(rec.updatedAt)) return null;
+    lessonStars[key] = {
+      stars: rec.stars,
+      bestScore: Math.round(rec.bestScore),
+      updatedAt: rec.updatedAt,
+    };
+  }
+
+  // 2. Reconstruct unlockedLevels
+  const rawUnlocks = obj.unlockedLevels as Record<string, unknown>;
+  const unlockedLevels: Record<LevelId, boolean> = {
+    kana: true,
+    n5: true,
+    n4: Boolean(rawUnlocks.n4),
+    n3: Boolean(rawUnlocks.n3),
+    n2: Boolean(rawUnlocks.n2),
+    n1: Boolean(rawUnlocks.n1),
+  };
+
+  // 3. Reconstruct placementPassed
+  const allowedPlacements = new Set(['n5', 'n4', 'n3', 'n2', 'n1']);
+  const placementPassed: Record<string, PlacementPassRecord> = {};
+  for (const [key, rawVal] of placementEntries) {
+    if (!allowedPlacements.has(key)) return null;
+    if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) return null;
+    const rec = rawVal as Record<string, unknown>;
+    if (typeof rec.score !== 'number' || !Number.isFinite(rec.score) || rec.score < 0 || rec.score > 100) return null;
+    if (!isSafeIsoTimestamp(rec.passedAt)) return null;
+    placementPassed[key] = {
+      score: Math.round(rec.score),
+      passedAt: rec.passedAt,
+    };
+  }
+
+  // 4. Reconstruct srsDeck
+  const srsDeck: Record<string, SrsCardState> = {};
+  for (const [key, rawVal] of srsEntries) {
+    if (!isSafeMapKey(key, 80)) return null;
+    if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) return null;
+    const rec = rawVal as Record<string, unknown>;
+    if (typeof rec.cardId !== 'string' || !isSafeMapKey(rec.cardId, 80)) return null;
+    if (typeof rec.box !== 'number' || !Number.isInteger(rec.box) || rec.box < 0 || rec.box > 5) return null;
+    if (
+      typeof rec.intervalDays !== 'number' ||
+      !Number.isInteger(rec.intervalDays) ||
+      rec.intervalDays < 0 ||
+      rec.intervalDays > 365
+    ) {
+      return null;
+    }
+    if (typeof rec.lapses !== 'number' || !Number.isInteger(rec.lapses) || rec.lapses < 0 || rec.lapses > 10000) {
+      return null;
+    }
+    if (!isSafeIsoTimestamp(rec.dueAt) || !isSafeIsoTimestamp(rec.lastReviewedAt)) return null;
+    srsDeck[key] = {
+      cardId: rec.cardId,
+      box: rec.box,
+      intervalDays: rec.intervalDays,
+      dueAt: rec.dueAt,
+      lapses: rec.lapses,
+      lastReviewedAt: rec.lastReviewedAt,
+    };
+  }
+
+  // 5. Reconstruct customCards
+  const customCards: CustomSrsCard[] = [];
+  for (const rawCard of obj.customCards) {
+    if (!rawCard || typeof rawCard !== 'object' || Array.isArray(rawCard)) return null;
+    const c = rawCard as Record<string, unknown>;
+    if (typeof c.id !== 'string' || !isSafeMapKey(c.id, 80)) return null;
+    if (typeof c.headword !== 'string' || c.headword.length < 1 || c.headword.length > 120) return null;
+    if (typeof c.reading !== 'string' || c.reading.length < 1 || c.reading.length > 160) return null;
+    if (typeof c.meaningVi !== 'string' || c.meaningVi.length < 1 || c.meaningVi.length > 300) return null;
+    if (typeof c.examplePlain !== 'string' || c.examplePlain.length > 400) return null;
+    if (!isSafeIsoTimestamp(c.createdAt)) return null;
+    customCards.push({
+      id: c.id,
+      headword: c.headword,
+      reading: c.reading,
+      meaningVi: c.meaningVi,
+      examplePlain: c.examplePlain,
+      createdAt: c.createdAt,
+    });
+  }
+
+  // 6. Reconstruct notes (strict 4000-char cap per note against DB bloat)
+  const notes: Record<string, NoteRecord> = {};
+  for (const [key, rawNote] of noteEntries) {
+    if (!isSafeMapKey(key, 80)) return null;
+    if (!rawNote || typeof rawNote !== 'object' || Array.isArray(rawNote)) return null;
+    const n = rawNote as Record<string, unknown>;
+    if (typeof n.text !== 'string' || n.text.length > 4000) return null;
+    if (!isSafeIsoTimestamp(n.updatedAt)) return null;
+    notes[key] = {
+      text: n.text,
+      updatedAt: n.updatedAt,
+    };
+  }
+
+  // 7. Reconstruct studyDays
+  const studyDaySet = new Set<string>();
+  for (const d of obj.studyDays) {
+    if (typeof d !== 'string' || !YMD_REGEX.test(d)) return null;
+    studyDaySet.add(d);
+  }
+
+  return {
+    lessonStars,
+    unlockedLevels,
+    placementPassed,
+    srsDeck,
+    customCards,
+    notes,
+    studyDays: Array.from(studyDaySet).sort(),
+    lastLessonId: obj.lastLessonId as string | null,
+    updatedAt: obj.updatedAt,
+  };
+}
+
+export function validateProgressPayload(input: unknown): input is UserProgressState {
+  return sanitizeProgressPayload(input) !== null;
+}

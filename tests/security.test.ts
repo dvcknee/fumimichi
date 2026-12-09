@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import { createEmptyProgress } from '../src/domain/progress';
+import { parseSafeRubyMarkup } from '../src/domain/ruby';
+import { sanitizeProgressPayload } from '../src/domain/schema';
+import { createApiApp } from '../src/server/app';
+import { createNodeSqliteDatabase } from '../src/server/node_sqlite';
+
+function extractCookie(res: Response): string {
+  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+}
+
+describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', () => {
+  it('parses legitimate <ruby> and <strong> tags while neutralizing injected HTML/script tags', () => {
+    const clean = parseSafeRubyMarkup('<ruby>毎日<rt>まいにち</rt></ruby>の<strong><ruby>積<rt>つ</rt></ruby>み</strong>');
+    expect(clean[0]).toEqual({ kind: 'ruby', base: '毎日', rt: 'まいにち' });
+    expect(clean[2]).toEqual({
+      kind: 'strong',
+      children: [
+        { kind: 'ruby', base: '積', rt: 'つ' },
+        { kind: 'text', text: 'み' },
+      ],
+    });
+
+    const hostile = parseSafeRubyMarkup('<img src=x onerror=alert(1)><script>evil()</script><ruby>漢<rt>かん</rt></ruby>');
+    const serialized = JSON.stringify(hostile);
+    expect(serialized).not.toContain('<script');
+    expect(serialized).not.toContain('<img');
+    expect(hostile.some((n) => n.kind === 'ruby' && n.base === '漢')).toBe(true);
+  });
+
+  it('blocks oversized notes, out-of-range stars, and __proto__ pollution in sanitizeProgressPayload', () => {
+    const base = createEmptyProgress('2026-12-09T00:00:00.000Z');
+    expect(sanitizeProgressPayload(base)).not.toBeNull();
+
+    // Oversized note > 4000 chars
+    const bloated = structuredClone(base);
+    bloated.notes['general'] = {
+      text: 'A'.repeat(4005),
+      updatedAt: '2026-12-09T00:00:00.000Z',
+    };
+    expect(sanitizeProgressPayload(bloated)).toBeNull();
+
+    // Out-of-range tampered stars
+    const tamperedStars = structuredClone(base) as unknown as Record<string, unknown>;
+    tamperedStars.lessonStars = {
+      'n5-01': { stars: 99, bestScore: 100, updatedAt: '2026-12-09T00:00:00.000Z' },
+    };
+    expect(sanitizeProgressPayload(tamperedStars)).toBeNull();
+
+    // Prototype pollution key inside JSON string
+    const protoJson = JSON.parse(
+      '{"lessonStars":{},"unlockedLevels":{"kana":true,"n5":true},"placementPassed":{},"srsDeck":{},"customCards":[],"notes":{"__proto__":{"text":"x","updatedAt":"2026-12-09T00:00:00.000Z"}},"studyDays":[],"lastLessonId":null,"updatedAt":"2026-12-09T00:00:00.000Z"}'
+    ) as unknown;
+    expect(sanitizeProgressPayload(protoJson)).toBeNull();
+  });
+
+  it('rejects cross-origin CSRF requests, non-JSON form posts, and oversized HTTP payloads', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+
+    // Cross-origin Origin header -> 403
+    const csrfOriginRes = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: {
+          Origin: 'https://malicious-attacker.example',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: 'a@b.com', password: 'password123' }),
+      },
+      { DB: db }
+    );
+    expect(csrfOriginRes.status).toBe(403);
+
+    // Sec-Fetch-Site: cross-site -> 403
+    const csrfFetchSite = await app.request(
+      'http://localhost/api/auth/logout',
+      {
+        method: 'POST',
+        headers: { 'Sec-Fetch-Site': 'cross-site' },
+      },
+      { DB: db }
+    );
+    expect(csrfFetchSite.status).toBe(403);
+
+    // HTML form Content-Type -> 415
+    const formPost = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=a@b.com&password=password123',
+      },
+      { DB: db }
+    );
+    expect(formPost.status).toBe(415);
+
+    // Oversized body (> 64 KB on auth) -> 413
+    const hugeBody = JSON.stringify({
+      email: 'a@b.com',
+      password: 'password123',
+      padding: 'X'.repeat(70 * 1024),
+    });
+    const tooLargeRes = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: hugeBody,
+      },
+      { DB: db }
+    );
+    expect(tooLargeRes.status).toBe(413);
+
+    // Verify CSP & anti-clickjacking headers exist
+    expect(tooLargeRes.headers.get('X-Frame-Options')).toBe('DENY');
+    expect(tooLargeRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(tooLargeRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+  });
+
+  it('enforces registration & brute-force login rate limits and caps concurrent sessions at 5', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+
+    // 1. Register 5 accounts from IP 203.0.113.10 -> allowed; 6th -> 429
+    for (let i = 1; i <= 5; i++) {
+      const r = await app.request(
+        'http://localhost/api/auth/register',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': '203.0.113.10',
+          },
+          body: JSON.stringify({ email: `u${i}@example.com`, password: 'StrongPassword123' }),
+        },
+        { DB: db }
+      );
+      expect(r.status).toBe(201);
+    }
+
+    const sixthReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.10',
+        },
+        body: JSON.stringify({ email: 'u6@example.com', password: 'StrongPassword123' }),
+      },
+      { DB: db }
+    );
+    expect(sixthReg.status).toBe(429);
+    expect(Number(sixthReg.headers.get('Retry-After'))).toBeGreaterThan(0);
+
+    // 2. Session cap: login 6 times across distinct IPs for u1@example.com -> oldest session evicted
+    const cookies: string[] = [];
+    for (let dev = 1; dev <= 6; dev++) {
+      // Wait 2ms so created_at ISO timestamps sort deterministically
+      await new Promise((r) => setTimeout(r, 3));
+      const loginRes = await app.request(
+        'http://localhost/api/auth/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': `198.51.100.${dev}`,
+          },
+          body: JSON.stringify({ email: 'u1@example.com', password: 'StrongPassword123' }),
+        },
+        { DB: db }
+      );
+      expect(loginRes.status).toBe(200);
+      cookies.push(extractCookie(loginRes));
+    }
+
+    // First login cookie was evicted when 6th device logged in (cap = 5)
+    const oldestCheck = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { Cookie: cookies[0] } },
+      { DB: db }
+    );
+    expect(((await oldestCheck.json()) as { user: unknown }).user).toBeNull();
+
+    // Latest login cookie remains active
+    const newestCheck = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { Cookie: cookies[5] } },
+      { DB: db }
+    );
+    expect(((await newestCheck.json()) as { user: { email: string } }).user.email).toBe('u1@example.com');
+
+    // 3. Brute-force wrong password on u2@example.com across rotating IPs -> locked after 6 attempts
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      const bad = await app.request(
+        'http://localhost/api/auth/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': `192.0.2.${attempt}`,
+          },
+          body: JSON.stringify({ email: 'u2@example.com', password: 'WrongPassword000' }),
+        },
+        { DB: db }
+      );
+      expect(bad.status).toBe(401);
+    }
+
+    const seventhAttempt = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '192.0.2.99',
+        },
+        body: JSON.stringify({ email: 'u2@example.com', password: 'WrongPassword000' }),
+      },
+      { DB: db }
+    );
+    expect(seventhAttempt.status).toBe(429);
+  });
+});

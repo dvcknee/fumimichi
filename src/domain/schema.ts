@@ -2,6 +2,7 @@ import {
   LEVEL_ORDER,
   type CurriculumBundle,
   type CustomSrsCard,
+  type DojoKataRecord,
   type LessonStarRecord,
   type LevelId,
   type MockExamRecord,
@@ -168,12 +169,20 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     return null;
   }
 
+  if (
+    obj.dojoKatas !== undefined &&
+    (typeof obj.dojoKatas !== 'object' || obj.dojoKatas === null || Array.isArray(obj.dojoKatas))
+  ) {
+    return null;
+  }
+
   // Reject excessive collection counts
   const starEntries = Object.entries(obj.lessonStars as Record<string, unknown>);
   const srsEntries = Object.entries(obj.srsDeck as Record<string, unknown>);
   const noteEntries = Object.entries(obj.notes as Record<string, unknown>);
   const placementEntries = Object.entries(obj.placementPassed as Record<string, unknown>);
   const mockEntries = Object.entries((obj.mockExams as Record<string, unknown> | undefined) ?? {});
+  const kataEntries = Object.entries((obj.dojoKatas as Record<string, unknown> | undefined) ?? {});
   const deletedEntries = Object.entries((obj.deletedCardIds as Record<string, unknown> | undefined) ?? {});
 
   if (
@@ -184,6 +193,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     obj.studyDays.length > 1500 ||
     placementEntries.length > 10 ||
     mockEntries.length > 10 ||
+    kataEntries.length > 10 ||
     deletedEntries.length > 2000
   ) {
     return null;
@@ -259,6 +269,47 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
       grammarReadingScore: Math.round(gScore),
       listeningScore: Math.round(lScore),
       passed: rec.passed,
+      completedAt: rec.completedAt,
+    };
+  }
+
+  // 3c. Reconstruct dojoKatas
+  const expectedKataTotals: Record<string, 10 | 20 | 30> = {
+    '10_bouts': 10,
+    '20_bouts': 20,
+    '30_bouts': 30,
+  };
+  const dojoKatas: Record<string, DojoKataRecord> = {};
+  for (const [key, rawVal] of kataEntries) {
+    const expectedTotal = expectedKataTotals[key];
+    if (!expectedTotal) return null;
+    if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) return null;
+    const rec = rawVal as Record<string, unknown>;
+    if (
+      rec.totalBouts !== expectedTotal ||
+      typeof rec.bestCorrect !== 'number' ||
+      !Number.isInteger(rec.bestCorrect) ||
+      rec.bestCorrect < 0 ||
+      rec.bestCorrect > expectedTotal ||
+      typeof rec.bestAccuracyPercent !== 'number' ||
+      !Number.isFinite(rec.bestAccuracyPercent) ||
+      rec.bestAccuracyPercent < 0 ||
+      rec.bestAccuracyPercent > 100 ||
+      typeof rec.bestDurationSec !== 'number' ||
+      !Number.isInteger(rec.bestDurationSec) ||
+      rec.bestDurationSec < 0 ||
+      rec.bestDurationSec > 3600 ||
+      (rec.bestSeal !== 0 && rec.bestSeal !== 1 && rec.bestSeal !== 2 && rec.bestSeal !== 3) ||
+      !isSafeIsoTimestamp(rec.completedAt)
+    ) {
+      return null;
+    }
+    dojoKatas[key] = {
+      bestCorrect: rec.bestCorrect,
+      totalBouts: expectedTotal,
+      bestAccuracyPercent: Math.round(rec.bestAccuracyPercent),
+      bestDurationSec: rec.bestDurationSec,
+      bestSeal: rec.bestSeal,
       completedAt: rec.completedAt,
     };
   }
@@ -347,6 +398,7 @@ export function sanitizeProgressPayload(input: unknown): UserProgressState | nul
     unlockedLevels,
     placementPassed,
     mockExams,
+    dojoKatas,
     srsDeck,
     customCards,
     deletedCardIds,

@@ -7,6 +7,7 @@ import {
 } from '../content/index';
 import {
   deleteCardFromProgress,
+  isBetterDojoKataRecord,
   isLessonUnlocked,
   mergeProgressStates,
   recomputeLevelUnlocks,
@@ -15,6 +16,8 @@ import { formatAppRoute, parseAppRoute, type AppRoute } from '../domain/router';
 import { createInitialSrsCard, getDueSrsCards, scheduleSrsReview } from '../domain/srs';
 import type {
   CustomSrsCard,
+  DojoKataRecord,
+  DojoKataTierId,
   Lesson,
   LessonOutline,
   LevelId,
@@ -338,6 +341,23 @@ export function App() {
     }));
   }
 
+  function handleCompleteDojoKata(tierId: DojoKataTierId, record: DojoKataRecord) {
+    const nowIso = new Date().toISOString();
+    commitProgress((prev) => {
+      const prevRec = prev.dojoKatas?.[tierId];
+      const keepNew = isBetterDojoKataRecord(record, prevRec);
+      return {
+        ...prev,
+        dojoKatas: {
+          ...(prev.dojoKatas ?? {}),
+          [tierId]: keepNew ? record : prevRec!,
+        },
+        studyDays: recordStudyToday(prev.studyDays),
+        updatedAt: nowIso,
+      };
+    });
+  }
+
   function handleSaveNote(noteKey: string, text: string) {
     const nowIso = new Date().toISOString();
     commitProgress((prev) => ({
@@ -639,6 +659,7 @@ export function App() {
             onBackHome={() => navigate({ view: 'home' })}
             onAddCustomCards={handleAddCustomCards}
             onRecordStudyActivity={handleRecordStudyActivity}
+            onCompleteDojoKata={handleCompleteDojoKata}
           />
         ) : route.view === 'mock_exam' ? (
           <MockExamView

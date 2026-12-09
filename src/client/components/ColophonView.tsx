@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.2 (100 Chương · 180 Câu Khảo Thí · 1,088 Tổ Hợp Chia Thể)</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.3 (100 Chương · 180 Câu Khảo Thí · 1,392 Tổ Hợp Võ Đường)</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -29,7 +29,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
             <tbody>
               <tr>
                 <th>Cấu trúc ấn phẩm</th>
-                <td>Trọn bộ 6 quyển độc tập hoàn chỉnh gồm 100 Chương và 33 Chặng xoắn ốc từ Kana đến JLPT N1, 269 đồ họa thứ tự nét viết, Ngân hàng Phòng thi thử JLPT 180 câu chuẩn JEES (4 chế độ), Võ đường luyện chia 17 thể (77 mục từ · 1,088 tổ hợp · Khảo bài 10 hiệp & Bảng tra cứu) và Sổ thẻ SRS xuất tệp .tsv.</td>
+                <td>Trọn bộ 6 quyển độc tập hoàn chỉnh gồm 100 Chương và 33 Chặng xoắn ốc từ Kana đến JLPT N1, 269 đồ họa thứ tự nét viết, Ngân hàng Phòng thi thử JLPT 180 câu chuẩn JEES (4 chế độ), Võ đường luyện chia 17 thể (96 mục từ · 1,392 tổ hợp · Sát hạch bấm giờ 10/20/30 hiệp lưu kỷ lục & 24 bài thực chiến Tự/Tha - Đồng âm) và Sổ thẻ SRS xuất tệp .tsv.</td>
               </tr>
               <tr>
                 <th>Hệ thống ấn hoàn thành</th>

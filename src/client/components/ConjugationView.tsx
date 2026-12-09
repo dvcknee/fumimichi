@@ -2,8 +2,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { loadConjugationBankModule } from '../../content/index';
 import {
   checkConjugationAnswer,
+  CONJUGATION_FORMS,
   conjugateWord,
+  evaluatePairTrapAttempt,
   getApplicableForms,
+  getKataTierSpec,
+  KATA_TIER_SPECS,
   KIND_LABELS,
   matchesPosFilter,
   type ConjugatableWord,
@@ -11,9 +15,16 @@ import {
   type ConjugationPosFilter,
   type ConjugationResult,
   type ConjugationTierFilter,
+  type PairTrapCategory,
+  type VerbPairTrapChallenge,
 } from '../../domain/conjugation';
 import { romajiToHiragana } from '../../domain/romaji';
-import type { CustomSrsCard, UserProgressState } from '../../domain/types';
+import type {
+  CustomSrsCard,
+  DojoKataRecord,
+  DojoKataTierId,
+  UserProgressState,
+} from '../../domain/types';
 import { speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
 
@@ -22,9 +33,11 @@ interface ConjugationViewProps {
   onBackHome: () => void;
   onAddCustomCards?: (cards: CustomSrsCard[]) => void;
   onRecordStudyActivity?: () => void;
+  onCompleteDojoKata?: (tierId: DojoKataTierId, record: DojoKataRecord) => void;
 }
 
-type DojoMode = 'free' | 'kata' | 'table';
+type DojoMode = 'free' | 'kata' | 'pairs' | 'table';
+type PairFilter = 'all' | PairTrapCategory;
 
 interface ConjugationPrompt {
   key: string;
@@ -39,13 +52,25 @@ interface KataAttemptRecord {
   correct: boolean;
 }
 
-const KATA_BOUT_COUNT = 10;
-
 const TIER_BADGES: Record<ConjugationFormMeta['tier'], string> = {
   n5: 'N5',
   n4: 'N4',
   n3_n2: 'N3 · N2',
 };
+
+const SEAL_CHARS: Record<0 | 1 | 2 | 3, '未' | '可' | '良' | '極'> = {
+  0: '未',
+  1: '可',
+  2: '良',
+  3: '極',
+};
+
+function formatClock(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
 
 function buildCustomCardFromPrompt(prompt: ConjugationPrompt, nowIso: string): CustomSrsCard {
   const safeId = `conj-${prompt.word.id}-${prompt.formMeta.id}`;
@@ -59,22 +84,66 @@ function buildCustomCardFromPrompt(prompt: ConjugationPrompt, nowIso: string): C
   };
 }
 
-function getKataSeal(correctCount: number, total: number): {
-  seal: '極' | '良' | '可' | '未';
+function buildCustomCardFromPairChallenge(
+  challenge: VerbPairTrapChallenge,
+  targetWord: ConjugatableWord,
+  partnerWord: ConjugatableWord,
+  targetExpected: ConjugationResult,
+  nowIso: string
+): CustomSrsCard {
+  const formMeta = CONJUGATION_FORMS.find((f) => f.id === challenge.targetForm)!;
+  return {
+    id: `conj-pair-${challenge.id}`,
+    headword: `${targetWord.kanji} vs ${partnerWord.kanji} [${formMeta.labelJp}]`,
+    reading: targetExpected.hiraganaForm,
+    meaningVi: `${targetExpected.kanjiForm} · ${challenge.sentenceVi}`,
+    examplePlain: `${challenge.sentenceBeforeBlankJp}${targetExpected.kanjiForm}${challenge.sentenceAfterBlankJp}`,
+    createdAt: nowIso,
+  };
+}
+
+function evaluateKataSeal(correctCount: number, total: number): {
+  sealNum: 0 | 1 | 2 | 3;
+  sealChar: '極' | '良' | '可' | '未';
+  accuracyPercent: number;
   verdictVi: string;
   passed: boolean;
 } {
-  const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-  if (pct === 100) {
-    return { seal: '極', verdictVi: 'Tinh thông tuyệt đối (100%)', passed: true };
+  const accuracyPercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+  if (accuracyPercent === 100) {
+    return {
+      sealNum: 3,
+      sealChar: '極',
+      accuracyPercent,
+      verdictVi: 'Tinh thông tuyệt đối (100% · Ấn 極)',
+      passed: true,
+    };
   }
-  if (pct >= 85) {
-    return { seal: '良', verdictVi: 'Phản xạ vững vàng (Đạt chuẩn Khá)', passed: true };
+  if (accuracyPercent >= 85) {
+    return {
+      sealNum: 2,
+      sealChar: '良',
+      accuracyPercent,
+      verdictVi: 'Phản xạ vững vàng (Đạt chuẩn Khá · Ấn 良)',
+      passed: true,
+    };
   }
-  if (pct >= 80) {
-    return { seal: '可', verdictVi: 'Đạt chuẩn qua ải (80%)', passed: true };
+  if (accuracyPercent >= 80) {
+    return {
+      sealNum: 1,
+      sealChar: '可',
+      accuracyPercent,
+      verdictVi: 'Đạt chuẩn qua ải (80% · Ấn 可)',
+      passed: true,
+    };
   }
-  return { seal: '未', verdictVi: 'Chưa đủ 80% để đóng ấn, hãy rèn lại các thể sai bên dưới', passed: false };
+  return {
+    sealNum: 0,
+    sealChar: '未',
+    accuracyPercent,
+    verdictVi: 'Chưa đủ ngưỡng 80% để đóng ấn cấp độ này, hãy ôn lại các câu sai bên dưới',
+    passed: false,
+  };
 }
 
 export function ConjugationView({
@@ -82,8 +151,10 @@ export function ConjugationView({
   onBackHome,
   onAddCustomCards,
   onRecordStudyActivity,
+  onCompleteDojoKata,
 }: ConjugationViewProps) {
   const [words, setWords] = useState<readonly ConjugatableWord[] | null>(null);
+  const [pairChallenges, setPairChallenges] = useState<readonly VerbPairTrapChallenge[]>([]);
   const [dojoMode, setDojoMode] = useState<DojoMode>('free');
   const [tierFilter, setTierFilter] = useState<ConjugationTierFilter>('all');
   const [posFilter, setPosFilter] = useState<ConjugationPosFilter>('all');
@@ -101,11 +172,29 @@ export function ConjugationView({
   const [correctTotal, setCorrectTotal] = useState<number>(0);
   const [attemptTotal, setAttemptTotal] = useState<number>(0);
 
-  // 10-Bout Kata Challenge state
+  // Timed Multi-Tier Kata Challenge (10 / 20 / 30 bouts)
+  const [kataTierId, setKataTierId] = useState<DojoKataTierId>('10_bouts');
+  const [kataStage, setKataStage] = useState<'brief' | 'running' | 'result'>('brief');
   const [kataQueue, setKataQueue] = useState<ConjugationPrompt[]>([]);
   const [kataIdx, setKataIdx] = useState<number>(0);
   const [kataHistory, setKataHistory] = useState<KataAttemptRecord[]>([]);
-  const [kataFinished, setKataFinished] = useState<boolean>(false);
+  const [kataSecondsLeft, setKataSecondsLeft] = useState<number>(180);
+  const [kataElapsedSec, setKataElapsedSec] = useState<number>(0);
+
+  // Contextual Pair-Trap Dojo (Homophone & Transitive/Intransitive)
+  const [pairFilter, setPairFilter] = useState<PairFilter>('all');
+  const [pairIdx, setPairIdx] = useState<number>(0);
+  const [pairInput, setPairInput] = useState<string>('');
+  const [pairNudge, setPairNudge] = useState<string | null>(null);
+  const [pairResult, setPairResult] = useState<{
+    correct: boolean;
+    messageVi: string;
+    targetWord: ConjugatableWord;
+    partnerWord: ConjugatableWord;
+    targetExpected: ConjugationResult;
+  } | null>(null);
+  const [pairCorrectTotal, setPairCorrectTotal] = useState<number>(0);
+  const [pairAttemptTotal, setPairAttemptTotal] = useState<number>(0);
 
   // Paradigm Table Inspector state
   const [inspectQuery, setInspectQuery] = useState<string>('');
@@ -115,18 +204,30 @@ export function ConjugationView({
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const pairInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     loadConjugationBankModule().then((mod) => {
       if (!cancelled) {
         setWords(mod.CONJUGATION_WORD_BANK);
+        setPairChallenges(mod.VERB_PAIR_TRAP_CHALLENGES);
       }
     });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const wordMap = useMemo(() => {
+    const map = new Map<string, ConjugatableWord>();
+    if (words) {
+      for (const w of words) {
+        map.set(w.id, w);
+      }
+    }
+    return map;
+  }, [words]);
 
   const promptPool: ConjugationPrompt[] = useMemo(() => {
     if (!words) return [];
@@ -153,35 +254,115 @@ export function ConjugationView({
     return pairs;
   }, [words, tierFilter, posFilter]);
 
-  function startNewKataBout(sourcePool: ConjugationPrompt[] = promptPool) {
-    const copy = [...sourcePool];
+  const activeKataSpec = getKataTierSpec(kataTierId);
+
+  function launchTimedKata(targetTierId: DojoKataTierId = kataTierId) {
+    const spec = getKataTierSpec(targetTierId);
+    if (promptPool.length === 0) return;
+
+    const copy = [...promptPool];
     for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = copy[i];
       copy[i] = copy[j];
       copy[j] = tmp;
     }
-    setKataQueue(copy.slice(0, Math.min(KATA_BOUT_COUNT, copy.length)));
+    // If active filter has fewer unique prompts than spec.bouts, cycle cleanly to reach exact spec.bouts
+    const picked: ConjugationPrompt[] = [];
+    while (picked.length < spec.bouts) {
+      picked.push(copy[picked.length % copy.length]);
+    }
+
+    setKataTierId(targetTierId);
+    setKataQueue(picked);
     setKataIdx(0);
     setKataHistory([]);
-    setKataFinished(false);
+    setKataSecondsLeft(spec.timeLimitSec);
+    setKataElapsedSec(0);
     setAnswerInput('');
     setNudgeText(null);
     setResultState(null);
+    setKataStage('running');
     window.setTimeout(() => {
       inputRef.current?.focus();
     }, 20);
   }
+
+  function finalizeKataRun(finalHistory: KataAttemptRecord[], elapsedSec: number) {
+    const spec = getKataTierSpec(kataTierId);
+    // Pad any unanswered bouts (on timeout) as wrong
+    const padded: KataAttemptRecord[] = [...finalHistory];
+    for (let i = padded.length; i < kataQueue.length; i++) {
+      padded.push({
+        prompt: kataQueue[i],
+        userTyped: '(hết giờ)',
+        correct: false,
+      });
+    }
+    const rightCount = padded.filter((h) => h.correct).length;
+    const verdict = evaluateKataSeal(rightCount, spec.bouts);
+    const safeDuration = Math.max(1, Math.min(spec.timeLimitSec, elapsedSec));
+    const rec: DojoKataRecord = {
+      bestCorrect: rightCount,
+      totalBouts: spec.bouts,
+      bestAccuracyPercent: verdict.accuracyPercent,
+      bestDurationSec: safeDuration,
+      bestSeal: verdict.sealNum,
+      completedAt: new Date().toISOString(),
+    };
+
+    setKataHistory(padded);
+    setKataElapsedSec(safeDuration);
+    setKataStage('result');
+    if (onCompleteDojoKata) {
+      onCompleteDojoKata(spec.id, rec);
+    } else {
+      onRecordStudyActivity?.();
+    }
+  }
+
+  useEffect(() => {
+    if (dojoMode !== 'kata' || kataStage !== 'running') return;
+    if (kataSecondsLeft <= 0) {
+      finalizeKataRun(kataHistory, activeKataSpec.timeLimitSec);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setKataSecondsLeft((s) => s - 1);
+      setKataElapsedSec((e) => e + 1);
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [dojoMode, kataStage, kataSecondsLeft, kataHistory, activeKataSpec.timeLimitSec]);
 
   useEffect(() => {
     setPromptIdx(0);
     setAnswerInput('');
     setNudgeText(null);
     setResultState(null);
-    if (dojoMode === 'kata' && promptPool.length > 0) {
-      startNewKataBout(promptPool);
+    if (dojoMode === 'kata' && kataStage === 'running') {
+      setKataStage('brief');
     }
   }, [promptPool]);
+
+  const filteredPairChallenges = useMemo(() => {
+    const base =
+      pairFilter === 'all'
+        ? [...pairChallenges]
+        : pairChallenges.filter((c) => c.category === pairFilter);
+    return base;
+  }, [pairChallenges, pairFilter]);
+
+  useEffect(() => {
+    setPairIdx(0);
+    setPairInput('');
+    setPairNudge(null);
+    setPairResult(null);
+  }, [pairFilter]);
+
+  const currentPairChallenge =
+    filteredPairChallenges.length > 0
+      ? filteredPairChallenges[pairIdx % filteredPairChallenges.length]
+      : null;
 
   const activePrompt: ConjugationPrompt | null =
     dojoMode === 'kata'
@@ -196,6 +377,12 @@ export function ConjugationView({
     return romajiToHiragana(trimmed, { finalizeTrailingN: false });
   }, [answerInput]);
 
+  const livePairHiraganaPreview = useMemo(() => {
+    const trimmed = pairInput.trim();
+    if (!trimmed) return '';
+    return romajiToHiragana(trimmed, { finalizeTrailingN: false });
+  }, [pairInput]);
+
   const filteredInspectWords = useMemo(() => {
     if (!words) return [];
     const q = inspectQuery.trim().toLowerCase();
@@ -207,7 +394,8 @@ export function ConjugationView({
         w.reading.includes(q) ||
         (qHira && w.reading.includes(qHira)) ||
         w.meaningVi.toLowerCase().includes(q) ||
-        (w.sinoViet && w.sinoViet.toLowerCase().includes(q))
+        (w.sinoViet && w.sinoViet.toLowerCase().includes(q)) ||
+        (w.pairKanji && w.pairKanji.includes(q))
     );
   }, [words, inspectQuery]);
 
@@ -220,16 +408,19 @@ export function ConjugationView({
 
   const inspectedParadigmRows = useMemo(() => {
     if (!inspectedWord) return [];
-    return getApplicableForms(inspectedWord, 'all').map((formMeta) => ({
-      formMeta,
-      result: conjugateWord(inspectedWord, formMeta.id),
-      prompt: {
-        key: `${inspectedWord.id}:${formMeta.id}`,
-        word: inspectedWord,
+    return getApplicableForms(inspectedWord, 'all').map((formMeta) => {
+      const result = conjugateWord(inspectedWord, formMeta.id);
+      return {
         formMeta,
-        expected: conjugateWord(inspectedWord, formMeta.id),
-      },
-    }));
+        result,
+        prompt: {
+          key: `${inspectedWord.id}:${formMeta.id}`,
+          word: inspectedWord,
+          formMeta,
+          expected: result,
+        },
+      };
+    });
   }, [inspectedWord]);
 
   const savedSrsIds = useMemo(() => {
@@ -251,6 +442,19 @@ export function ConjugationView({
     onAddCustomCards(cards);
   }
 
+  function pinPairChallengeToSrs() {
+    if (!onAddCustomCards || !currentPairChallenge || !pairResult) return;
+    const nowIso = new Date().toISOString();
+    const card = buildCustomCardFromPairChallenge(
+      currentPairChallenge,
+      pairResult.targetWord,
+      pairResult.partnerWord,
+      pairResult.targetExpected,
+      nowIso
+    );
+    onAddCustomCards([card]);
+  }
+
   function playAudio(text: string) {
     if (speakJapanese(text) === 'missing_voice') {
       setVoiceMissing(true);
@@ -260,11 +464,10 @@ export function ConjugationView({
   function advanceNextPrompt() {
     if (dojoMode === 'kata') {
       if (kataIdx + 1 >= kataQueue.length) {
-        setKataFinished(true);
-        onRecordStudyActivity?.();
-      } else {
-        setKataIdx((i) => i + 1);
+        finalizeKataRun(kataHistory, kataElapsedSec);
+        return;
       }
+      setKataIdx((i) => i + 1);
     } else {
       setPromptIdx((idx) => idx + 1);
     }
@@ -321,33 +524,88 @@ export function ConjugationView({
     }
   }
 
+  function advanceNextPair() {
+    setPairIdx((i) => i + 1);
+    setPairInput('');
+    setPairNudge(null);
+    setPairResult(null);
+    window.setTimeout(() => {
+      pairInputRef.current?.focus();
+    }, 20);
+  }
+
+  function handlePairSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!currentPairChallenge || wordMap.size === 0) return;
+
+    if (pairResult) {
+      advanceNextPair();
+      return;
+    }
+
+    const evalRes = evaluatePairTrapAttempt(pairInput, currentPairChallenge, wordMap);
+    if (evalRes.status === 'nudge') {
+      setPairNudge(evalRes.messageVi);
+      return;
+    }
+
+    setPairNudge(null);
+    const isCorrect = evalRes.status === 'correct';
+    setPairResult({
+      correct: isCorrect,
+      messageVi: evalRes.messageVi,
+      targetWord: evalRes.targetWord,
+      partnerWord: evalRes.partnerWord,
+      targetExpected: evalRes.targetExpected,
+    });
+    setPairAttemptTotal((n) => n + 1);
+    if (isCorrect) {
+      setPairCorrectTotal((n) => n + 1);
+    }
+    onRecordStudyActivity?.();
+  }
+
   const accuracyPercent =
     attemptTotal > 0 ? Math.round((correctTotal / attemptTotal) * 100) : 0;
 
   const kataCorrectCount = kataHistory.filter((h) => h.correct).length;
   const kataMissedPrompts = kataHistory.filter((h) => !h.correct).map((h) => h.prompt);
-  const kataVerdict = getKataSeal(kataCorrectCount, kataQueue.length);
+  const kataVerdict = evaluateKataSeal(kataCorrectCount, activeKataSpec.bouts);
+  const kataEarnedXp = activeKataSpec.xpRewards[kataVerdict.sealNum];
+
+  const leftPairWord = currentPairChallenge ? wordMap.get(currentPairChallenge.leftWordId) ?? null : null;
+  const rightPairWord = currentPairChallenge ? wordMap.get(currentPairChallenge.rightWordId) ?? null : null;
+  const pairTargetFormMeta = currentPairChallenge
+    ? CONJUGATION_FORMS.find((f) => f.id === currentPairChallenge.targetForm) ?? null
+    : null;
 
   return (
     <div className="book-spread">
       <aside className="book-spine" aria-hidden="true">
         <span>文道・活用道場</span>
-        <span className="book-spine-accent">十七活用・特訓</span>
+        <span className="book-spine-accent">段位勝負・自他同音</span>
       </aside>
 
       <div className="stack-lg">
         <header className="stack-sm section-divider-bottom">
           <div className="row-between">
-            <span className="kicker">活用道場 · VÕ ĐƯỜNG LUYỆN CHIA 17 THỂ ĐỘNG TỪ & TÍNH TỪ</span>
-            <button type="button" className="link-action" onClick={onBackHome}>
-              ← Về Trang chủ
-            </button>
+            <span className="kicker">活用道場 · VÕ ĐƯỜNG CHIA 17 THỂ, TAM ĐẲNG SÁT HẠCH & TỰ/THA ĐỒNG ÂM</span>
+            <div className="row-wrap">
+              {dojoMode === 'kata' && kataStage === 'running' && (
+                <span className={`mono-folio exam-timer ${kataSecondsLeft <= 30 ? 'urgent' : ''}`}>
+                  残り {formatClock(kataSecondsLeft)}
+                </span>
+              )}
+              <button type="button" className="link-action" onClick={onBackHome}>
+                ← Về Trang chủ
+              </button>
+            </div>
           </div>
           <h1 className="title-section">
-            Phản xạ biến đổi đuôi từ từ Sơ cấp N5 đến Cổ ngữ N2
+            Phản xạ biến đổi đuôi từ, sát hạch bấm giờ & gỡ bẫy Tự / Tha động từ
           </h1>
           <p className="text-muted prose-measure text-sm">
-            Ngân hàng 77 mục từ trọng điểm (hơn 1,080 tổ hợp) bao quát đủ 9 phụ âm Nhóm 1, bộ 10 động từ bẫy Nhóm 1 đuôi -iru / -eru, ngoại lệ 行く / いい, sai khiến, bị động sai khiến, khẩu ngữ rút gọn 〜ちゃう / 〜じゃう và cổ ngữ 〜ず / 〜ざるを得ない.
+            Ngân hàng 96 mục từ (1,392 tổ hợp qua 17 thể từ N5 đến N2), kèm phòng khảo bài bấm giờ 3 cấp (10 / 20 / 30 hiệp lưu kỷ lục ấn Hanko và thưởng XP) cùng 24 bài thực chiến câu ngữ cảnh phân biệt động từ đồng âm và trợ từ が / を.
           </p>
 
           <div className="volume-strip" role="tablist" aria-label="Chọn chế độ rèn luyện tại Võ đường">
@@ -372,10 +630,22 @@ export function ConjugationView({
               className={`volume-tab ${dojoMode === 'kata' ? 'active' : ''}`}
               onClick={() => {
                 setDojoMode('kata');
-                startNewKataBout(promptPool);
+                setKataStage('brief');
+                setAnswerInput('');
+                setNudgeText(null);
+                setResultState(null);
               }}
             >
-              <span>十本勝負 · Khảo bài 10 hiệp</span>
+              <span>段位勝負 · Khảo bài 10 / 20 / 30 hiệp</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={dojoMode === 'pairs'}
+              className={`volume-tab ${dojoMode === 'pairs' ? 'active' : ''}`}
+              onClick={() => setDojoMode('pairs')}
+            >
+              <span>自他・同音 · Bẫy Tự/Tha & Đồng âm (24)</span>
             </button>
             <button
               type="button"
@@ -384,7 +654,7 @@ export function ConjugationView({
               className={`volume-tab ${dojoMode === 'table' ? 'active' : ''}`}
               onClick={() => setDojoMode('table')}
             >
-              <span>活用一覧表 · Bảng tra 16 thể theo từ</span>
+              <span>活用一覧表 · Bảng tra 16 thể</span>
             </button>
           </div>
         </header>
@@ -395,7 +665,7 @@ export function ConjugationView({
           </div>
         )}
 
-        {dojoMode !== 'table' && (
+        {(dojoMode === 'free' || dojoMode === 'kata') && (
           <section className="paper-sheet stack-md" aria-label="Bộ lọc và bảng điểm phiên luyện">
             <div className="split-2">
               <div className="field">
@@ -404,6 +674,7 @@ export function ConjugationView({
                   id="conj-tier-select"
                   className="select"
                   value={tierFilter}
+                  disabled={dojoMode === 'kata' && kataStage === 'running'}
                   onChange={(e) => setTierFilter(e.target.value as ConjugationTierFilter)}
                 >
                   <option value="all">Tổng hợp toàn bộ 17 thể (N5 → N2)</option>
@@ -419,56 +690,139 @@ export function ConjugationView({
                   id="conj-pos-select"
                   className="select"
                   value={posFilter}
+                  disabled={dojoMode === 'kata' && kataStage === 'running'}
                   onChange={(e) => setPosFilter(e.target.value as ConjugationPosFilter)}
                 >
-                  <option value="all">Toàn bộ 77 Động từ & Tính từ ({promptPool.length} tổ hợp)</option>
-                  <option value="verbs">Chỉ luyện Động từ (61 từ · Nhóm 1 · 2 · 3)</option>
-                  <option value="trap_godan_ru">Đặc trị Bẫy Nhóm 1 đuôi -iru / -eru (帰る · 切る · 知る · 入る · 限る...)</option>
+                  <option value="all">Toàn bộ 96 Động từ & Tính từ ({promptPool.length} tổ hợp)</option>
+                  <option value="verbs">Chỉ luyện Động từ (80 từ · Nhóm 1 · 2 · 3)</option>
+                  <option value="trap_godan_ru">Đặc trị 12 Động từ Bẫy Nhóm 1 đuôi -iru / -eru (帰る · 切る · 練る · 湿る...)</option>
+                  <option value="homophone_and_pairs">Đặc trị Cặp Đồng âm & Tự / Tha động từ (かえる · きる · いる · 決まる/決める...)</option>
                   <option value="irregular">Đặc trị Nhóm 3 & Ngoại lệ (する · 来る · 行く · いい / かっこいい)</option>
                   <option value="adjectives">Chỉ luyện Tính từ (16 từ · Đuôi い & Đuôi な)</option>
                 </select>
               </div>
             </div>
 
+            {dojoMode === 'free' && (
+              <div className="exam-score-grid">
+                <div className="exam-score-cell">
+                  <span className="kicker">CHUỖI ĐÚNG LIÊN TIẾP</span>
+                  <span className="mono-folio title-item">{streak} câu (Cao nhất: {bestStreak})</span>
+                </div>
+                <div className="exam-score-cell">
+                  <span className="kicker">ĐỘ CHÍNH XÁC PHIÊN NÀY</span>
+                  <span className="mono-folio title-item">
+                    {correctTotal}/{attemptTotal} ({attemptTotal > 0 ? `${accuracyPercent}%` : 'Chưa chấm'})
+                  </span>
+                </div>
+                <div className="exam-score-cell">
+                  <span className="kicker">KHO ĐỀ ĐANG MỞ</span>
+                  <span className="mono-folio title-item">{promptPool.length} tổ hợp từ & thể</span>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ================= MODE 2 BRIEFING: MULTI-TIER KATA RECORD BOARD ================= */}
+        {dojoMode === 'kata' && kataStage === 'brief' && (
+          <section className="okuzuke-frame stack-lg" aria-label="Bảng kỷ lục và chọn cấp độ sát hạch bấm giờ">
+            <div className="row-between hairline-bottom">
+              <div>
+                <span className="kicker">段位認定要項 · SÁT HẠCH BẤM GIỜ TAM ĐẲNG (10 · 20 · 30 HIỆP)</span>
+                <h2 className="title-section mt-xs">Bảng Kỷ Lục Ấn Cấp Trên Hồ Sơ Này</h2>
+              </div>
+              <span className="brand-seal">道場印</span>
+            </div>
+
             <div className="exam-score-grid">
-              <div className="exam-score-cell">
-                <span className="kicker">CHUỖI ĐÚNG LIÊN TIẾP</span>
-                <span className="mono-folio title-item">{streak} câu (Cao nhất: {bestStreak})</span>
+              {KATA_TIER_SPECS.map((spec) => {
+                const rec = progress?.dojoKatas?.[spec.id];
+                const sealChar = rec ? SEAL_CHARS[rec.bestSeal] : '未';
+                const earnedXp = rec ? spec.xpRewards[rec.bestSeal] : 0;
+                return (
+                  <div key={spec.id} className="exam-score-cell stack-xs">
+                    <div className="row-between">
+                      <span className="kicker">{spec.rankJp}</span>
+                      <span className="sino-tag">Ấn {sealChar}</span>
+                    </div>
+                    <div className="title-item">{spec.shortVi}</div>
+                    {rec ? (
+                      <div className="text-xs text-muted">
+                        Kỷ lục: <strong>{rec.bestCorrect}/{rec.totalBouts} hiệp</strong> ({rec.bestAccuracyPercent}%) ·{' '}
+                        <strong>{formatClock(rec.bestDurationSec)}</strong>
+                        {earnedXp > 0 && <span className="text-success"> (+{earnedXp} XP)</span>}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted">
+                        Chưa sát hạch · Đạt ≥80% thưởng +{spec.xpRewards[1]} đến +{spec.xpRewards[3]} XP
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="ruled-callout stack-sm">
+              <div className="field">
+                <label htmlFor="conj-kata-tier-select">
+                  Chọn cấp độ sát hạch bấm giờ (Áp dụng trên nhóm lọc đang chọn phía trên)
+                </label>
+                <select
+                  id="conj-kata-tier-select"
+                  className="select"
+                  value={kataTierId}
+                  onChange={(e) => setKataTierId(e.target.value as DojoKataTierId)}
+                >
+                  {KATA_TIER_SPECS.map((spec) => (
+                    <option key={spec.id} value={spec.id}>
+                      {spec.rankJp} · {spec.titleVi}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div className="exam-score-cell">
-                <span className="kicker">ĐỘ CHÍNH XÁC PHIÊN NÀY</span>
-                <span className="mono-folio title-item">
-                  {correctTotal}/{attemptTotal} ({attemptTotal > 0 ? `${accuracyPercent}%` : 'Chưa chấm'})
-                </span>
-              </div>
-              <div className="exam-score-cell">
-                <span className="kicker">
-                  {dojoMode === 'kata' ? 'TIẾN ĐỘ KHẢO BÀI 10 HIỆP' : 'KHO ĐỀ ĐANG MỞ'}
-                </span>
-                <span className="mono-folio title-item">
-                  {dojoMode === 'kata'
-                    ? `${Math.min(kataHistory.length, kataQueue.length)} / ${kataQueue.length} hiệp`
-                    : `${promptPool.length} tổ hợp từ & thể`}
-                </span>
-              </div>
+              <p className="text-muted text-xs">
+                Quy chế đóng ấn: <strong>可 (80%)</strong> +{activeKataSpec.xpRewards[1]} XP ·{' '}
+                <strong>良 (85%+)</strong> +{activeKataSpec.xpRewards[2]} XP ·{' '}
+                <strong>極 (100%)</strong> +{activeKataSpec.xpRewards[3]} XP. Đồng hồ tự động thu bài khi hết {formatClock(activeKataSpec.timeLimitSec)}.
+              </p>
+            </div>
+
+            <div className="row-between">
+              <span className="text-muted text-xs">
+                Kho đề hiện tại: {promptPool.length} tổ hợp khả dụng.
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={promptPool.length === 0}
+                onClick={() => launchTimedKata(kataTierId)}
+              >
+                Bắt đầu bấm giờ {activeKataSpec.bouts} hiệp →
+              </button>
             </div>
           </section>
         )}
 
-        {/* ================= MODE 2 RESULT: 10-BOUT KATA VERDICT ================= */}
-        {dojoMode === 'kata' && kataFinished ? (
+        {/* ================= MODE 2 RESULT: KATA VERDICT CERTIFICATE ================= */}
+        {dojoMode === 'kata' && kataStage === 'result' ? (
           <section className="stack-lg" aria-live="polite">
             <article className="okuzuke-frame stack-lg">
               <div className="row-between hairline-bottom">
                 <div>
-                  <span className="kicker">活用道場・十本勝負判定証</span>
+                  <span className="kicker">活用道場・{activeKataSpec.rankJp}判定証</span>
                   <h2 className="title-section mt-xs">
-                    Kết quả Khảo bài 10 Hiệp: {kataCorrectCount} / {kataQueue.length} hiệp chính xác
+                    {activeKataSpec.shortVi}: {kataCorrectCount} / {activeKataSpec.bouts} hiệp ({kataVerdict.accuracyPercent}%)
                   </h2>
-                  <p className="text-muted text-sm mt-xs">{kataVerdict.verdictVi}</p>
+                  <p className="text-muted text-sm mt-xs">
+                    {kataVerdict.verdictVi} · Thời gian hoàn thành: <strong>{formatClock(kataElapsedSec)}</strong>
+                    {kataEarnedXp > 0 && (
+                      <strong className="text-success"> · Mức thưởng cấp độ: +{kataEarnedXp} XP</strong>
+                    )}
+                  </p>
                 </div>
                 <span className={`exam-verdict-seal ${kataVerdict.passed ? 'pass' : 'fail'}`}>
-                  {kataVerdict.seal}
+                  {kataVerdict.sealChar}
                 </span>
               </div>
 
@@ -476,9 +830,16 @@ export function ConjugationView({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => startNewKataBout(promptPool)}
+                  onClick={() => launchTimedKata(kataTierId)}
                 >
-                  Đấu tiếp 10 hiệp mới →
+                  Đấu lại {activeKataSpec.bouts} hiệp mới →
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setKataStage('brief')}
+                >
+                  Đổi cấp độ (10 / 20 / 30 hiệp)
                 </button>
                 {onAddCustomCards && kataMissedPrompts.length > 0 && (
                   <button
@@ -489,18 +850,11 @@ export function ConjugationView({
                     + Lưu {kataMissedPrompts.length} dạng chia sai vào Sổ thẻ SRS
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setDojoMode('free')}
-                >
-                  Chuyển sang Luyện tự do
-                </button>
               </div>
             </article>
 
             <section className="stack-md">
-              <h3 className="title-item">Biên bản chi tiết 10 hiệp vừa đấu</h3>
+              <h3 className="title-item">Biên bản chi tiết {kataHistory.length} hiệp vừa sát hạch</h3>
               <div className="stack-sm">
                 {kataHistory.map((item, idx) => {
                   const saved = isPromptSavedInSrs(item.prompt);
@@ -554,13 +908,180 @@ export function ConjugationView({
               </div>
             </section>
           </section>
+        ) : dojoMode === 'pairs' ? (
+          /* ================= MODE 3: CONTEXTUAL HOMOPHONE & TRANSITIVITY PAIR DOJO ================= */
+          <section className="stack-lg" aria-live="polite">
+            <div className="paper-sheet split-2">
+              <div className="field">
+                <label htmlFor="conj-pair-cat-select">Chuyên đề phân biệt cặp động từ</label>
+                <select
+                  id="conj-pair-cat-select"
+                  className="select"
+                  value={pairFilter}
+                  onChange={(e) => setPairFilter(e.target.value as PairFilter)}
+                >
+                  <option value="all">Toàn bộ 24 bài thực chiến Đồng âm & Tự / Tha động từ</option>
+                  <option value="homophone">Bẫy Động từ Đồng âm Nhóm 1 vs Nhóm 2 (8 câu: かえる · きる · いる · ねる · しめる)</option>
+                  <option value="transitivity">Thực chiến Tự động từ (が) vs Tha động từ (を) (16 câu từ N5 đến N1)</option>
+                </select>
+              </div>
+
+              <div className="exam-score-cell">
+                <span className="kicker">ĐỘ CHÍNH XÁC CHUYÊN ĐỀ CẶP BẪY</span>
+                <div className="mono-folio title-item mt-xs">
+                  {pairCorrectTotal}/{pairAttemptTotal}{' '}
+                  ({pairAttemptTotal > 0 ? `${Math.round((pairCorrectTotal / pairAttemptTotal) * 100)}%` : 'Chưa chấm'})
+                </div>
+              </div>
+            </div>
+
+            {currentPairChallenge && leftPairWord && rightPairWord && pairTargetFormMeta ? (
+              <article className="okuzuke-frame stack-lg">
+                <div className="row-between hairline-bottom">
+                  <div className="row-wrap">
+                    <span className="rubric-tag">
+                      {currentPairChallenge.category === 'homophone'
+                        ? '同音異義 · BẪY ĐỒNG ÂM KHÁC NHÓM'
+                        : '自動詞・他動詞 · PHÂN BIỆT TỰ / THA ĐỘNG TỪ'}
+                    </span>
+                    <span className="sino-tag">Trình độ {currentPairChallenge.levelTag}</span>
+                  </div>
+                  <span className="mono-folio text-muted text-xs">
+                    Bài #{(pairIdx % filteredPairChallenges.length) + 1} / {filteredPairChallenges.length}
+                  </span>
+                </div>
+
+                <div className="split-2">
+                  {[leftPairWord, rightPairWord].map((cand) => (
+                    <div key={cand.id} className="paper-sheet stack-xs">
+                      <div className="row-between">
+                        <strong className="title-item jp-serif">
+                          {cand.kanji} <span className="text-muted text-sm">({cand.reading})</span>
+                        </strong>
+                        <span className="sino-tag">{KIND_LABELS[cand.kind]}</span>
+                      </div>
+                      <div className="text-sm">{cand.meaningVi}</div>
+                      {cand.transitivity && (
+                        <span className="kicker">
+                          {cand.transitivity === 'intransitive'
+                            ? '自動詞 · Tự động từ (thường đi với が / に)'
+                            : '他動詞 · Tha động từ (tác động lên tân ngữ を)'}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="ruled-callout stack-sm">
+                  <span className="kicker">
+                    CHỌN ĐÚNG ĐỘNG TỪ TRONG CẶP TRÊN VÀ CHIA SANG: {pairTargetFormMeta.labelJp} ({pairTargetFormMeta.labelVi})
+                  </span>
+                  <div className="title-section jp-serif">
+                    「{currentPairChallenge.sentenceBeforeBlankJp}
+                    <span className="mono-folio"> [______] </span>
+                    {currentPairChallenge.sentenceAfterBlankJp}」
+                  </div>
+                  <div className="text-muted text-sm">Nghĩa câu: {currentPairChallenge.sentenceVi}</div>
+                </div>
+
+                <form className="stack-md" onSubmit={handlePairSubmit}>
+                  <div className="recall-input-row">
+                    <div className="field flex-fill">
+                      <label htmlFor="conj-pair-input">
+                        Gõ động từ đã chia bằng Hiragana hoặc Romaji (nếu chọn nhầm từ cặp, hệ thống sẽ chỉ rõ trợ từ gợi ý)
+                      </label>
+                      <input
+                        ref={pairInputRef}
+                        id="conj-pair-input"
+                        type="text"
+                        className="ink-input jp-sans"
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        value={pairInput}
+                        readOnly={pairResult !== null}
+                        onChange={(e) => {
+                          setPairInput(e.target.value);
+                          if (pairNudge) setPairNudge(null);
+                        }}
+                      />
+                    </div>
+                    <button type="submit" className="btn btn-primary">
+                      {pairResult ? 'Bài đối chiếu tiếp →' : 'Đối chiếu đáp án'}
+                    </button>
+                    {!pairResult && (
+                      <button type="button" className="btn" onClick={advanceNextPair}>
+                        Qua câu khác
+                      </button>
+                    )}
+                  </div>
+
+                  {livePairHiraganaPreview && !pairResult && (
+                    <div className="text-muted text-xs">
+                      Chuyển âm Hiragana trực tiếp:{' '}
+                      <span className="jp-sans font-semibold">{livePairHiraganaPreview}</span>
+                    </div>
+                  )}
+
+                  {pairNudge && (
+                    <div className="nudge-notice" role="status">
+                      {pairNudge}
+                    </div>
+                  )}
+                </form>
+
+                {pairResult && (
+                  <div className="ruled-callout stack-sm" role="status">
+                    <div className="row-between">
+                      <div className={`title-item ${pairResult.correct ? 'text-success' : 'text-danger'}`}>
+                        {pairResult.correct ? '印 Chính xác!' : 'Chưa khớp quy tắc'} · {pairResult.messageVi}
+                      </div>
+                      <div className="row-wrap">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            playAudio(
+                              `${currentPairChallenge.sentenceBeforeBlankJp}${pairResult.targetExpected.kanjiForm}${currentPairChallenge.sentenceAfterBlankJp}`
+                            )
+                          }
+                        >
+                          <IconVolume size={14} /> <span>Nghe cả câu hoàn chỉnh</span>
+                        </button>
+                        {onAddCustomCards && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={savedSrsIds.has(`conj-pair-${currentPairChallenge.id}`)}
+                            onClick={pinPairChallengeToSrs}
+                          >
+                            {savedSrsIds.has(`conj-pair-${currentPairChallenge.id}`)
+                              ? 'Đã lưu cặp này trong SRS'
+                              : '+ Ghim câu đối chiếu vào SRS'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-sm">
+                      <strong>Dấu hiệu nhận biết:</strong> {currentPairChallenge.particleCue}
+                    </div>
+                    <div className="text-sm">{currentPairChallenge.contrastExplanationVi}</div>
+                  </div>
+                )}
+              </article>
+            ) : (
+              <section className="paper-sheet stack-sm">
+                <p className="text-muted text-sm">Đang mở bộ 24 câu thực chiến phân biệt cặp động từ...</p>
+              </section>
+            )}
+          </section>
         ) : dojoMode === 'table' ? (
-          /* ================= MODE 3: 16-FORM PARADIGM TABLE INSPECTOR ================= */
+          /* ================= MODE 4: 16-FORM PARADIGM TABLE INSPECTOR ================= */
           <section className="okuzuke-frame stack-lg" aria-label="Bảng tra cứu đầy đủ các thể của từng từ">
             <div className="split-2">
               <div className="field">
                 <label htmlFor="conj-inspect-filter">
-                  Tìm nhanh theo chữ Hán, Hiragana, Romaji hoặc nghĩa tiếng Việt
+                  Tìm nhanh theo chữ Hán, Hiragana, Romaji, từ cặp hoặc nghĩa tiếng Việt
                 </label>
                 <input
                   id="conj-inspect-filter"
@@ -596,6 +1117,14 @@ export function ConjugationView({
                   <div className="row-wrap">
                     <span className="title-section jp-serif">{inspectedWord.kanji}</span>
                     <span className="rubric-tag">{KIND_LABELS[inspectedWord.kind]}</span>
+                    {inspectedWord.transitivity && (
+                      <span className="sino-tag">
+                        {inspectedWord.transitivity === 'intransitive' ? '自動詞 (が)' : '他動詞 (を)'}
+                      </span>
+                    )}
+                    {inspectedWord.pairKanji && (
+                      <span className="sino-tag">Đối chiếu: {inspectedWord.pairKanji}</span>
+                    )}
                     {inspectedWord.isTrapGodanRu && (
                       <span className="sino-tag">Bẫy Nhóm 1 (-iru/-eru)</span>
                     )}
@@ -673,20 +1202,25 @@ export function ConjugationView({
             <p className="text-muted text-sm">
               {words && promptPool.length === 0
                 ? 'Nhóm từ đang chọn không có thể áp dụng ở bậc này (ví dụ Tính từ không chia các thể riêng của Động từ N3/N2). Hãy chọn "Tổng hợp toàn bộ 17 thể" hoặc đổi nhóm từ.'
-                : 'Đang tải danh mục 77 từ vựng và bảng quy tắc 17 thể...'}
+                : 'Đang tải danh mục 96 từ vựng và bảng quy tắc 17 thể...'}
             </p>
           </section>
         ) : (
-          /* ================= MODE 1 & ACTIVE MODE 2 DRILL CARD ================= */
+          /* ================= MODE 1 & ACTIVE TIMED MODE 2 DRILL CARD ================= */
           <section className="okuzuke-frame stack-lg" aria-live="polite">
             <div className="row-between hairline-bottom">
               <div className="row-wrap">
                 <span className="rubric-tag">{KIND_LABELS[activePrompt.word.kind]}</span>
+                {activePrompt.word.transitivity && (
+                  <span className="sino-tag">
+                    {activePrompt.word.transitivity === 'intransitive' ? '自動詞 (が)' : '他動詞 (を)'}
+                  </span>
+                )}
+                {activePrompt.word.pairKanji && (
+                  <span className="sino-tag">Đối chiếu: {activePrompt.word.pairKanji}</span>
+                )}
                 {activePrompt.word.isTrapGodanRu && (
                   <span className="sino-tag">Bẫy Nhóm 1 (-iru/-eru)</span>
-                )}
-                {activePrompt.word.levelTag && (
-                  <span className="sino-tag">Từ vựng {activePrompt.word.levelTag}</span>
                 )}
                 {activePrompt.word.sinoViet && (
                   <span className="sino-tag">[{activePrompt.word.sinoViet}]</span>
@@ -694,7 +1228,7 @@ export function ConjugationView({
               </div>
               <span className="mono-folio text-muted text-xs">
                 {dojoMode === 'kata'
-                  ? `HIỆP ${String(kataIdx + 1).padStart(2, '0')} / ${String(kataQueue.length).padStart(2, '0')}`
+                  ? `${activeKataSpec.rankJp} · HIỆP ${String(kataIdx + 1).padStart(2, '0')} / ${String(kataQueue.length).padStart(2, '0')}`
                   : `Thẻ #${(promptIdx % promptPool.length) + 1} / ${promptPool.length}`}
               </span>
             </div>
@@ -750,7 +1284,7 @@ export function ConjugationView({
                 <button type="submit" className="btn btn-primary">
                   {resultState
                     ? dojoMode === 'kata' && kataIdx + 1 >= kataQueue.length
-                      ? 'Xem bảng kết quả 10 hiệp →'
+                      ? 'Nộp kết quả sát hạch →'
                       : 'Câu tiếp theo →'
                     : 'Đối chiếu đáp án'}
                 </button>
@@ -822,8 +1356,8 @@ export function ConjugationView({
         <section className="paper-sheet stack-md">
           <div className="row-between">
             <div>
-              <span className="kicker">早見表 · BẢNG TRA NHANH 17 THỂ & CÁC NGOẠI LỆ BẪY THI</span>
-              <h2 className="title-item mt-xs">Tóm lược quy tắc biến âm Động từ & Tính từ từ N5 đến N2</h2>
+              <span className="kicker">早見表 · BẢNG TRA NHANH 17 THỂ, ĐỒNG ÂM & CẶP TỰ / THA ĐỘNG TỪ</span>
+              <h2 className="title-item mt-xs">Tóm lược quy tắc biến âm & 5 cặp đồng âm khác nhóm hay bẫy nhất</h2>
             </div>
             <button
               type="button"
@@ -838,6 +1372,22 @@ export function ConjugationView({
             <table className="okuzuke-table">
               <tbody>
                 <tr>
+                  <th>5 Cặp Đồng âm khác nhóm (五段 vs 一段)</th>
+                  <td>
+                    <strong>帰る</strong> (かえる · về · Nhóm 1: かえらない / かえって) ↔ <strong>変える</strong> (かえる · đổi · Nhóm 2: かえない / かえて) ·{' '}
+                    <strong>切る</strong> (きる · cắt · Nhóm 1: きらない) ↔ <strong>着る</strong> (きる · mặc · Nhóm 2: きない) ·{' '}
+                    <strong>要る</strong> (いる · cần · Nhóm 1: いらない) ↔ <strong>居る</strong> (いる · ở · Nhóm 2: いない) ·{' '}
+                    <strong>練る</strong> (ねる · trau chuốt · Nhóm 1: ねった) ↔ <strong>寝る</strong> (ねる · ngủ · Nhóm 2: ねた) ·{' '}
+                    <strong>湿る</strong> (しめる · ẩm · Nhóm 1: しめった) ↔ <strong>閉める</strong> (しめる · đóng · Nhóm 2: しめた).
+                  </td>
+                </tr>
+                <tr>
+                  <th>Quy luật nhận diện Tự (が) / Tha (を)</th>
+                  <td>
+                    Đuôi <strong>-aru</strong> hầu hết là <strong>Tự động từ Nhóm 1</strong> đi với <strong>が</strong> (決まる · 閉まる · 集まる), đối xứng với đuôi <strong>-eru Tha động từ Nhóm 2</strong> đi với <strong>を</strong> (決める · 閉める · 集める). Ngược lại, đuôi <strong>-su</strong> luôn là <strong>Tha động từ Nhóm 1</strong> đi với <strong>を</strong> (落とす · 壊す · 直す · 覆す).
+                  </td>
+                </tr>
+                <tr>
                   <th>Nhóm 1 (五段 · て / た / ちゃう)</th>
                   <td>
                     <strong>う · つ · る</strong> → <strong>って / った / っちゃう</strong>;{' '}
@@ -848,34 +1398,10 @@ export function ConjugationView({
                   </td>
                 </tr>
                 <tr>
-                  <th>10 Động từ Bẫy Nhóm 1 (-iru / -eru)</th>
+                  <th>Sai khiến, Bị động sai khiến & Cổ ngữ N2</th>
                   <td>
-                    Trông giống Nhóm 2 nhưng bắt buộc chia theo <strong>Nhóm 1</strong>:{' '}
-                    <strong>帰る</strong> (かえる), <strong>切る</strong> (きる), <strong>知る</strong> (しる),{' '}
-                    <strong>入る</strong> (はいる), <strong>走る</strong> (はしる), <strong>要る</strong> (いる),{' '}
-                    <strong>減る</strong> (へる), <strong>滑る</strong> (すべる), <strong>焦る</strong> (あせる),{' '}
-                    <strong>限る</strong> (かぎる).
-                  </td>
-                </tr>
-                <tr>
-                  <th>Sai khiến & Bị động sai khiến (N4)</th>
-                  <td>
-                    <strong>Nhóm 1</strong>: cột <strong>a + せる</strong> (sai khiến) và cột <strong>a + される</strong> (bị động sai khiến rút gọn; riêng đuôi <strong>す</strong> như <strong>話す</strong> bắt buộc giữ nguyên <strong>話させられる</strong>, không dùng <em>*話さされる</em>).{' '}
-                    <strong>Nhóm 2</strong>: bỏ る + <strong>させる / させられる</strong>.
-                  </td>
-                </tr>
-                <tr>
-                  <th>Mệnh lệnh & Cổ ngữ N3 / N2</th>
-                  <td>
-                    <strong>Mệnh lệnh</strong>: Nhóm 1 sang cột <strong>e</strong>; Nhóm 2 bỏ る + <strong>ろ</strong>; <strong>する → しろ (せよ)</strong>; <strong>来る → こい</strong>.{' '}
-                    <strong>Cổ ngữ phủ định</strong>: cột a / bỏ る + <strong>ず / ざるを得ない</strong>; riêng <strong>する</strong> bắt buộc biến thành <strong>せず / せざるを得ない</strong> (tuyệt đối không dùng <em>*しず / *しざる</em>); <strong>来る → こず / こざるを得ない</strong>.
-                  </td>
-                </tr>
-                <tr>
-                  <th>Tính từ い & な (7 thể)</th>
-                  <td>
-                    <strong>Đuôi い</strong>: 〜です · 〜くない · 〜くて · 〜かった · 〜くなかった · <strong>〜く (phó từ)</strong> · 〜ければ (ngoại lệ <strong>いい / かっこいい</strong> đổi gốc sang <strong>よ- / かっこよ-</strong>).{' '}
-                    <strong>Đuôi な</strong>: 〜です · 〜じゃない (ではない) · 〜で · 〜だった · 〜じゃなかった · <strong>〜に (phó từ)</strong> · 〜なら (であれば).
+                    <strong>Nhóm 1</strong>: cột <strong>a + せる / される</strong> (riêng đuôi <strong>す</strong> như <strong>話す</strong> giữ nguyên <strong>話させられる</strong>).{' '}
+                    <strong>Cổ ngữ phủ định</strong>: <strong>する → せず / せざるを得ない</strong>; <strong>来る → こい (mệnh lệnh) / こず / こざるを得ない</strong>.
                   </td>
                 </tr>
               </tbody>

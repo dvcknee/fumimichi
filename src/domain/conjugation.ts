@@ -1,4 +1,5 @@
 import { evaluateActiveRecallAttempt } from './romaji';
+import type { DojoKataTierId } from './types';
 
 export type ConjugatableKind = 'godan' | 'ichidan' | 'suru' | 'kuru' | 'i_adj' | 'na_adj';
 
@@ -27,8 +28,53 @@ export type ConjugationPosFilter =
   | 'all'
   | 'verbs'
   | 'trap_godan_ru'
+  | 'homophone_and_pairs'
   | 'irregular'
   | 'adjectives';
+
+export interface KataTierSpec {
+  id: DojoKataTierId;
+  bouts: 10 | 20 | 30;
+  timeLimitSec: number;
+  rankJp: string;
+  shortVi: string;
+  titleVi: string;
+  xpRewards: readonly [number, number, number, number];
+}
+
+export const KATA_TIER_SPECS: readonly KataTierSpec[] = [
+  {
+    id: '10_bouts',
+    bouts: 10,
+    timeLimitSec: 180,
+    rankJp: '十本勝負',
+    shortVi: 'Sơ đẳng · 10 hiệp (03:00)',
+    titleVi: 'Sơ đẳng · 10 hiệp bấm giờ (Giới hạn 3 phút · Thưởng tối đa +80 XP)',
+    xpRewards: [0, 40, 60, 80],
+  },
+  {
+    id: '20_bouts',
+    bouts: 20,
+    timeLimitSec: 300,
+    rankJp: '二十本勝負',
+    shortVi: 'Trung đẳng · 20 hiệp (05:00)',
+    titleVi: 'Trung đẳng · 20 hiệp bấm giờ (Giới hạn 5 phút · Thưởng tối đa +150 XP)',
+    xpRewards: [0, 80, 110, 150],
+  },
+  {
+    id: '30_bouts',
+    bouts: 30,
+    timeLimitSec: 420,
+    rankJp: '三十本勝負',
+    shortVi: 'Cao đẳng · 30 hiệp (07:00)',
+    titleVi: 'Cao đẳng · 30 hiệp bấm giờ (Giới hạn 7 phút · Thưởng tối đa +220 XP)',
+    xpRewards: [0, 120, 165, 220],
+  },
+] as const;
+
+export function getKataTierSpec(tierId: DojoKataTierId): KataTierSpec {
+  return KATA_TIER_SPECS.find((t) => t.id === tierId) ?? KATA_TIER_SPECS[0];
+}
 
 export interface ConjugatableWord {
   id: string;
@@ -38,6 +84,9 @@ export interface ConjugatableWord {
   sinoViet?: string;
   kind: ConjugatableKind;
   levelTag?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  transitivity?: 'intransitive' | 'transitive';
+  pairKanji?: string;
+  isHomophoneTrap?: boolean;
   isIkuException?: boolean;
   isIiException?: boolean;
   isTrapGodanRu?: boolean;
@@ -326,6 +375,8 @@ export function matchesPosFilter(word: ConjugatableWord, filter: ConjugationPosF
       return !isAdj;
     case 'trap_godan_ru':
       return Boolean(word.isTrapGodanRu);
+    case 'homophone_and_pairs':
+      return Boolean(word.isHomophoneTrap || word.pairKanji);
     case 'irregular':
       return (
         word.kind === 'suru' ||
@@ -896,5 +947,81 @@ export function checkConjugationAnswer(
   return {
     status: 'wrong',
     messageVi: `Đáp án chuẩn: ${expected.kanjiForm} (${expected.hiraganaForm})`,
+  };
+}
+
+export type PairTrapCategory = 'homophone' | 'transitivity';
+
+export interface VerbPairTrapChallenge {
+  id: string;
+  category: PairTrapCategory;
+  levelTag: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  leftWordId: string;
+  rightWordId: string;
+  targetWordId: string;
+  targetForm: ConjugationFormId;
+  sentenceBeforeBlankJp: string;
+  sentenceAfterBlankJp: string;
+  sentenceVi: string;
+  particleCue: string;
+  contrastExplanationVi: string;
+}
+
+export function evaluatePairTrapAttempt(
+  rawInput: string,
+  challenge: VerbPairTrapChallenge,
+  wordMap: ReadonlyMap<string, ConjugatableWord>
+): {
+  status: 'correct' | 'nudge' | 'wrong';
+  messageVi: string;
+  targetWord: ConjugatableWord;
+  partnerWord: ConjugatableWord;
+  targetExpected: ConjugationResult;
+} {
+  const left = wordMap.get(challenge.leftWordId);
+  const right = wordMap.get(challenge.rightWordId);
+  if (!left || !right) {
+    throw new Error(`Missing pair words for challenge '${challenge.id}'`);
+  }
+
+  const targetWord = challenge.targetWordId === left.id ? left : right;
+  const partnerWord = challenge.targetWordId === left.id ? right : left;
+  const targetExpected = conjugateWord(targetWord, challenge.targetForm);
+  const partnerExpected = conjugateWord(partnerWord, challenge.targetForm);
+  const formMeta = CONJUGATION_FORMS.find((f) => f.id === challenge.targetForm)!;
+
+  const targetCheck = checkConjugationAnswer(rawInput, targetExpected);
+  if (targetCheck.status === 'correct' || targetCheck.status === 'nudge') {
+    return {
+      status: targetCheck.status,
+      messageVi: targetCheck.messageVi,
+      targetWord,
+      partnerWord,
+      targetExpected,
+    };
+  }
+
+  // Check if learner chose the wrong partner verb in the pair!
+  const partnerCheck = checkConjugationAnswer(rawInput, partnerExpected);
+  if (partnerCheck.status === 'correct' || partnerCheck.status === 'nudge') {
+    const nudgeMsg =
+      challenge.category === 'transitivity'
+        ? `Bạn vừa chia theo động từ cặp ${partnerWord.kanji} (${partnerExpected.hiraganaForm})! Hãy nhìn dấu hiệu "${challenge.particleCue}" trong câu: ở đây phải chọn ${targetWord.kanji} (${targetWord.reading}) rồi chia sang ${formMeta.labelJp} -> hãy gõ lại nhé!`
+        : `Bạn vừa chia theo từ đồng âm ${partnerWord.kanji} (${KIND_LABELS[partnerWord.kind]}: ${partnerExpected.hiraganaForm})! Trong câu này nghĩa là "${targetWord.meaningVi}" nên phải chia ${targetWord.kanji} theo ${KIND_LABELS[targetWord.kind]} -> hãy gõ lại nhé!`;
+    return {
+      status: 'nudge',
+      messageVi: nudgeMsg,
+      targetWord,
+      partnerWord,
+      targetExpected,
+    };
+  }
+
+  return {
+    status: 'wrong',
+    messageVi: `Đáp án chuẩn: ${targetExpected.kanjiForm} (${targetExpected.hiraganaForm}) [Từ gốc: ${targetWord.kanji} · ${KIND_LABELS[targetWord.kind]}]`,
+    targetWord,
+    partnerWord,
+    targetExpected,
   };
 }

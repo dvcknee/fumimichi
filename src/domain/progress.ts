@@ -1,6 +1,7 @@
 import {
   LEVEL_ORDER,
   type CustomSrsCard,
+  type DojoKataRecord,
   type Lesson,
   type LevelId,
   type TreeStageInfo,
@@ -35,6 +36,7 @@ export function createEmptyProgress(nowIso: string): UserProgressState {
     },
     placementPassed: {},
     mockExams: {},
+    dojoKatas: {},
     srsDeck: {},
     customCards: [],
     deletedCardIds: {},
@@ -89,6 +91,19 @@ export function computeTotalXp(progress: UserProgressState, lessons: ReadonlyArr
   for (const mockRec of Object.values(progress.mockExams ?? {})) {
     if (mockRec.passed) {
       xp += 180;
+    }
+  }
+
+  // Reward passed Conjugation Dojo ranked Kata tiers (10 / 20 / 30 bouts)
+  const kataXpTable: Record<string, [number, number, number, number]> = {
+    '10_bouts': [0, 40, 60, 80],
+    '20_bouts': [0, 80, 110, 150],
+    '30_bouts': [0, 120, 165, 220],
+  };
+  for (const [tierKey, kataRec] of Object.entries(progress.dojoKatas ?? {})) {
+    const row = kataXpTable[tierKey];
+    if (row && kataRec.bestSeal >= 1 && kataRec.bestSeal <= 3) {
+      xp += row[kataRec.bestSeal];
     }
   }
 
@@ -196,6 +211,20 @@ export function recomputeLevelUnlocks(
   return nextUnlocks;
 }
 
+export function isBetterDojoKataRecord(
+  candidate: DojoKataRecord,
+  existing: DojoKataRecord | undefined
+): boolean {
+  if (!existing) return true;
+  if (candidate.bestSeal !== existing.bestSeal) {
+    return candidate.bestSeal > existing.bestSeal;
+  }
+  if (candidate.bestAccuracyPercent !== existing.bestAccuracyPercent) {
+    return candidate.bestAccuracyPercent > existing.bestAccuracyPercent;
+  }
+  return candidate.bestDurationSec <= existing.bestDurationSec;
+}
+
 export function mergeProgressStates(
   local: UserProgressState,
   remote: UserProgressState,
@@ -241,6 +270,13 @@ export function mergeProgressStates(
       (locMock.passed === remMock.passed && locMock.totalScore > remMock.totalScore)
     ) {
       mockExams[lvl] = locMock;
+    }
+  }
+
+  const dojoKatas: NonNullable<UserProgressState['dojoKatas']> = { ...(remote.dojoKatas ?? {}) };
+  for (const [tierId, locKata] of Object.entries(local.dojoKatas ?? {})) {
+    if (isBetterDojoKataRecord(locKata, dojoKatas[tierId])) {
+      dojoKatas[tierId] = locKata;
     }
   }
 
@@ -303,6 +339,7 @@ export function mergeProgressStates(
     unlockedLevels,
     placementPassed,
     mockExams,
+    dojoKatas,
     srsDeck,
     customCards: Array.from(customMap.values()),
     deletedCardIds,

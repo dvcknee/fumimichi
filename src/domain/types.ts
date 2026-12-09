@@ -180,6 +180,17 @@ export interface MockExamPaper {
   questions: MockExamQuestion[];
 }
 
+export type DojoKataTierId = '10_bouts' | '20_bouts' | '30_bouts';
+
+export interface DojoKataRecord {
+  bestCorrect: number;
+  totalBouts: 10 | 20 | 30;
+  bestAccuracyPercent: number;
+  bestDurationSec: number;
+  bestSeal: 0 | 1 | 2 | 3;
+  completedAt: string;
+}
+
 export interface MockExamRecord {
   totalScore: number;
   vocabScore: number;
@@ -242,6 +253,7 @@ export interface UserProgressState {
   unlockedLevels: Record<LevelId, boolean>;
   placementPassed: Record<string, PlacementPassRecord>;
   mockExams?: Record<string, MockExamRecord>;
+  dojoKatas?: Record<string, DojoKataRecord>;
   srsDeck: Record<string, SrsCardState>;
   customCards: CustomSrsCard[];
   deletedCardIds?: Record<string, string>;

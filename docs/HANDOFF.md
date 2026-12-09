@@ -1,7 +1,7 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v3.2 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **180-Question JLPT Mock Exam Bank** + **17-Form / 77-Word Conjugation Dojo (`1,088` Prompts)**
+**Current Milestone:** v3.3 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **180-Question JLPT Mock Exam Bank** + **96-Word / 17-Form Conjugation Dojo (`1,392` Prompts · Timed 10/20/30 Kata Records · 24 Pair-Trap Drills)**
 
 ## Verified & Working
 
@@ -10,7 +10,7 @@
   - **Complete 6-Volume Publication (`零..五`, 100 Chapters, 33 Spiral Units):** All six volumes (`Kana` 8 · `JLPT N5` 20 · `JLPT N4` 18 · `JLPT N3` 18 · `JLPT N2` 18 · `JLPT N1` 18 Chapters) are 100% authored with zero unfinished placeholder units, **269 distinct Kanji** with exact **KanjiVG (`CC BY-SA 3.0`)** vector stroke-order parity, and **270+ indexed dictionary terms**.
 - **v2.0 Complete Practice, Assessment & Analytics Suite:**
   - **180-Question JLPT Mock Exam Bank & 4-Mode Simulator (`/mock-exam/:level`, `src/domain/mock_exam.ts`, `src/content/exams/n5.ts..n1.ts`, `src/client/components/MockExamView.tsx`):** Per-level lazy-loaded 36-question JEES exam banks (`12 文字・語彙 + 12 文法・読解 + 12 聴解 = 36` per level, `180` total across `N5 -> N1`) featuring `★` sentence-ordering items, `情報検索`, `統合理解`, multi-turn A/B `聴解` dialogues, option-order shuffling (`shuffleQuestionOptions`), 4 selectable modes (`set_a`, `set_b`, `random_18`, `full_36`), official `19/60` section cutoffs, and `合否結果通知書` score certificates.
-  - **17-Form Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** 77 curated words (`1,088` prompts) spanning `N5 -> N1` vocabulary across 17 forms (including `過去否定`, `〜たい`, `副詞形`, `使役`, `使役受身` with `-す` exception, `命令`, colloquial `〜ちゃう/じゃう`, classical `〜ず`, and `〜ざるを得ない`), 10 fake-Ichidan Godan `-iru/-eru` trap verbs, gentle nudges (`ら抜き言葉`, `さ入れ言葉`, `*さされる`, `*しず / *しざる`), 3 modes (`自由稽古`, `十本勝負` 10-bout ranked challenge, `活用一覧表` full paradigm inspector), and 1-click SRS custom card pinning.
+  - **17-Form Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** 96 curated words (`1,392` prompts) spanning `N5 -> N1` across 17 forms, timed 3-tier ranked Kata trials (`10 / 20 / 30` bouts persisted in `UserProgressState.dojoKatas` awarding `+40..+220 XP`), 24 contextual sentence drills distinguishing 5 homophone Group 1/2 pairs (`帰る/変える`, `切る/着る`, `要る/居る`, `練る/寝る`, `湿る/閉める`) and 16 transitive/intransitive (`が / を`) pairs with wrong-partner diagnostic nudges, full paradigm inspector, and 1-click SRS pinning.
   - **Mastery Analytics & Safe `.tsv` Deck Exporter (`src/domain/analytics.ts`, `src/client/components/ReviewView.tsx`):** Per-volume progress table (`Kana -> N1`), SRS maturity buckets (`newLearning`, `young`, `mature`, `leechCount`), mock exam pass counts, and UTF-8 BOM `.tsv` download compatible with Anki & Excel with spreadsheet formula-injection sanitization.
 - **v1.6 - v1.9 Study & Offline Foundation:**
   - **Interactive Gojuon Kana Table (`/kana-chart`):** Seion (46), Dakuten/Handakuten (25), Yoon (24), 6 confusable Katakana pairs, and 5-character quick recall drill.

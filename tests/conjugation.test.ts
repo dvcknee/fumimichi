@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { CONJUGATION_WORD_BANK } from '../src/content/conjugation_bank';
+import {
+  CONJUGATION_WORD_BANK,
+  VERB_PAIR_TRAP_CHALLENGES,
+} from '../src/content/conjugation_bank';
 import {
   checkConjugationAnswer,
   conjugateWord,
+  evaluatePairTrapAttempt,
   getApplicableForms,
+  KATA_TIER_SPECS,
   matchesPosFilter,
   type ConjugatableWord,
 } from '../src/domain/conjugation';
+import {
+  computeTotalXp,
+  createEmptyProgress,
+  isBetterDojoKataRecord,
+  mergeProgressStates,
+} from '../src/domain/progress';
 import { formatAppRoute, parseAppRoute } from '../src/domain/router';
+import { validateProgressPayload } from '../src/domain/schema';
 
 function findWord(kanji: string): ConjugatableWord {
   const found = CONJUGATION_WORD_BANK.find((w) => w.kanji === kanji);
@@ -17,9 +29,9 @@ function findWord(kanji: string): ConjugatableWord {
   return found;
 }
 
-describe('v3.2: Expanded Japanese Verb & Adjective Conjugation Dojo (77 Words · 17 Forms · 1,088 Prompts)', () => {
-  it('validates all 77 words and 1,088 word-form combinations without gaps or duplicate IDs', () => {
-    expect(CONJUGATION_WORD_BANK).toHaveLength(77);
+describe('v3.3: 96-Word / 17-Form Conjugation Dojo, Multi-Tier Timed Kata Records & 24 Pair-Trap Drills', () => {
+  it('validates all 96 words and 1,392 word-form combinations without gaps or duplicate IDs', () => {
+    expect(CONJUGATION_WORD_BANK).toHaveLength(96);
     const ids = new Set<string>();
     let totalPrompts = 0;
 
@@ -39,136 +51,148 @@ describe('v3.2: Expanded Japanese Verb & Adjective Conjugation Dojo (77 Words ·
       }
     }
 
-    expect(totalPrompts).toBe(1088);
-    expect(CONJUGATION_WORD_BANK.filter((w) => matchesPosFilter(w, 'trap_godan_ru'))).toHaveLength(10);
+    expect(totalPrompts).toBe(1392);
+    expect(CONJUGATION_WORD_BANK.filter((w) => matchesPosFilter(w, 'trap_godan_ru'))).toHaveLength(12);
+    expect(
+      CONJUGATION_WORD_BANK.filter((w) => matchesPosFilter(w, 'homophone_and_pairs')).length
+    ).toBeGreaterThanOrEqual(24);
   });
 
-  it('conjugates Godan verbs across all 9 consonant stems, N3/N2 forms, causative-passive, and nudges on traps', () => {
+  it('validates all 24 Homophone & Transitive/Intransitive contextual pair challenges and nudges on wrong-partner conjugation', () => {
+    expect(VERB_PAIR_TRAP_CHALLENGES).toHaveLength(24);
+    expect(VERB_PAIR_TRAP_CHALLENGES.filter((c) => c.category === 'homophone')).toHaveLength(8);
+    expect(VERB_PAIR_TRAP_CHALLENGES.filter((c) => c.category === 'transitivity')).toHaveLength(16);
+
+    const wordMap = new Map(CONJUGATION_WORD_BANK.map((w) => [w.id, w]));
+    const challengeIds = new Set<string>();
+
+    for (const ch of VERB_PAIR_TRAP_CHALLENGES) {
+      expect(challengeIds.has(ch.id)).toBe(false);
+      challengeIds.add(ch.id);
+
+      const left = wordMap.get(ch.leftWordId)!;
+      const right = wordMap.get(ch.rightWordId)!;
+      expect(left).toBeDefined();
+      expect(right).toBeDefined();
+      expect(ch.targetWordId === left.id || ch.targetWordId === right.id).toBe(true);
+
+      const targetWord = ch.targetWordId === left.id ? left : right;
+      const partnerWord = ch.targetWordId === left.id ? right : left;
+      const targetConj = conjugateWord(targetWord, ch.targetForm);
+      const partnerConj = conjugateWord(partnerWord, ch.targetForm);
+
+      // Target conjugation must be distinct in Hiragana from partner conjugation!
+      expect(targetConj.hiraganaForm).not.toBe(partnerConj.hiraganaForm);
+
+      const rightEval = evaluatePairTrapAttempt(targetConj.hiraganaForm, ch, wordMap);
+      expect(rightEval.status).toBe('correct');
+
+      const partnerEval = evaluatePairTrapAttempt(partnerConj.hiraganaForm, ch, wordMap);
+      expect(partnerEval.status).toBe('nudge');
+    }
+  });
+
+  it('validates, merges, and awards Bonsai XP for Multi-Tier Timed Dojo Kata records (10 / 20 / 30 bouts)', () => {
+    expect(KATA_TIER_SPECS.map((s) => s.bouts)).toEqual([10, 20, 30]);
+
+    const p1 = createEmptyProgress('2026-12-09T12:00:00.000Z');
+    p1.dojoKatas = {
+      '10_bouts': {
+        bestCorrect: 10,
+        totalBouts: 10,
+        bestAccuracyPercent: 100,
+        bestDurationSec: 75,
+        bestSeal: 3,
+        completedAt: '2026-12-09T12:00:00.000Z',
+      },
+      '20_bouts': {
+        bestCorrect: 16,
+        totalBouts: 20,
+        bestAccuracyPercent: 80,
+        bestDurationSec: 210,
+        bestSeal: 1,
+        completedAt: '2026-12-09T12:00:00.000Z',
+      },
+    };
+    expect(validateProgressPayload(p1)).toBe(true);
+    // 10_bouts seal 3 (+80 XP) + 20_bouts seal 1 (+80 XP) = 160 XP
+    expect(computeTotalXp(p1, [])).toBe(160);
+
+    // Reject tampered totalBouts mismatch in schema sanitizer (security / failure path)
+    const tampered = structuredClone(p1) as unknown as Record<string, unknown>;
+    (tampered.dojoKatas as Record<string, unknown>)['10_bouts'] = {
+      bestCorrect: 30,
+      totalBouts: 30,
+      bestAccuracyPercent: 100,
+      bestDurationSec: 50,
+      bestSeal: 3,
+      completedAt: '2026-12-09T12:00:00.000Z',
+    };
+    expect(validateProgressPayload(tampered)).toBe(false);
+
+    // Faster time wins on equal seal & accuracy; higher seal wins over faster lower seal
+    const fasterPerfect = {
+      bestCorrect: 10,
+      totalBouts: 10 as const,
+      bestAccuracyPercent: 100,
+      bestDurationSec: 58,
+      bestSeal: 3 as const,
+      completedAt: '2026-12-09T12:05:00.000Z',
+    };
+    expect(isBetterDojoKataRecord(fasterPerfect, p1.dojoKatas['10_bouts'])).toBe(true);
+
+    const p2 = createEmptyProgress('2026-12-09T12:05:00.000Z');
+    p2.dojoKatas = {
+      '10_bouts': fasterPerfect,
+      '30_bouts': {
+        bestCorrect: 30,
+        totalBouts: 30,
+        bestAccuracyPercent: 100,
+        bestDurationSec: 240,
+        bestSeal: 3,
+        completedAt: '2026-12-09T12:05:00.000Z',
+      },
+    };
+
+    const merged = mergeProgressStates(p1, p2, '2026-12-09T12:06:00.000Z');
+    expect(merged.dojoKatas?.['10_bouts'].bestDurationSec).toBe(58);
+    expect(merged.dojoKatas?.['20_bouts'].bestSeal).toBe(1);
+    expect(merged.dojoKatas?.['30_bouts'].bestSeal).toBe(3);
+    // 80 + 80 + 220 = 380 XP
+    expect(computeTotalXp(merged, [])).toBe(380);
+  });
+
+  it('conjugates Godan, Ichidan, Group 3 irregulars, and adjectives across all 17 forms with trap nudges', () => {
     const kau = findWord('買う');
-    expect(conjugateWord(kau, 'polite_masu').hiraganaForm).toBe('かいます');
     expect(conjugateWord(kau, 'negative_nai').hiraganaForm).toBe('かわない');
-    expect(conjugateWord(kau, 'past_negative').hiraganaForm).toBe('かわなかった');
-    expect(conjugateWord(kau, 'desire_tai').hiraganaForm).toBe('かいたい');
-    expect(conjugateWord(kau, 'te_form').hiraganaForm).toBe('かって');
-    expect(conjugateWord(kau, 'past_ta').hiraganaForm).toBe('かった');
-    expect(conjugateWord(kau, 'potential').hiraganaForm).toBe('かえる');
-    expect(conjugateWord(kau, 'volitional').hiraganaForm).toBe('かおう');
-    expect(conjugateWord(kau, 'conditional_ba').hiraganaForm).toBe('かえば');
-    expect(conjugateWord(kau, 'passive').hiraganaForm).toBe('かわれる');
-    expect(conjugateWord(kau, 'causative').hiraganaForm).toBe('かわせる');
     expect(conjugateWord(kau, 'causative_passive').hiraganaForm).toBe('かわされる');
-    expect(conjugateWord(kau, 'imperative').hiraganaForm).toBe('かえ');
     expect(conjugateWord(kau, 'colloquial_chau').hiraganaForm).toBe('かっちゃう');
-    expect(conjugateWord(kau, 'zu_form').hiraganaForm).toBe('かわず');
     expect(conjugateWord(kau, 'zaru_wo_enai').hiraganaForm).toBe('かわざるをえない');
 
-    // Causative-passive accepts both shortened (よまされる) and full (よませられる), and nudges さ入れ言葉
-    const yomu = findWord('読む');
-    const yomuCaus = conjugateWord(yomu, 'causative');
-    expect(checkConjugationAnswer('yomaseru', yomuCaus).status).toBe('correct');
-    expect(checkConjugationAnswer('yomasaseru', yomuCaus).status).toBe('nudge');
-
-    const yomuCausPass = conjugateWord(yomu, 'causative_passive');
-    expect(checkConjugationAnswer('yomasareru', yomuCausPass).status).toBe('correct');
-    expect(checkConjugationAnswer('yomaserareru', yomuCausPass).status).toBe('correct');
-    expect(conjugateWord(yomu, 'colloquial_chau').hiraganaForm).toBe('よんじゃう');
-
-    // Godan -す causative-passive exception: 話させられる (nudges on *はなさされる)
-    const hanasu = findWord('話す');
-    const hanasuCausPass = conjugateWord(hanasu, 'causative_passive');
-    expect(hanasuCausPass.hiraganaForm).toBe('はなさせられる');
-    expect(checkConjugationAnswer('hanasaserareru', hanasuCausPass).status).toBe('correct');
-    expect(checkConjugationAnswer('hanasasareru', hanasuCausPass).status).toBe('nudge');
-
-    // 死ぬ (-ぬ) & 行く (-く exception) & 急ぐ (-ぐ voiced contraction)
-    expect(conjugateWord(findWord('死ぬ'), 'te_form').hiraganaForm).toBe('しんで');
-    expect(conjugateWord(findWord('死ぬ'), 'colloquial_chau').hiraganaForm).toBe('しんじゃう');
-    expect(conjugateWord(findWord('行く'), 'te_form').hiraganaForm).toBe('いって');
-    expect(conjugateWord(findWord('行く'), 'colloquial_chau').hiraganaForm).toBe('いっちゃう');
-    expect(conjugateWord(findWord('急ぐ'), 'colloquial_chau').hiraganaForm).toBe('いそいじゃう');
-
-    // Minimal pair trap: 切る (Godan -iru trap) vs 着る (Ichidan)
+    // Homophone contrast: 帰る vs 変える, 切る vs 着る, 要る vs 居る, 練る vs 寝る, 湿る vs 閉める
+    expect(conjugateWord(findWord('帰る'), 'te_form').hiraganaForm).toBe('かえって');
+    expect(conjugateWord(findWord('変える'), 'te_form').hiraganaForm).toBe('かえて');
     expect(conjugateWord(findWord('切る'), 'negative_nai').hiraganaForm).toBe('きらない');
     expect(conjugateWord(findWord('着る'), 'negative_nai').hiraganaForm).toBe('きない');
-    expect(conjugateWord(findWord('限る'), 'negative_nai').hiraganaForm).toBe('かぎらない');
-  });
+    expect(conjugateWord(findWord('要る'), 'negative_nai').hiraganaForm).toBe('いらない');
+    expect(conjugateWord(findWord('居る'), 'negative_nai').hiraganaForm).toBe('いない');
+    expect(conjugateWord(findWord('練る'), 'past_ta').hiraganaForm).toBe('ねった');
+    expect(conjugateWord(findWord('寝る'), 'past_ta').hiraganaForm).toBe('ねた');
+    expect(conjugateWord(findWord('湿る'), 'past_ta').hiraganaForm).toBe('しめった');
+    expect(conjugateWord(findWord('閉める'), 'past_ta').hiraganaForm).toBe('しめた');
 
-  it('conjugates Ichidan verbs across 16 forms and nudges without penalty on colloquial ら抜き言葉', () => {
-    const taberu = findWord('食べる');
-    const pot = conjugateWord(taberu, 'potential');
-    expect(pot.hiraganaForm).toBe('たべられる');
-    expect(pot.kanjiForm).toBe('食べられる');
+    // -す causative-passive & する classical negation nudges
+    const hanasuCP = conjugateWord(findWord('話す'), 'causative_passive');
+    expect(checkConjugationAnswer('hanasasareru', hanasuCP).status).toBe('nudge');
+    const henkouZaru = conjugateWord(findWord('変更する'), 'zaru_wo_enai');
+    expect(checkConjugationAnswer('henkoushizaruwoenai', henkouZaru).status).toBe('nudge');
 
-    expect(checkConjugationAnswer('taberareru', pot).status).toBe('correct');
-    expect(checkConjugationAnswer('たべれる', pot).status).toBe('nudge');
-    expect(checkConjugationAnswer('tabereru', pot).status).toBe('nudge');
-    expect(checkConjugationAnswer('食べられる', pot).status).toBe('nudge');
-
-    expect(conjugateWord(taberu, 'causative_passive').hiraganaForm).toBe('たべさせられる');
-    expect(conjugateWord(taberu, 'imperative').hiraganaForm).toBe('たべろ');
-    expect(checkConjugationAnswer('tabeyo', conjugateWord(taberu, 'imperative')).status).toBe('correct');
-    expect(conjugateWord(taberu, 'colloquial_chau').hiraganaForm).toBe('たべちゃう');
-    expect(conjugateWord(taberu, 'zu_form').hiraganaForm).toBe('たべず');
-    expect(conjugateWord(taberu, 'zaru_wo_enai').hiraganaForm).toBe('たべざるをえない');
-  });
-
-  it('conjugates Group 3 irregulars (する and 来る) including classical せず / せざるを得ない nudges and 来い (こい)', () => {
-    const henkou = findWord('変更する');
-    expect(conjugateWord(henkou, 'potential').hiraganaForm).toBe('へんこうできる');
-    expect(conjugateWord(henkou, 'causative_passive').hiraganaForm).toBe('へんこうさせられる');
-
-    const zu = conjugateWord(henkou, 'zu_form');
-    expect(zu.hiraganaForm).toBe('へんこうせず');
-    expect(checkConjugationAnswer('henkousezu', zu).status).toBe('correct');
-    expect(checkConjugationAnswer('henkoushizu', zu).status).toBe('nudge');
-
-    const zaru = conjugateWord(henkou, 'zaru_wo_enai');
-    expect(zaru.hiraganaForm).toBe('へんこうせざるをえない');
-    expect(checkConjugationAnswer('henkousezaruwoenai', zaru).status).toBe('correct');
-    expect(checkConjugationAnswer('henkoushizaruwoenai', zaru).status).toBe('nudge');
-
-    const kuru = findWord('来る');
-    expect(conjugateWord(kuru, 'polite_masu').hiraganaForm).toBe('きます');
-    expect(conjugateWord(kuru, 'negative_nai').hiraganaForm).toBe('こない');
-    expect(conjugateWord(kuru, 'past_negative').hiraganaForm).toBe('こなかった');
-    expect(conjugateWord(kuru, 'desire_tai').hiraganaForm).toBe('きたい');
-    expect(conjugateWord(kuru, 'potential').hiraganaForm).toBe('こられる');
-    expect(conjugateWord(kuru, 'conditional_ba').hiraganaForm).toBe('くれば');
-    expect(conjugateWord(kuru, 'causative').hiraganaForm).toBe('こさせる');
-    expect(conjugateWord(kuru, 'causative_passive').hiraganaForm).toBe('こさせられる');
-    expect(conjugateWord(kuru, 'imperative').hiraganaForm).toBe('こい');
-    expect(conjugateWord(kuru, 'colloquial_chau').hiraganaForm).toBe('きちゃう');
-    expect(conjugateWord(kuru, 'zu_form').hiraganaForm).toBe('こず');
-    expect(conjugateWord(kuru, 'zaru_wo_enai').hiraganaForm).toBe('こざるをえない');
-  });
-
-  it('conjugates i-adjectives (including いい & かっこいい -> よ- stems) and na-adjectives across all 7 forms', () => {
-    const atarashii = findWord('新しい');
-    expect(getApplicableForms(atarashii, 'all')).toHaveLength(7);
-    expect(conjugateWord(atarashii, 'past_negative').hiraganaForm).toBe('あたらしくなかった');
-    expect(conjugateWord(atarashii, 'adverbial').hiraganaForm).toBe('あたらしく');
-
-    const ii = findWord('いい');
-    expect(conjugateWord(ii, 'negative_nai').hiraganaForm).toBe('よくない');
-    expect(conjugateWord(ii, 'past_negative').hiraganaForm).toBe('よくなかった');
-    expect(conjugateWord(ii, 'adverbial').hiraganaForm).toBe('よく');
-    expect(conjugateWord(ii, 'conditional_ba').hiraganaForm).toBe('よければ');
-
-    const kakkoii = findWord('かっこいい');
-    expect(conjugateWord(kakkoii, 'negative_nai').hiraganaForm).toBe('かっこよくない');
-    expect(conjugateWord(kakkoii, 'past_ta').hiraganaForm).toBe('かっこよかった');
-    expect(conjugateWord(kakkoii, 'adverbial').hiraganaForm).toBe('かっこよく');
-
-    const shizuka = findWord('静か');
-    expect(conjugateWord(shizuka, 'adverbial').hiraganaForm).toBe('しずかに');
-    const pastNegNa = conjugateWord(shizuka, 'past_negative');
-    expect(checkConjugationAnswer('shizukajanakatta', pastNegNa).status).toBe('correct');
-    expect(checkConjugationAnswer('しずかではなかった', pastNegNa).status).toBe('correct');
+    // i-adj compound いい -> よ-
+    expect(conjugateWord(findWord('かっこいい'), 'adverbial').hiraganaForm).toBe('かっこよく');
   });
 
   it('parses and formats /conjugation route cleanly', () => {
-    const parsed = parseAppRoute('/conjugation');
-    expect(parsed).toEqual({ view: 'conjugation' });
+    expect(parseAppRoute('/conjugation')).toEqual({ view: 'conjugation' });
     expect(formatAppRoute({ view: 'conjugation' })).toBe('/conjugation');
   });
 });

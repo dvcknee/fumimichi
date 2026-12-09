@@ -1,9 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { getAllCourseCards } from '../../content/index';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { loadAllCourseCards } from '../../content/index';
 import { parseBulkCustomCards } from '../../domain/progress';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
 import { getDueSrsCards, isSrsLeech } from '../../domain/srs';
-import type { CustomSrsCard, UserProgressState } from '../../domain/types';
+import type { CustomSrsCard, StudyCard, UserProgressState } from '../../domain/types';
 import { speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
@@ -46,6 +46,19 @@ export function ReviewView({
 
   const [bulkText, setBulkText] = useState('');
   const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [courseCards, setCourseCards] = useState<StudyCard[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAllCourseCards().then((cards) => {
+      if (!cancelled) {
+        setCourseCards(cards);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const cardLookup = useMemo(() => {
     const map = new Map<
@@ -59,7 +72,7 @@ export function ReviewView({
         examplePlain: string;
       }
     >();
-    for (const c of getAllCourseCards()) {
+    for (const c of courseCards) {
       map.set(c.id, {
         headword: c.headword,
         reading: c.reading,
@@ -78,7 +91,7 @@ export function ReviewView({
       });
     }
     return map;
-  }, [progress.customCards]);
+  }, [courseCards, progress.customCards]);
 
   const dueQueue: UnifiedReviewCard[] = useMemo(() => {
     const dueStates = getDueSrsCards(progress.srsDeck, new Date().toISOString());

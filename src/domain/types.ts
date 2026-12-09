@@ -75,6 +75,17 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+export interface LessonOutline {
+  id: string;
+  level: LevelId;
+  order: number;
+  kind: LessonKind;
+  title: string;
+  summary: string;
+  xpReward: number;
+  cardCount: number;
+}
+
 export interface Lesson {
   id: string;
   level: LevelId;

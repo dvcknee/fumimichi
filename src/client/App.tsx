@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALL_LESSONS, CURRICULUM_BUNDLE } from '../content/index';
+import {
+  getLessonOutlineById,
+  LESSON_OUTLINES,
+  loadLessonById,
+  PLACEMENT_TESTS,
+} from '../content/index';
 import {
   deleteCardFromProgress,
   isLessonUnlocked,
@@ -11,6 +16,7 @@ import { createInitialSrsCard, getDueSrsCards, scheduleSrsReview } from '../doma
 import type {
   CustomSrsCard,
   Lesson,
+  LessonOutline,
   LevelId,
   PlacementTest,
   UserProgressState,
@@ -56,6 +62,7 @@ export function App() {
   );
   const [lastRoadmapLevel, setLastRoadmapLevel] = useState<LevelId>('kana');
   const [zenMode, setZenMode] = useState<boolean>(false);
+  const [loadedLesson, setLoadedLesson] = useState<Lesson | null>(null);
 
   const syncTimerRef = useRef<number | null>(null);
   const latestProgressRef = useRef<UserProgressState>(progress);
@@ -196,7 +203,11 @@ export function App() {
     return days.includes(today) ? days : [...days, today].sort();
   }
 
-  function handleOpenLesson(lesson: Lesson, initialMode: 'learn' | 'quiz', tier: 1 | 2 | 3 = 1) {
+  function handleOpenLesson(
+    lesson: Pick<LessonOutline, 'id' | 'level'>,
+    initialMode: 'learn' | 'quiz',
+    tier: 1 | 2 | 3 = 1
+  ) {
     setLastRoadmapLevel(lesson.level);
     commitProgress((prev) => ({
       ...prev,
@@ -329,7 +340,7 @@ export function App() {
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
-      draft.unlockedLevels = recomputeLevelUnlocks(draft, ALL_LESSONS);
+      draft.unlockedLevels = recomputeLevelUnlocks(draft, LESSON_OUTLINES);
       return draft;
     });
   }
@@ -356,26 +367,53 @@ export function App() {
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
-      draft.unlockedLevels = recomputeLevelUnlocks(draft, ALL_LESSONS);
+      draft.unlockedLevels = recomputeLevelUnlocks(draft, LESSON_OUTLINES);
       return draft;
     });
   }
 
-  // Resolve active Lesson or PlacementTest from URL route
-  const resolvedLesson: Lesson | null =
-    route.view === 'lesson' ? ALL_LESSONS.find((l) => l.id === route.lessonId) ?? null : null;
+  // Resolve active LessonOutline or PlacementTest synchronously from manifest, then lazy-load target volume
+  const resolvedOutline: LessonOutline | null =
+    route.view === 'lesson' ? getLessonOutlineById(route.lessonId) ?? null : null;
   const resolvedPlacement: PlacementTest | null =
     route.view === 'placement'
-      ? CURRICULUM_BUNDLE.placementTests.find((t) => t.level === route.level) ?? null
+      ? PLACEMENT_TESTS.find((t) => t.level === route.level) ?? null
       : null;
 
   const isLockedLessonDirectUrl =
-    resolvedLesson !== null &&
+    resolvedOutline !== null &&
     !isLessonUnlocked(
-      resolvedLesson,
-      ALL_LESSONS.filter((l) => l.level === resolvedLesson.level),
+      resolvedOutline,
+      LESSON_OUTLINES.filter((l) => l.level === resolvedOutline.level),
       progress
     );
+
+  useEffect(() => {
+    if (route.view !== 'lesson' || !resolvedOutline || isLockedLessonDirectUrl) {
+      return;
+    }
+    if (loadedLesson?.id === route.lessonId) {
+      return;
+    }
+    let cancelled = false;
+    loadLessonById(route.lessonId).then((item) => {
+      if (!cancelled) {
+        setLoadedLesson(item);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [route, resolvedOutline, isLockedLessonDirectUrl, loadedLesson?.id]);
+
+  const resolvedLesson: Lesson | null =
+    route.view === 'lesson' && loadedLesson?.id === route.lessonId ? loadedLesson : null;
+
+  const isLoadingLessonChunk =
+    route.view === 'lesson' &&
+    resolvedOutline !== null &&
+    !isLockedLessonDirectUrl &&
+    resolvedLesson === null;
 
   const inPlayer =
     (route.view === 'lesson' && resolvedLesson !== null && !isLockedLessonDirectUrl) ||
@@ -498,22 +536,28 @@ export function App() {
             onCompleteLessonQuiz={handleCompleteLessonQuiz}
             onCompletePlacement={handleCompletePlacement}
           />
-        ) : isLockedLessonDirectUrl && resolvedLesson ? (
+        ) : isLoadingLessonChunk && resolvedOutline ? (
+          <section className="paper-sheet stack-sm" aria-live="polite">
+            <span className="kicker">ĐANG MỞ QUYỂN {resolvedOutline.level.toUpperCase()}</span>
+            <h1 className="title-section">{resolvedOutline.title}</h1>
+            <p className="text-muted text-sm">Đang dàn trang nội dung bài học...</p>
+          </section>
+        ) : isLockedLessonDirectUrl && resolvedOutline ? (
           <section className="paper-sheet stack-md">
             <span className="kicker">CHƯƠNG SÁCH ĐANG KHÓA</span>
             <h1 className="title-section">
-              Bài "{resolvedLesson.title}" thuộc quyển {resolvedLesson.level.toUpperCase()} chưa mở khóa.
+              Bài "{resolvedOutline.title}" thuộc quyển {resolvedOutline.level.toUpperCase()} chưa mở khóa.
             </h1>
             <p className="text-muted prose-measure text-sm">
-              Bạn có thể hoàn thành bài học liền trước hoặc làm kỳ khảo thí vượt cấp của quyển {resolvedLesson.level.toUpperCase()} để đọc ngay chương này.
+              Bạn có thể hoàn thành bài học liền trước hoặc làm kỳ khảo thí vượt cấp của quyển {resolvedOutline.level.toUpperCase()} để đọc ngay chương này.
             </p>
             <div className="row-wrap">
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => navigate({ view: 'roadmap', level: resolvedLesson.level })}
+                onClick={() => navigate({ view: 'roadmap', level: resolvedOutline.level })}
               >
-                Đến mục lục quyển {resolvedLesson.level.toUpperCase()}
+                Đến mục lục quyển {resolvedOutline.level.toUpperCase()}
               </button>
             </div>
           </section>

@@ -1,13 +1,13 @@
-import { ALL_LESSONS, CURRICULUM_BUNDLE, LEVEL_METAS } from '../../content/index';
+import { LESSON_OUTLINES, LEVEL_METAS, PLACEMENT_TESTS } from '../../content/index';
 import { isLessonUnlocked } from '../../domain/progress';
-import type { Lesson, LessonKind, LevelId, PlacementTest, UserProgressState } from '../../domain/types';
+import type { LessonKind, LessonOutline, LevelId, PlacementTest, UserProgressState } from '../../domain/types';
 import { HankoSeal, IconLock } from './Icons';
 
 interface RoadmapViewProps {
   selectedLevel: LevelId;
   progress: UserProgressState;
   onSelectLevel: (level: LevelId) => void;
-  onOpenLesson: (lesson: Lesson, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
+  onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
 }
 
@@ -47,12 +47,12 @@ export function RoadmapView({
   onStartPlacement,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
-  const lessons = ALL_LESSONS.filter((l) => l.level === selectedLevel).sort((a, b) => a.order - b.order);
+  const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort((a, b) => a.order - b.order);
   const levelUnlocked = progress.unlockedLevels[selectedLevel];
   const placement =
     selectedLevel === 'kana'
       ? undefined
-      : CURRICULUM_BUNDLE.placementTests.find((t) => t.level === selectedLevel);
+      : PLACEMENT_TESTS.find((t) => t.level === selectedLevel);
   const placementRecord = progress.placementPassed[selectedLevel];
 
   return (
@@ -152,7 +152,7 @@ export function RoadmapView({
                       disabled={!unlocked}
                       onClick={() => onOpenLesson(lesson, 'learn')}
                     >
-                      {lesson.cards ? `Mở sổ thẻ (${lesson.cards.length} mục)` : 'Mở trang bài đọc'}
+                      {lesson.cardCount > 0 ? `Mở sổ thẻ (${lesson.cardCount} mục)` : 'Mở trang bài đọc'}
                     </button>
                     <button
                       type="button"

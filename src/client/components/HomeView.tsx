@@ -1,14 +1,14 @@
-import { ALL_LESSONS, LEVEL_METAS } from '../../content/index';
+import { LESSON_OUTLINES, LEVEL_METAS } from '../../content/index';
 import { computeStreakDays, computeTotalXp, getTreeStage } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
-import type { Lesson, LevelId, UserProgressState } from '../../domain/types';
+import type { LessonOutline, LevelId, UserProgressState } from '../../domain/types';
 import { getTodayYmd } from '../storage';
 import { IconLock, SumiBranch } from './Icons';
 
 interface HomeViewProps {
   progress: UserProgressState;
   onSelectLevel: (level: LevelId) => void;
-  onOpenLesson: (lesson: Lesson, initialMode: 'learn' | 'quiz') => void;
+  onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
 }
 
@@ -38,7 +38,7 @@ function getRecent7Days(todayYmd: string): Array<{ ymd: string; label: string; j
 
 export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }: HomeViewProps) {
   const today = getTodayYmd();
-  const totalXp = computeTotalXp(progress, ALL_LESSONS);
+  const totalXp = computeTotalXp(progress, LESSON_OUTLINES);
   const tree = getTreeStage(totalXp);
   const streak = computeStreakDays(progress.studyDays, today);
   const dueCards = getDueSrsCards(progress.srsDeck, new Date().toISOString());
@@ -46,9 +46,9 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
   const activeDaySet = new Set(progress.studyDays);
 
   const resumeLesson =
-    ALL_LESSONS.find((l) => l.id === progress.lastLessonId) ??
-    ALL_LESSONS.find((l) => (progress.lessonStars[l.id]?.stars ?? 0) === 0) ??
-    ALL_LESSONS[0];
+    LESSON_OUTLINES.find((l) => l.id === progress.lastLessonId) ??
+    LESSON_OUTLINES.find((l) => (progress.lessonStars[l.id]?.stars ?? 0) === 0) ??
+    LESSON_OUTLINES[0];
 
   const stampedLessonsCount = Object.values(progress.lessonStars).filter((s) => s.stars >= 1).length;
 
@@ -97,7 +97,7 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
               <div className="row-between">
                 <span className="kicker">NHÀNH MỰC TÍCH LŨY</span>
                 <span className="mono-folio text-sm font-semibold">
-                  {tree.currentXp} XP · {stampedLessonsCount}/{ALL_LESSONS.length} bài
+                  {tree.currentXp} XP · {stampedLessonsCount}/{LESSON_OUTLINES.length} bài
                 </span>
               </div>
 
@@ -158,7 +158,7 @@ export function HomeView({ progress, onSelectLevel, onOpenLesson, onOpenReview }
 
           <div className="toc-list">
             {LEVEL_METAS.map((lvl) => {
-              const lessonsInLvl = ALL_LESSONS.filter((l) => l.level === lvl.id);
+              const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === lvl.id);
               const stampedInLvl = lessonsInLvl.filter(
                 (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
               ).length;

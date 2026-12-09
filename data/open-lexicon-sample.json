@@ -1,0 +1,141 @@
+{
+  "batchId": "fumimichi-open-lexicon-2026-12",
+  "generatedAt": "2026-12-09T09:00:00.000Z",
+  "items": [
+    {
+      "level": "kana",
+      "sourceName": "EDRDG JMdict",
+      "license": "CC-BY-SA-4.0",
+      "attributionUrl": "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project",
+      "card": {
+        "id": "open-kana-01",
+        "headword": "じしょ",
+        "reading": "じしょ",
+        "romaji": "jisho",
+        "meaningVi": "Quyển từ điển",
+        "pos": "HIRAGANA · ÂM GHÉP YOON",
+        "pitchAccent": 1,
+        "exampleRubyHtml": "<strong>じしょ</strong>でことばをしらべます。",
+        "examplePlain": "じしょでことばをしらべます。",
+        "exampleVi": "Tra cứu từ ngữ bằng quyển từ điển."
+      }
+    },
+    {
+      "level": "n5",
+      "sourceName": "EDRDG KANJIDIC2 & Bunkacho Joyo Kanji",
+      "license": "CC-BY-SA-4.0",
+      "attributionUrl": "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project",
+      "card": {
+        "id": "open-n5-01",
+        "headword": "学生",
+        "reading": "がくせい",
+        "romaji": "gakusei",
+        "meaningVi": "Học sinh / sinh viên",
+        "pos": "DANH TỪ · JOYO KANJI",
+        "sinoViet": "HỌC SINH",
+        "pitchAccent": 0,
+        "kanjiBreakdown": [
+          {
+            "kanji": "学",
+            "sinoViet": "HỌC",
+            "strokes": 8,
+            "components": "⺌ + 冖 + 子"
+          },
+          {
+            "kanji": "生",
+            "sinoViet": "SINH",
+            "strokes": 5,
+            "components": "Bộ Sinh (生)"
+          }
+        ],
+        "exampleRubyHtml": "<ruby>私<rt>わたし</rt></ruby>は<ruby>大学<rt>だいがく</rt></ruby>の<strong><ruby>学生<rt>がくせい</rt></ruby></strong>です。",
+        "examplePlain": "私は大学の学生です。",
+        "exampleVi": "Tôi là sinh viên đại học."
+      }
+    },
+    {
+      "level": "n4",
+      "sourceName": "KanjiVG (Ulrich Apel) & Tatoeba Corpus",
+      "license": "CC-BY-SA-3.0",
+      "attributionUrl": "https://kanjivg.tagaini.net/",
+      "card": {
+        "id": "open-n4-01",
+        "headword": "集める",
+        "reading": "あつめる",
+        "romaji": "atsumeru",
+        "meaningVi": "Thu thập, tập hợp lại (tha động từ)",
+        "pos": "THA ĐỘNG TỪ NHÓM 2",
+        "sinoViet": "TẬP",
+        "pitchAccent": 3,
+        "kanjiBreakdown": [
+          {
+            "kanji": "集",
+            "sinoViet": "TẬP",
+            "strokes": 12,
+            "components": "隹 (đàn chim) + 木 (cái cây)"
+          }
+        ],
+        "exampleRubyHtml": "<ruby>研究<rt>けんきゅう</rt></ruby>のために<ruby>資料<rt>しりょう</rt></ruby>を<strong><ruby>集<rt>あつ</rt></ruby>めています</strong>。",
+        "examplePlain": "研究のために資料を集めています。",
+        "exampleVi": "Tôi đang thu thập tài liệu để phục vụ nghiên cứu."
+      }
+    },
+    {
+      "level": "n3",
+      "sourceName": "Aozora Bunko (Miyazawa Kenji, 1931)",
+      "license": "Public-Domain",
+      "attributionUrl": "https://www.aozora.gr.jp/",
+      "card": {
+        "id": "open-n3-01",
+        "headword": "丈夫",
+        "reading": "じょうぶ",
+        "romaji": "joubu",
+        "meaningVi": "Khỏe mạnh, bền bỉ, dẻo dai",
+        "pos": "TÍNH TỪ ĐUÔI NA · N3",
+        "sinoViet": "TRƯỢNG PHU",
+        "pitchAccent": 0,
+        "exampleRubyHtml": "<ruby>雨<rt>あめ</rt></ruby>にも<ruby>負<rt>ま</rt></ruby>けない<strong><ruby>丈夫<rt>じょうぶ</rt></ruby></strong>なからだをもつ。",
+        "examplePlain": "雨にも負けない丈夫なからだをもつ。",
+        "exampleVi": "Có một cơ thể bền bỉ không khuất phục trước mưa gió."
+      }
+    },
+    {
+      "level": "n2",
+      "sourceName": "Aozora Bunko (Fukuzawa Yukichi, 1872)",
+      "license": "Public-Domain",
+      "attributionUrl": "https://www.aozora.gr.jp/",
+      "card": {
+        "id": "open-n2-01",
+        "headword": "実学",
+        "reading": "じつがく",
+        "romaji": "jitsugaku",
+        "meaningVi": "Thực học (tri thức gắn liền thực tiễn đời sống)",
+        "pos": "DANH TỪ · HỌC THUẬT N2",
+        "sinoViet": "THỰC HỌC",
+        "pitchAccent": 0,
+        "exampleRubyHtml": "<ruby>生活<rt>せいかつ</rt></ruby>に<ruby>直結<rt>ちょっけつ</rt></ruby>する<strong><ruby>実学<rt>じつがく</rt></ruby></strong>に<ruby>励<rt>はげ</rt></ruby>む。",
+        "examplePlain": "生活に直結する実学に励む。",
+        "exampleVi": "Chuyên cần rèn luyện thực học gắn liền với đời sống."
+      }
+    },
+    {
+      "level": "n1",
+      "sourceName": "Aozora Bunko (Natsume Soseki, 1906)",
+      "license": "Public-Domain",
+      "attributionUrl": "https://www.aozora.gr.jp/",
+      "card": {
+        "id": "open-n1-01",
+        "headword": "棹さす",
+        "reading": "さおさす",
+        "romaji": "saosasu",
+        "meaningVi": "Chống sào đẩy thuyền xuôi theo dòng chảy",
+        "pos": "ĐỘNG TỪ NHÓM 1 · QUÁN DỤNG NGỮ N1",
+        "sinoViet": "TRẠO",
+        "pitchAccent": 3,
+        "exampleRubyHtml": "<ruby>情<rt>じょう</rt></ruby>に<strong><ruby>棹<rt>さお</rt></ruby>させば</strong><ruby>流<rt>なが</rt></ruby>される。",
+        "examplePlain": "情に棹させば流される。",
+        "exampleVi": "Thuận chiều theo tình cảm thì dễ bị cuốn trôi."
+      }
+    }
+  ]
+}

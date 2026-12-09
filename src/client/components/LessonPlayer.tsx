@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { getAllCourseCards, getCourseDictionary, LEVEL_METAS } from '../../content/index';
+import {
+  LEVEL_METAS,
+  loadAllCourseCards,
+  loadCourseDictionary,
+  type DictionaryEntry,
+} from '../../content/index';
 import { evaluateQuizStars } from '../../domain/progress';
 import { shuffleQuizOptions } from '../../domain/quiz';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
@@ -89,11 +94,48 @@ export function LessonPlayer({
   const noteKey = lesson ? lesson.id : placementTest ? `placement-${placementTest.level}` : 'general';
   const [noteDraft, setNoteDraft] = useState<string>(progress.notes[noteKey]?.text ?? '');
 
+  const [lazyCourseCards, setLazyCourseCards] = useState<StudyCard[]>([]);
+  const [lazyDictionary, setLazyDictionary] = useState<DictionaryEntry[]>([]);
+
+  useEffect(() => {
+    if (furiganaMode !== 'adaptive' || lazyCourseCards.length > 0) return;
+    if (Object.keys(progress.srsDeck).length === 0) return;
+    let cancelled = false;
+    loadAllCourseCards().then((items) => {
+      if (!cancelled) {
+        setLazyCourseCards(items);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [furiganaMode, progress.srsDeck, lazyCourseCards.length]);
+
+  useEffect(() => {
+    if (!notebookOpen || lazyDictionary.length > 0) return;
+    let cancelled = false;
+    loadCourseDictionary().then((entries) => {
+      if (!cancelled) {
+        setLazyDictionary(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [notebookOpen, lazyDictionary.length]);
+
   // Build set of Kanji / word bases the learner has mastered (SRS box >= 2)
   const knownBases = useMemo(() => {
     const set = new Set<string>();
-    const allCourseCards = getAllCourseCards();
-    const cardById = new Map(allCourseCards.map((c) => [c.id, c.headword]));
+    const cardById = new Map<string, string>();
+    for (const c of lazyCourseCards) {
+      cardById.set(c.id, c.headword);
+    }
+    if (lesson?.cards) {
+      for (const c of lesson.cards) {
+        cardById.set(c.id, c.headword);
+      }
+    }
     for (const c of progress.customCards) {
       cardById.set(c.id, c.headword);
     }
@@ -111,7 +153,7 @@ export function LessonPlayer({
       }
     }
     return set;
-  }, [progress.srsDeck, progress.customCards]);
+  }, [lazyCourseCards, lesson?.cards, progress.srsDeck, progress.customCards]);
 
   function playAudio(text: string) {
     const res = speakJapanese(text);
@@ -259,7 +301,7 @@ export function LessonPlayer({
   }
 
   const dictionaryMatches = dictQuery.trim()
-    ? getCourseDictionary()
+    ? lazyDictionary
         .filter((item) => {
           const q = dictQuery.trim().toLowerCase();
           return (

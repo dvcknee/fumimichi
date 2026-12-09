@@ -64,7 +64,9 @@ export function evaluateQuizStars(
   return { scorePercent, earnedStars: passed ? 1 : 0, passed };
 }
 
-export function computeTotalXp(progress: UserProgressState, lessons: Lesson[]): number {
+export type LessonMetaLike = Pick<Lesson, 'id' | 'level' | 'order' | 'xpReward'>;
+
+export function computeTotalXp(progress: UserProgressState, lessons: ReadonlyArray<LessonMetaLike>): number {
   const lessonMap = new Map(lessons.map((l) => [l.id, l]));
   let xp = 0;
 
@@ -146,8 +148,8 @@ export function computeStreakDays(studyDays: string[], todayYmd: string): number
 }
 
 export function isLessonUnlocked(
-  lesson: Lesson,
-  allLessonsInLevel: Lesson[],
+  lesson: Pick<Lesson, 'id' | 'level' | 'order'>,
+  allLessonsInLevel: ReadonlyArray<Pick<Lesson, 'id' | 'level' | 'order'>>,
   progress: UserProgressState
 ): boolean {
   if (!progress.unlockedLevels[lesson.level]) {
@@ -160,7 +162,10 @@ export function isLessonUnlocked(
   return (progress.lessonStars[prev.id]?.stars ?? 0) >= 1;
 }
 
-export function recomputeLevelUnlocks(progress: UserProgressState, allLessons: Lesson[]): Record<LevelId, boolean> {
+export function recomputeLevelUnlocks(
+  progress: UserProgressState,
+  allLessons: ReadonlyArray<Pick<Lesson, 'id' | 'level'>>
+): Record<LevelId, boolean> {
   const nextUnlocks: Record<LevelId, boolean> = {
     ...progress.unlockedLevels,
     kana: true,

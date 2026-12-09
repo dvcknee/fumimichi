@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ALL_LESSONS, getCourseDictionary } from '../../content/index';
+import {
+  LESSON_OUTLINES,
+  loadCourseDictionary,
+  type DictionaryEntry,
+} from '../../content/index';
 import { romajiToHiragana } from '../../domain/romaji';
 import type { UserProgressState } from '../../domain/types';
 import { speakJapanese } from '../storage';
@@ -38,12 +42,23 @@ export function NotebookView({
   const [page, setPage] = useState(1);
   const [voiceMissing, setVoiceMissing] = useState(false);
   const [generalNote, setGeneralNote] = useState(progress.notes['general']?.text ?? '');
+  const [allEntries, setAllEntries] = useState<DictionaryEntry[]>([]);
 
   useEffect(() => {
     setPage(1);
   }, [query, levelFilter]);
 
-  const allEntries = useMemo(() => getCourseDictionary(), []);
+  useEffect(() => {
+    let cancelled = false;
+    loadCourseDictionary().then((entries) => {
+      if (!cancelled) {
+        setAllEntries(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -75,7 +90,7 @@ export function NotebookView({
   const lessonNotesList = Object.entries(progress.notes)
     .filter(([key, val]) => key !== 'general' && val.text.trim().length > 0)
     .map(([key, val]) => {
-      const lesson = ALL_LESSONS.find((l) => l.id === key);
+      const lesson = LESSON_OUTLINES.find((l) => l.id === key);
       return {
         key,
         title: lesson ? `${lesson.level.toUpperCase()} · ${lesson.title}` : key,

@@ -30,8 +30,8 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~650 chữ (+340 mới)',
     targetVocab: '~3,750 - 4,000 từ (+2,300 mới)',
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
-    equivalentScope: 'Cầu nối Trung cấp (Tobira / Shin Kanzen Master N3)',
-    rolloutNote: 'Đang mở 3 Chặng cốt lõi & Văn học Aozora Bunko; các chặng mở rộng sẽ lên sóng ở đợt cuốn chiếu N3.',
+    equivalentScope: 'Trọn khung Cầu nối Trung cấp (Tobira / Shin Kanzen Master N3)',
+    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ cụm Hán tự, từ tượng thanh, khẩu ngữ rút gọn đến đọc tìm tin & văn học.',
   },
   n2: {
     level: 'n2',
@@ -163,48 +163,48 @@ export const SYLLABUS_UNITS: readonly SyllabusUnit[] = [
     scopeSummary: 'Tương đương Bài 49 - 50 Sơ cấp 2: Bảng động từ kính ngữ đặc biệt (いらっしゃる・おっしゃる・伺う・参る・いたす), mẫu お/ご〜になる và thư điện tử hẹn lịch phỏng vấn.',
   },
 
-  // ================= JLPT N3 (3 ACTIVE UNITS + 3 PLANNED SPIRAL UNITS) =================
+  // ================= JLPT N3 (6 COMPLETE SPIRAL UNITS · 18 CHAPTERS) =================
   {
     id: 'n3-u1',
     level: 'n3',
     unitNumber: 1,
-    title: 'Từ ghép chữ Hán tích lũy, Quan hệ nhân quả & Văn bản giải thích',
-    scopeSummary: 'Chuyển sang cụm Hán tự 2 chữ (熟語), cấu trúc biến đổi song hành 〜につれて, tác nhân 〜によって và đọc hiểu khoa học nhận thức.',
+    title: 'Từ ghép chữ Hán tích lũy (熟語), Quan hệ nhân quả & Văn bản khoa học nhận thức',
+    scopeSummary: 'Chuyển từ học từ đơn sang cụm Hán tự 2 chữ, cấu trúc biến đổi song hành 〜につれて, phương thức 〜によって và đọc hiểu giải thích.',
   },
   {
     id: 'n3-u2',
     level: 'n3',
     unitNumber: 2,
-    title: 'Tư duy phản biện, Lập luận hai chiều & Văn học Miyazawa Kenji',
-    scopeSummary: 'Từ vựng ứng biến, 3 trụ cột lập luận (〜にもかかわらず・〜一方で・〜としたら) và đọc thơ nguyên tác Aozora Bunko 『雨ニモマケズ』.',
+    title: 'Quan hệ xã hội, Giới từ phức (に対して・に関して・にとって) & Khuynh hướng (〜がち・〜っぽい)',
+    scopeSummary: 'Phân biệt triệt để các cặp cấu trúc giới từ hay bẫy nhất đề thi N3, nguyên nhân tốt/xấu 〜おかげで/せいで và hậu tố chỉ xu hướng.',
   },
   {
     id: 'n3-u3',
     level: 'n3',
     unitNumber: 3,
-    title: 'Nghe hiểu giao dịch đời sống Nhật Bản (Đổi lịch hẹn & Thủ tục)',
-    scopeSummary: 'Bắt từ khóa lịch hẹn, giấy tờ bảo hiểm y tế (保険証) và xác nhận thông tin thay đổi trong hội thoại tự nhiên tốc độ N3.',
+    title: 'Từ tượng thanh (オノマトペ), Sắc thái thời gian (〜うちに・〜たばかり), Khẩu ngữ rút gọn & Nghe hiểu',
+    scopeSummary: 'Làm chủ phó từ tượng hình, sự khác biệt giữa 〜うちに vs 〜間に, giải mã khẩu ngữ rút gọn (〜ちゃう・〜とく・〜なきゃ) và nghe giao dịch.',
   },
   {
     id: 'n3-u4',
     level: 'n3',
     unitNumber: 4,
-    title: 'Khẩu ngữ rút gọn (縮約形), Từ tượng thanh / tượng hình & Phó từ cảm thái',
-    scopeSummary: 'Giải mã các dạng rút gọn trong hội thoại thật (〜ちゃう/〜じゃう, 〜とく, 〜なきゃ) và 60 từ オノマトペ tần suất cao nhất đề thi N3.',
-    plannedTopics: [
-      '180 chữ Hán N3 nhóm Cảm xúc, Quan hệ xã hội & Trừu tượng',
-      'Ngữ pháp nhấn mạnh cảm xúc (〜てたまらない・〜てしょうがない・〜しかない)',
-    ],
+    title: 'Tư duy ứng biến, Lập luận hai chiều (〜にもかかわらず・〜一方で) & Thơ Miyazawa Kenji',
+    scopeSummary: 'Từ vựng phản biện trung cấp, ba trụ cột chuyển ý văn viết và đọc nguyên tác Thanh Không Văn Khố 『雨ニモマケズ』.',
   },
   {
     id: 'n3-u5',
     level: 'n3',
     unitNumber: 5,
-    title: 'Cấu trúc Thời điểm, Phạm vi, Đại diện & Khuynh hướng (〜がち・〜っぽい)',
-    scopeSummary: 'Phân biệt nhóm cấu trúc dễ nhầm lẫn: 〜うちに vs 〜間に, 〜に関して vs 〜に対して, 〜おかげで vs 〜せいで.',
-    plannedTopics: [
-      'Đọc hiểu bài tìm kiếm thông tin (情報検索) bảng biểu & tờ rơi sự kiện N3',
-    ],
+    title: 'Chữ Hán kinh tế - môi trường, Cảm thái (〜てたまらない・〜しかない・〜べき) & Định nghĩa',
+    scopeSummary: 'Từ vựng biến động tăng giảm, biểu đạt cảm xúc mãnh liệt, bổn phận 〜べきだ và phân biệt 〜ことにする vs 〜ことになる.',
+  },
+  {
+    id: 'n3-u6',
+    level: 'n3',
+    unitNumber: 6,
+    title: 'Động từ phức 2 vế, Đọc tìm kiếm thông tin (情報検索) & Nghị luận tổng kết N3',
+    scopeSummary: 'Hệ thống động từ ghép trung cấp (申し込む・組み立てる・乗り換える), kỹ thuật quét bảng thông báo 情報検索 và bài luận giao tiếp.',
   },
 
   // ================= JLPT N2 (3 ACTIVE UNITS + 2 PLANNED SPIRAL UNITS) =================

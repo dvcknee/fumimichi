@@ -1,13 +1,13 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v2.5 Live - Complete Sequential Rollout of `Kana` (8 Chapters), `JLPT N5` (20 Chapters) & `JLPT N4` (18 Chapters · 67 Chapters Total · 182 KanjiVG Vectors)
+**Current Milestone:** v2.6 Live - Complete Sequential Rollout of `Kana` (8), `JLPT N5` (20), `JLPT N4` (18) & `JLPT N3` (18 Chapters · 78 Chapters Total · 216 KanjiVG Vectors)
 
 ## Verified & Working
 
 - **v2.3 Sequential Unit Syllabus & Full Kana + N5 Rollout (`src/content/syllabus.ts`, `src/content/volumes/kana.ts`, `src/content/volumes/n5.ts`, `src/client/components/RoadmapView.tsx`):**
   - **6-Level JLPT Benchmark Cards & Unit-Grouped TOC:** Every volume displays transparent JLPT cumulative/incremental benchmarks (`LEVEL_BENCHMARKS`) and groups chapters into sequential pedagogical units (`SYLLABUS_UNITS`, `第〇章`), with planned upcoming spiral units surfaced cleanly for `N4 -> N1`.
-  - **Complete Volume 零 Kana (3 Units · 8 Chapters), Volume 一 JLPT N5 (6 Spiral Units · 20 Chapters) & Volume 二 JLPT N4 (6 Spiral Units · 18 Chapters):** Covers the entire Elementary I & II curriculum (equivalent to *Minna no Nihongo I & II* Lessons 1-50 / *Genki I & II*), expanding the course to **67 chapters**, **182 distinct Kanji** with exact **KanjiVG (`CC BY-SA 3.0`)** vector stroke-order parity, and **180+ indexed dictionary terms**.
+  - **Complete Volumes 零..三 (`Kana` 8 Chapters · `JLPT N5` 20 Chapters · `JLPT N4` 18 Chapters · `JLPT N3` 18 Chapters):** Covers the complete Beginner through Intermediate Bridge progression (78 total chapters across the 6 volumes), **216 distinct Kanji** with exact **KanjiVG (`CC BY-SA 3.0`)** vector stroke-order parity, and **215+ indexed dictionary terms**.
 - **v2.0 Complete Practice, Assessment & Analytics Suite:**
   - **Timed 180-Point JLPT Mock Exam Simulator (`/mock-exam/:level`, `src/domain/mock_exam.ts`, `src/content/mock_exams.ts`, `src/client/components/MockExamView.tsx`):** Full 3-section (`文字・語彙`, `文法・読解`, `聴解`) timed mock exam papers across `N5 -> N1` with official JEES section cutoff (`19/60`), level pass thresholds, question flagging palette, `合否結果通知書` score certificate, and cloud/local persistence (`UserProgressState.mockExams`).
   - **Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** Active Romaji/Hiragana typing drills across Godan (`五段` + `行く` and `買う` exceptions), Ichidan (`一段` + colloquial `ら抜き言葉` gentle nudge), Irregular (`する`, `来る`), `i`-adjectives (`いい -> よ-`), and `na`-adjectives (`じゃない / ではない`) covering 8 core N5/N4 forms.
@@ -26,7 +26,7 @@
 ## In Progress / Blockers
 
 - **In Progress / Sequential Rollout Queue:**
-  - `Kana` (3/3 Units), `JLPT N5` (6/6 Units), and `JLPT N4` (6/6 Units) are 100% authored and live; next sequential waves expand `JLPT N3` (Intermediate Bridge), followed by `N2` and `N1`.
+  - `Kana`, `JLPT N5`, `JLPT N4`, and `JLPT N3` (all 6/6 Units) are 100% authored and live; next sequential waves expand `JLPT N2` (Upper-Intermediate / Business & Media) and `JLPT N1` (Advanced Academic & Literary).
 
 ## Next Concrete Steps
 

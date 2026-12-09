@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v2.5</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v2.6</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -29,7 +29,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
             <tbody>
               <tr>
                 <th>Cấu trúc ấn phẩm</th>
-                <td>Sáu quyển độc tập từ Bảng chữ cái Kana (Quyển 零 · 3 Chặng), Sơ cấp 1 hoàn chỉnh (Quyển 一 JLPT N5 · 6 Chặng · 20 Chương) và Sơ cấp 2 hoàn chỉnh (Quyển 二 JLPT N4 · 6 Chặng · 18 Chương) đến JLPT N1 (Quyển 五), kèm Phòng thi thử JLPT 180 điểm bấm giờ, Võ đường luyện chia thể và Sổ thẻ SRS xuất tệp .tsv.</td>
+                <td>Sáu quyển độc tập từ Kana (Quyển 零 · 8 Chương), Sơ cấp 1 (Quyển 一 JLPT N5 · 20 Chương), Sơ cấp 2 (Quyển 二 JLPT N4 · 18 Chương) và Cầu nối Trung cấp hoàn chỉnh (Quyển 三 JLPT N3 · 6 Chặng · 18 Chương) đến JLPT N1 (Quyển 五), kèm Phòng thi thử JLPT 180 điểm bấm giờ, Võ đường luyện chia thể và Sổ thẻ SRS xuất tệp .tsv.</td>
               </tr>
               <tr>
                 <th>Hệ thống ấn hoàn thành</th>

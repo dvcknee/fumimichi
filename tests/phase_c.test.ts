@@ -53,7 +53,7 @@ describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe
     expect(unknown).toBeNull();
 
     const totalPreloaded = await preloadAllOfflineVolumes();
-    expect(totalPreloaded).toBe(67);
+    expect(totalPreloaded).toBe(78);
 
     const swSource = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'sw.js'), 'utf8');
     expect(swSource).toContain("url.pathname.startsWith('/api/')");

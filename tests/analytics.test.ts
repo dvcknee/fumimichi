@@ -64,7 +64,7 @@ describe('Mastery Analytics & Anki/Excel TSV Deck Exporter', () => {
     };
 
     const summary = computeStudyAnalytics(progress, LESSON_OUTLINES);
-    expect(summary.totalChapters).toBe(67);
+    expect(summary.totalChapters).toBe(78);
     expect(summary.totalStampedChapters).toBe(3);
     expect(summary.totalPerfectChapters).toBe(2);
     expect(summary.totalStudyDays).toBe(3);

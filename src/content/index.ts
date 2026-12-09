@@ -9,6 +9,7 @@ export {
   loadAllCourseCards,
   loadAllLessons,
   loadAllVolumesBundle,
+  loadConjugationBankModule,
   loadCourseDictionary,
   loadKanaChartModule,
   loadKanjiStrokesModule,

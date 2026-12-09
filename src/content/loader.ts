@@ -113,12 +113,17 @@ export function loadMockExamsModule() {
   return import('./mock_exams');
 }
 
+export function loadConjugationBankModule() {
+  return import('./conjugation_bank');
+}
+
 export async function preloadAllOfflineVolumes(): Promise<number> {
   const [lessons] = await Promise.all([
     loadAllLessons(),
     loadKanaChartModule(),
     loadKanjiStrokesModule(),
     loadMockExamsModule(),
+    loadConjugationBankModule(),
   ]);
   return lessons.length;
 }

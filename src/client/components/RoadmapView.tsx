@@ -17,6 +17,7 @@ interface RoadmapViewProps {
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
   onOpenKanaChart: () => void;
+  onOpenConjugation: () => void;
   onOpenMockExam: (level: MockExamLevelId) => void;
 }
 
@@ -56,6 +57,7 @@ export function RoadmapView({
   onOpenLesson,
   onStartPlacement,
   onOpenKanaChart,
+  onOpenConjugation,
   onOpenMockExam,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
@@ -144,6 +146,22 @@ export function RoadmapView({
               onClick={() => onStartPlacement(placement)}
             >
               {placementRecord ? 'Khảo thí vượt cấp lại' : 'Làm bài thi vượt cấp'}
+            </button>
+          </div>
+        )}
+
+        {(selectedLevel === 'n5' || selectedLevel === 'n4') && (
+          <div className="ruled-callout row-between">
+            <div className="stack-sm prose-narrow">
+              <div className="title-item">
+                活用道場 · Võ đường luyện phản xạ chia thể Động từ & Tính từ (N5 - N4)
+              </div>
+              <div className="text-muted text-sm">
+                Luyện gõ trực tiếp 8 thể nền tảng (ます · ない · て · た · Khả năng · Ý chí · Điều kiện ば · Bị động) cho cả 3 nhóm động từ và tính từ い / な kèm nhắc bẫy ngoại lệ.
+              </div>
+            </div>
+            <button type="button" className="btn" onClick={onOpenConjugation}>
+              Vào luyện chia thể →
             </button>
           </div>
         )}

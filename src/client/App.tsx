@@ -25,6 +25,7 @@ import type {
 } from '../domain/types';
 import { AuthModal } from './components/AuthModal';
 import { ColophonView } from './components/ColophonView';
+import { ConjugationView } from './components/ConjugationView';
 import { HomeView } from './components/HomeView';
 import { KanaChartView } from './components/KanaChartView';
 import { MockExamView } from './components/MockExamView';
@@ -460,7 +461,11 @@ export function App() {
   const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
 
   const isRoadmapActive =
-    route.view === 'roadmap' || route.view === 'kana_chart' || route.view === 'mock_exam' || inPlayer;
+    route.view === 'roadmap' ||
+    route.view === 'kana_chart' ||
+    route.view === 'conjugation' ||
+    route.view === 'mock_exam' ||
+    inPlayer;
 
   return (
     <div className="app-shell">
@@ -607,6 +612,7 @@ export function App() {
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
             onOpenReview={() => navigate({ view: 'review' })}
             onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+            onOpenConjugation={() => navigate({ view: 'conjugation' })}
             onOpenMockExam={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
           />
         ) : route.view === 'kana_chart' ? (
@@ -615,6 +621,8 @@ export function App() {
             onBackToRoadmap={() => navigate({ view: 'roadmap', level: 'kana' })}
             onBookmarkCard={handleBookmarkCard}
           />
+        ) : route.view === 'conjugation' ? (
+          <ConjugationView onBackHome={() => navigate({ view: 'home' })} />
         ) : route.view === 'mock_exam' ? (
           <MockExamView
             selectedLevel={route.level}
@@ -631,6 +639,7 @@ export function App() {
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
             onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+            onOpenConjugation={() => navigate({ view: 'conjugation' })}
             onOpenMockExam={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
           />
         ) : route.view === 'review' ? (

@@ -1,0 +1,27 @@
+import type { ConjugatableWord } from '../domain/conjugation';
+
+export const CONJUGATION_WORD_BANK: readonly ConjugatableWord[] = [
+  { id: 'cj-01', kanji: '買う', reading: 'かう', meaningVi: 'Mua', sinoViet: 'MÃI', kind: 'godan' },
+  { id: 'cj-02', kanji: '待つ', reading: 'まつ', meaningVi: 'Chờ đợi', sinoViet: 'ĐÃI', kind: 'godan' },
+  { id: 'cj-03', kanji: '帰る', reading: 'かえる', meaningVi: 'Trở về nhà (Nhóm 1 bẫy đuôi iru/eru)', sinoViet: 'QUY', kind: 'godan' },
+  { id: 'cj-04', kanji: '読む', reading: 'よむ', meaningVi: 'Đọc', sinoViet: 'ĐỘC', kind: 'godan' },
+  { id: 'cj-05', kanji: '選ぶ', reading: 'えらぶ', meaningVi: 'Lựa chọn', sinoViet: 'TUYỂN', kind: 'godan' },
+  { id: 'cj-06', kanji: '書く', reading: 'かく', meaningVi: 'Viết', sinoViet: 'THƯ', kind: 'godan' },
+  { id: 'cj-07', kanji: '行く', reading: 'いく', meaningVi: 'Đi (Ngoại lệ âm ngắt)', sinoViet: 'HÀNH', kind: 'godan', isIkuException: true },
+  { id: 'cj-08', kanji: '急ぐ', reading: 'いそぐ', meaningVi: 'Khẩn trương, vội', sinoViet: 'CẤP', kind: 'godan' },
+  { id: 'cj-09', kanji: '話す', reading: 'はなす', meaningVi: 'Nói chuyện', sinoViet: 'THOẠI', kind: 'godan' },
+  { id: 'cj-10', kanji: '食べる', reading: 'たべる', meaningVi: 'Ăn', sinoViet: 'THỰC', kind: 'ichidan' },
+  { id: 'cj-11', kanji: '見る', reading: 'みる', meaningVi: 'Nhìn, xem', sinoViet: 'KIẾN', kind: 'ichidan' },
+  { id: 'cj-12', kanji: '起きる', reading: 'おきる', meaningVi: 'Thức dậy', sinoViet: 'KHỞI', kind: 'ichidan' },
+  { id: 'cj-13', kanji: '続ける', reading: 'つづける', meaningVi: 'Tiếp tục, duy trì', sinoViet: 'TỤC', kind: 'ichidan' },
+  { id: 'cj-14', kanji: '集める', reading: 'あつめる', meaningVi: 'Thu thập, tập hợp', sinoViet: 'TẬP', kind: 'ichidan' },
+  { id: 'cj-15', kanji: '勉強する', reading: 'べんきょうする', meaningVi: 'Học tập', sinoViet: 'MIỄN CƯỠNG', kind: 'suru' },
+  { id: 'cj-16', kanji: '相談する', reading: 'そうだんする', meaningVi: 'Bàn bạc, xin lời khuyên', sinoViet: 'TƯƠNG ĐÀM', kind: 'suru' },
+  { id: 'cj-17', kanji: '来る', reading: 'くる', meaningVi: 'Đến (Bất quy tắc Nhóm 3)', sinoViet: 'LAI', kind: 'kuru' },
+  { id: 'cj-18', kanji: '新しい', reading: 'あたらしい', meaningVi: 'Mới', sinoViet: 'TÂN', kind: 'i_adj' },
+  { id: 'cj-19', kanji: '忙しい', reading: 'いそがしい', meaningVi: 'Bận rộn', sinoViet: 'MANG', kind: 'i_adj' },
+  { id: 'cj-20', kanji: 'いい', reading: 'いい', meaningVi: 'Tốt (Ngoại lệ đổi gốc よ-)', sinoViet: 'LƯƠNG', kind: 'i_adj', isIiException: true },
+  { id: 'cj-21', kanji: '静か', reading: 'しずか', meaningVi: 'Yên tĩnh', sinoViet: 'TĨNH', kind: 'na_adj' },
+  { id: 'cj-22', kanji: '便利', reading: 'べんり', meaningVi: 'Tiện lợi', sinoViet: 'TIỆN LỢI', kind: 'na_adj' },
+  { id: 'cj-23', kanji: '丁寧', reading: 'ていねい', meaningVi: 'Cẩn thận, lịch sự', sinoViet: 'ĐINH NINH', kind: 'na_adj' },
+];

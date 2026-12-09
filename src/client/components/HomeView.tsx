@@ -12,6 +12,7 @@ interface HomeViewProps {
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
   onOpenKanaChart: () => void;
+  onOpenConjugation: () => void;
   onOpenMockExam: (level: MockExamLevelId) => void;
 }
 
@@ -45,6 +46,7 @@ export function HomeView({
   onOpenLesson,
   onOpenReview,
   onOpenKanaChart,
+  onOpenConjugation,
   onOpenMockExam,
 }: HomeViewProps) {
   const today = getTodayYmd();
@@ -123,6 +125,9 @@ export function HomeView({
                 </button>
                 <button type="button" className="btn" onClick={onOpenKanaChart}>
                   五十音図 · Bảng 50 âm Kana
+                </button>
+                <button type="button" className="btn" onClick={onOpenConjugation}>
+                  活用道場 · Luyện chia thể
                 </button>
                 <button type="button" className="btn" onClick={() => onOpenMockExam('n5')}>
                   模擬試験 · Phòng thi thử JLPT

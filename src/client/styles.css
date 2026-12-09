@@ -1742,6 +1742,94 @@ kbd {
   color: var(--danger);
 }
 
+/* Admin Reader Ledger (管理台帳) */
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.admin-kpi-cell {
+  padding: 1rem 1.15rem;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.admin-kpi-cell:last-child {
+  border-right: none;
+}
+
+.admin-kpi-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.admin-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.admin-meter {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 96px;
+  height: 7px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  overflow: hidden;
+}
+
+.admin-meter::-webkit-progress-bar {
+  background-color: var(--surface-muted);
+}
+
+.admin-meter::-webkit-progress-value {
+  background-color: var(--accent);
+}
+
+.admin-meter::-moz-progress-bar {
+  background-color: var(--accent);
+}
+
+.admin-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+  gap: 1rem;
+  align-items: end;
+}
+
+.admin-row-selected {
+  background-color: var(--accent-soft);
+}
+
+.admin-danger-zone {
+  border: 1px solid var(--danger);
+  background-color: var(--surface);
+  padding: 1rem 1.15rem;
+}
+
+@media (max-width: 860px) {
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-kpi-cell:nth-child(2) {
+    border-right: none;
+  }
+  .admin-kpi-cell:nth-child(1),
+  .admin-kpi-cell:nth-child(2) {
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

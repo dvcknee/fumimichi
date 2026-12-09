@@ -1,7 +1,7 @@
 # Fumimichi Project Handoff
 
 **Last Updated:** 2026-12-09
-**Current Milestone:** v3.4 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **4-Tab Reference Compendium (`語彙・文法・漢字・手記`)** + **Extended Kana Dictation Chart & 50-Question Placement Tests** + **180-Question JLPT Mock Exam Bank** + **96-Word / 17-Form Conjugation Dojo**
+**Current Milestone:** v3.5 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **Owner Admin Reader Ledger (`/admin`)** + **4-Tab Reference Compendium** + **Extended Kana Dictation & 50-Question Placement Tests** + **180-Question JLPT Mock Exam Bank** + **96-Word / 17-Form Conjugation Dojo**
 
 ## Verified & Working
 
@@ -12,6 +12,8 @@
   - **180-Question JLPT Mock Exam Bank & 4-Mode Simulator (`/mock-exam/:level`, `src/domain/mock_exam.ts`, `src/content/exams/n5.ts..n1.ts`, `src/client/components/MockExamView.tsx`):** Per-level lazy-loaded 36-question JEES exam banks (`12 文字・語彙 + 12 文法・読解 + 12 聴解 = 36` per level, `180` total across `N5 -> N1`) featuring `★` sentence-ordering items, `情報検索`, `統合理解`, multi-turn A/B `聴解` dialogues, option-order shuffling (`shuffleQuestionOptions`), 4 selectable modes (`set_a`, `set_b`, `random_18`, `full_36`), official `19/60` section cutoffs, and `合否結果通知書` score certificates.
   - **17-Form Verb & Adjective Conjugation Dojo (`/conjugation`, `src/domain/conjugation.ts`, `src/content/conjugation_bank.ts`, `src/client/components/ConjugationView.tsx`):** 96 curated words (`1,392` prompts) spanning `N5 -> N1` across 17 forms, timed 3-tier ranked Kata trials (`10 / 20 / 30` bouts persisted in `UserProgressState.dojoKatas` awarding `+40..+220 XP`), 24 contextual sentence drills distinguishing 5 homophone Group 1/2 pairs (`帰る/変える`, `切る/着る`, `要る/居る`, `練る/寝る`, `湿る/閉める`) and 16 transitive/intransitive (`が / を`) pairs with wrong-partner diagnostic nudges, full paradigm inspector, and 1-click SRS pinning.
   - **Mastery Analytics & Safe `.tsv` Deck Exporter (`src/domain/analytics.ts`, `src/client/components/ReviewView.tsx`):** Per-volume progress table (`Kana -> N1`), SRS maturity buckets (`newLearning`, `young`, `mature`, `leechCount`), mock exam pass counts, and UTF-8 BOM `.tsv` download compatible with Anki & Excel with spreadsheet formula-injection sanitization.
+- **v3.5 Owner Admin Reader Ledger (`/admin`, `migrations/0002_admin_role.sql`, `src/domain/admin_stats.ts`, `src/server/app.ts`, `src/client/components/AdminView.tsx`):**
+  - Role-gated (`users.role`, auto-promoted strictly from `ADMIN_EMAILS` server binding with zero client registration privilege escalation) owner dashboard displaying system-wide KPIs, 6-volume unlocking & stamp completion funnel (`Kana -> N1`), reader search/filtering, password reset with automatic session revocation, session sign-out, and email-confirmed spam account deletion.
 - **v3.4 Complete Reference Compendium, Extended Kana Dictation & 50-Question Placement Suite:**
   - **4-Tab Reference Compendium (`/notebook`, `src/content/loader.ts`, `src/client/components/NotebookView.tsx`):** Unified lookup across Vocabulary (`loadCourseDictionary` with direct chapter jump), N5-N1 Grammar Index (`loadCourseGrammarIndex` with formulas, audio examples, and exam traps), 269-Kanji Stroke Compendium (`loadCourseKanjiIndex` with Sino-Viet, stroke count, components, inline `<KanjiStrokeViewer />`, and compound links), and Personal Margin Notes.
   - **Interactive Gojuon Kana Table & Audio Dictation (`/kana-chart`, `src/content/kana_chart.ts`, `src/client/components/KanaChartView.tsx`):** Seion (46), Dakuten/Handakuten (25), Yoon (24), Extended Foreign Katakana Digraphs (19 across 5 rows), 12 confusable pairs (6 Katakana + 6 Hiragana), and selectable `5 / 10 / 15` drills in both visual recall and `聴き取り` audio dictation modes.
@@ -24,7 +26,7 @@
   - Live URL: `https://fumimichi.fumimichi.workers.dev`.
   - Remote D1 SQLite database `fumimichi-db` (`8ebd850a-67b8-4ee4-93ee-fe625fea9732`, `APAC / SIN`) provisioned with `migrations/0001_init.sql`.
 - **Verification & Build Gate:**
-  - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (11 suites, 38/38 tests passed) + `node scripts/verify.mjs` (55 source files audited, 0 violations) + `node scripts/import-curriculum.mjs --check` (0 errors).
+  - `npm run verify` -> `tsc --noEmit` (0 errors) + `vitest run` (12 suites, 40/40 tests passed) + `node scripts/verify.mjs` (57 source files audited, 0 violations) + `node scripts/import-curriculum.mjs --check` (0 errors).
 
 ## In Progress / Blockers
 

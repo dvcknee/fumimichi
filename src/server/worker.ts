@@ -9,6 +9,7 @@ export interface AssetsBindingLike {
 export interface WorkerEnv {
   DB: D1DatabaseLike;
   ASSETS: AssetsBindingLike;
+  ADMIN_EMAILS?: string;
 }
 
 const apiApp = createApiApp();
@@ -17,7 +18,11 @@ export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      return apiApp.fetch(request, { DB: wrapD1Database(env.DB) }, ctx);
+      return apiApp.fetch(
+        request,
+        { DB: wrapD1Database(env.DB), ADMIN_EMAILS: env.ADMIN_EMAILS },
+        ctx
+      );
     }
 
     const assetRes = await env.ASSETS.fetch(request);

@@ -13,6 +13,7 @@ export type AppRoute =
   | { view: 'review' }
   | { view: 'notebook' }
   | { view: 'colophon' }
+  | { view: 'admin' }
   | { view: 'not_found'; rawPath: string };
 
 const PLACEMENT_LEVELS: readonly PlacementLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'] as const;
@@ -95,6 +96,10 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { view: 'colophon' };
   }
 
+  if (parts.length === 1 && parts[0] === 'admin') {
+    return { view: 'admin' };
+  }
+
   return { view: 'not_found', rawPath: clean };
 }
 
@@ -122,6 +127,8 @@ export function formatAppRoute(route: AppRoute): string {
       return '/notebook';
     case 'colophon':
       return '/colophon';
+    case 'admin':
+      return '/admin';
     case 'not_found':
       return route.rawPath || '/';
   }

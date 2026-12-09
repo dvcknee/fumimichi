@@ -26,6 +26,7 @@ import type {
   PlacementTest,
   UserProgressState,
 } from '../domain/types';
+import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
 import { ColophonView } from './components/ColophonView';
 import { ConjugationView } from './components/ConjugationView';
@@ -543,6 +544,15 @@ export function App() {
               >
                 <span className="nav-kanji">索引</span> Sổ tay
               </button>
+              {user?.role === 'admin' && (
+                <button
+                  type="button"
+                  className={`nav-tab ${route.view === 'admin' ? 'active' : ''}`}
+                  onClick={() => navigate({ view: 'admin' })}
+                >
+                  <span className="nav-kanji">管理</span> Quản trị
+                </button>
+              )}
             </nav>
 
             <div className="header-actions">
@@ -706,6 +716,12 @@ export function App() {
           />
         ) : route.view === 'colophon' ? (
           <ColophonView onReturnHome={() => navigate({ view: 'home' })} />
+        ) : route.view === 'admin' ? (
+          <AdminView
+            user={user}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onReturnHome={() => navigate({ view: 'home' })}
+          />
         ) : (
           <section className="paper-sheet stack-md">
             <span className="kicker">404 · KHÔNG TÌM THẤY TRANG SÁCH</span>
@@ -800,6 +816,7 @@ export function App() {
           onImportProgress={(imported) => {
             commitProgress((prev) => mergeProgressStates(imported, prev, new Date().toISOString()));
           }}
+          onOpenAdmin={() => navigate({ view: 'admin' })}
         />
       )}
     </div>

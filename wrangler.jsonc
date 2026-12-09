@@ -18,6 +18,9 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application"
   },
+  "vars": {
+    "ADMIN_EMAILS": "ducthachhong@gmail.com"
+  },
   "d1_databases": [
     {
       "binding": "DB",

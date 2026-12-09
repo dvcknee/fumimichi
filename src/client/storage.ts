@@ -1,3 +1,4 @@
+import type { AdminDashboardReport, UserRole } from '../domain/admin_stats';
 import { createEmptyProgress } from '../domain/progress';
 import { sanitizeProgressPayload } from '../domain/schema';
 import type { UserProgressState } from '../domain/types';
@@ -12,6 +13,7 @@ export interface AuthUser {
   id: string;
   email: string;
   displayName: string;
+  role?: UserRole;
 }
 
 export type SpeechOutcome = 'played' | 'missing_voice' | 'unsupported';
@@ -123,6 +125,54 @@ export async function apiSyncProgress(progress: UserProgressState): Promise<User
     throw new Error(data.error ?? 'Đồng bộ chưa thành công.');
   }
   return data.progress;
+}
+
+export async function apiFetchAdminDashboard(): Promise<AdminDashboardReport> {
+  const res = await fetch('/api/admin/dashboard', { credentials: 'include' });
+  const data = (await res.json()) as AdminDashboardReport & { error?: string };
+  if (!res.ok || !data.overview || !Array.isArray(data.readers)) {
+    throw new Error(data.error ?? 'Không thể tải Sổ bộ Quản trị.');
+  }
+  return data;
+}
+
+export async function apiAdminResetPassword(userId: string, newPassword: string): Promise<void> {
+  const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/reset-password`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newPassword }),
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? 'Đặt lại mật khẩu chưa thành công.');
+  }
+}
+
+export async function apiAdminRevokeSessions(userId: string): Promise<void> {
+  const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revoke: true }),
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? 'Thu hồi phiên đăng nhập chưa thành công.');
+  }
+}
+
+export async function apiAdminDeleteUser(userId: string, confirmEmail: string): Promise<void> {
+  const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/delete`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmEmail }),
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? 'Xóa tài khoản chưa thành công.');
+  }
 }
 
 export function speakJapanese(text: string, audioUrl?: string): SpeechOutcome {

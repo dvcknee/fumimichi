@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.4 (100 Chương · Tổng hợp Sách tra cứu Ngữ pháp & 269 Chữ Hán · 180 Câu Khảo Thí)</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.5 (100 Chương · Tổng hợp Sách tra cứu Ngữ pháp & 269 Chữ Hán · 180 Câu Khảo Thí)</div>
             <span className="brand-seal">文道印</span>
           </div>
 

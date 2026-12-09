@@ -11,6 +11,7 @@ interface AuthModalProps {
   onAuthSuccess: (user: AuthUser, mergedProgress: UserProgressState) => void;
   onLoggedOut: () => void;
   onImportProgress: (imported: UserProgressState) => void;
+  onOpenAdmin: () => void;
 }
 
 export function AuthModal({
@@ -21,6 +22,7 @@ export function AuthModal({
   onAuthSuccess,
   onLoggedOut,
   onImportProgress,
+  onOpenAdmin,
 }: AuthModalProps) {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -109,10 +111,25 @@ export function AuthModal({
         {user ? (
           <div className="stack-md">
             <div className="ruled-callout stack-sm">
-              <div className="title-item">{user.displayName}</div>
+              <div className="row-between">
+                <div className="title-item">{user.displayName}</div>
+                {user.role === 'admin' && <span className="brand-seal">管理印</span>}
+              </div>
               <div className="text-muted text-sm">{user.email}</div>
               <div className="kicker text-success">{syncStatus}</div>
             </div>
+            {user.role === 'admin' && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  onClose();
+                  onOpenAdmin();
+                }}
+              >
+                管理台帳 · Mở Sổ bộ Quản trị độc giả
+              </button>
+            )}
             <button type="button" className="btn" disabled={busy} onClick={handleLogout}>
               Đăng xuất khỏi thiết bị này
             </button>

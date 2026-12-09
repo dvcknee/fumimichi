@@ -1,0 +1,576 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { LEVEL_METAS } from '../../content/index';
+import type { AdminDashboardReport, AdminReaderSummary } from '../../domain/admin_stats';
+import type { LevelId } from '../../domain/types';
+import {
+  apiAdminDeleteUser,
+  apiAdminResetPassword,
+  apiAdminRevokeSessions,
+  apiFetchAdminDashboard,
+  type AuthUser,
+} from '../storage';
+
+interface AdminViewProps {
+  user: AuthUser | null;
+  onOpenAuth: () => void;
+  onReturnHome: () => void;
+}
+
+function formatDateVi(iso: string | null): string {
+  if (!iso) return 'Chưa đồng bộ';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return iso.slice(0, 10);
+  const d = new Date(ts);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+}
+
+export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
+  const [report, setReport] = useState<AdminDashboardReport | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [levelFilter, setLevelFilter] = useState<'all' | LevelId>('all');
+
+  const [selectedReaderId, setSelectedReaderId] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState<string>('');
+  const [confirmDeleteEmail, setConfirmDeleteEmail] = useState<string>('');
+  const [actionBusy, setActionBusy] = useState<boolean>(false);
+  const [actionFeedback, setActionFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+
+  const isAdmin = user?.role === 'admin';
+
+  const reloadDashboard = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await apiFetchAdminDashboard();
+      setReport(data);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Không thể tải Sổ bộ Quản trị.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAdmin) {
+      void reloadDashboard();
+    } else {
+      setReport(null);
+    }
+  }, [isAdmin, reloadDashboard]);
+
+  const filteredReaders = useMemo<AdminReaderSummary[]>(() => {
+    if (!report) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return report.readers.filter((reader) => {
+      if (levelFilter !== 'all' && reader.highestUnlockedLevel !== levelFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        reader.email.toLowerCase().includes(q) ||
+        reader.displayName.toLowerCase().includes(q) ||
+        reader.id.toLowerCase().includes(q)
+      );
+    });
+  }, [report, searchQuery, levelFilter]);
+
+  const selectedReader = useMemo<AdminReaderSummary | null>(() => {
+    if (!report || !selectedReaderId) return null;
+    return report.readers.find((r) => r.id === selectedReaderId) ?? null;
+  }, [report, selectedReaderId]);
+
+  function handleSelectReader(reader: AdminReaderSummary) {
+    setSelectedReaderId((prev) => (prev === reader.id ? null : reader.id));
+    setNewPassword('');
+    setConfirmDeleteEmail('');
+    setActionFeedback(null);
+  }
+
+  async function handleResetPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedReader) return;
+    setActionBusy(true);
+    setActionFeedback(null);
+    try {
+      await apiAdminResetPassword(selectedReader.id, newPassword);
+      setNewPassword('');
+      setActionFeedback({
+        kind: 'ok',
+        text: `Đã cập nhật mật khẩu mới cho ${selectedReader.email} và thu hồi các phiên đăng nhập cũ.`,
+      });
+      await reloadDashboard();
+    } catch (err) {
+      setActionFeedback({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Đặt lại mật khẩu chưa thành công.',
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleRevokeSessions() {
+    if (!selectedReader) return;
+    setActionBusy(true);
+    setActionFeedback(null);
+    try {
+      await apiAdminRevokeSessions(selectedReader.id);
+      setActionFeedback({
+        kind: 'ok',
+        text: `Đã đăng xuất toàn bộ thiết bị đang mở của ${selectedReader.email}.`,
+      });
+      await reloadDashboard();
+    } catch (err) {
+      setActionFeedback({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Thu hồi phiên chưa thành công.',
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleDeleteAccount(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedReader) return;
+    setActionBusy(true);
+    setActionFeedback(null);
+    try {
+      const deletedEmail = selectedReader.email;
+      await apiAdminDeleteUser(selectedReader.id, confirmDeleteEmail);
+      setSelectedReaderId(null);
+      setConfirmDeleteEmail('');
+      setActionFeedback({
+        kind: 'ok',
+        text: `Đã xóa vĩnh viễn hồ sơ độc giả ${deletedEmail}.`,
+      });
+      await reloadDashboard();
+    } catch (err) {
+      setActionFeedback({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Xóa tài khoản chưa thành công.',
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  if (!user || !isAdmin) {
+    return (
+      <div className="book-spread">
+        <aside className="book-spine" aria-hidden="true">
+          <span>文道・管理台帳</span>
+          <span className="book-spine-accent">権限確認</span>
+        </aside>
+
+        <section className="paper-sheet stack-md">
+          <span className="kicker">管理台帳 · KHU VỰC QUẢN TRỊ ẤN PHẨM</span>
+          <h1 className="title-section">
+            {user
+              ? 'Tài khoản đang đăng nhập không có quyền mở Sổ bộ Quản trị.'
+              : 'Vui lòng đăng nhập tài khoản Quản trị viên chủ sở hữu.'}
+          </h1>
+          <p className="text-muted prose-measure text-sm">
+            Sổ bộ Quản trị chỉ mở cho tài khoản chủ sở hữu đã khai báo trong cấu hình hệ thống để theo dõi thống kê đóng ấn 6 quyển và hỗ trợ cấp lại mật khẩu cho độc giả.
+          </p>
+          <div className="row-wrap">
+            {!user && (
+              <button type="button" className="btn btn-primary" onClick={onOpenAuth}>
+                Đăng nhập tài khoản Quản trị
+              </button>
+            )}
+            <button type="button" className="btn" onClick={onReturnHome}>
+              Về trang Tổng mục lục
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="book-spread">
+      <aside className="book-spine" aria-hidden="true">
+        <span>文道・管理台帳</span>
+        <span className="book-spine-accent">読者統計・印章率</span>
+      </aside>
+
+      <div className="stack-xl">
+        <header className="section-divider-bottom row-between">
+          <div className="stack-xs">
+            <span className="kicker">管理台帳 · SỔ BỘ QUẢN TRỊ ĐỘC GIẢ</span>
+            <h1 className="title-section">Thống kê phát hành, Tỷ lệ đóng ấn & Quản lý tài khoản</h1>
+            <p className="text-muted prose-measure text-sm">
+              Chủ sở hữu đang mở sổ: <strong>{user.email}</strong>
+              {report ? ` · Cập nhật lúc ${formatDateVi(report.generatedAt)}` : ''}
+            </p>
+          </div>
+          <div className="row-wrap">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={loading}
+              onClick={() => void reloadDashboard()}
+            >
+              {loading ? 'Đang tải sổ...' : 'Làm mới số liệu'}
+            </button>
+            <button type="button" className="btn btn-soft btn-sm" onClick={onReturnHome}>
+              Về Tổng mục lục
+            </button>
+          </div>
+        </header>
+
+        {loadError && (
+          <div className="ruled-callout text-danger text-sm">
+            {loadError}
+          </div>
+        )}
+
+        {actionFeedback && !selectedReader && (
+          <div
+            className={`ruled-callout text-sm ${
+              actionFeedback.kind === 'ok' ? 'text-success' : 'text-danger'
+            }`}
+          >
+            {actionFeedback.text}
+          </div>
+        )}
+
+        {report && (
+          <>
+            <section className="stack-sm" aria-label="Tổng quan độc giả">
+              <div className="kicker">発行概況 · TỔNG QUAN ĐỘC GIẢ TOÀN HỆ THỐNG</div>
+              <div className="admin-kpi-grid">
+                <div className="admin-kpi-cell">
+                  <span className="kicker">TỔNG ĐỘC GIẢ</span>
+                  <span className="admin-kpi-value mono-folio">{report.overview.totalUsers}</span>
+                  <span className="text-muted text-xs">
+                    Gồm {report.overview.adminCount} tài khoản quản trị
+                  </span>
+                </div>
+                <div className="admin-kpi-cell">
+                  <span className="kicker">HOẠT ĐỘNG 7 / 30 NGÀY</span>
+                  <span className="admin-kpi-value mono-folio">
+                    {report.overview.active7dUsers} / {report.overview.active30dUsers}
+                  </span>
+                  <span className="text-muted text-xs">Độc giả có đồng bộ hoặc điểm danh</span>
+                </div>
+                <div className="admin-kpi-cell">
+                  <span className="kicker">ẤN CHƯƠNG ĐÃ ĐÓNG</span>
+                  <span className="admin-kpi-value mono-folio">
+                    {report.overview.totalStampedChapters}
+                  </span>
+                  <span className="text-muted text-xs">
+                    {report.overview.totalThreeStarChapters} ấn 極 (100%) · {report.overview.totalSrsCards} thẻ SRS
+                  </span>
+                </div>
+                <div className="admin-kpi-cell">
+                  <span className="kicker">ĐỖ THI THỬ JLPT</span>
+                  <span className="admin-kpi-value mono-folio">
+                    {report.overview.totalMockExamsPassed}
+                  </span>
+                  <span className="text-muted text-xs">Tổng lượt đạt ấn 合格 từ N5 đến N1</span>
+                </div>
+              </div>
+            </section>
+
+            <section className="okuzuke-frame stack-md">
+              <div className="row-between hairline-bottom">
+                <div>
+                  <div className="kicker">巻別進捗 · PHỄU ĐÓNG ẤN THEO 6 QUYỂN (KANA ĐẾN JLPT N1)</div>
+                  <h2 className="title-item mt-xs">Tỷ lệ mở khóa và hoàn thành từng quyển</h2>
+                </div>
+                <span className="brand-seal">印章統計</span>
+              </div>
+
+              <div className="kana-table-scroll">
+                <table className="okuzuke-table">
+                  <thead>
+                    <tr>
+                      <th>Quyển</th>
+                      <th>Đã mở khóa</th>
+                      <th>Đã đóng &gt;= 1 ấn</th>
+                      <th>Xong trọn quyển</th>
+                      <th>Trọn ấn 極</th>
+                      <th>Tiến độ TB</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.overview.volumeFunnel.map((vol) => {
+                      const meta = LEVEL_METAS.find((m) => m.id === vol.level);
+                      return (
+                        <tr key={vol.level}>
+                          <th>
+                            {meta ? `${meta.code} (${vol.totalChapters} chương)` : vol.level.toUpperCase()}
+                          </th>
+                          <td className="mono-folio">
+                            {vol.unlockedCount} ({vol.unlockedPct}%)
+                          </td>
+                          <td className="mono-folio">
+                            {vol.startedCount} ({vol.startedPct}%)
+                          </td>
+                          <td className="mono-folio">
+                            {vol.completedCount} ({vol.completedPct}%)
+                          </td>
+                          <td className="mono-folio">{vol.masteredCount} độc giả</td>
+                          <td className="mono-folio">
+                            <div className="admin-meter-wrap">
+                              <progress
+                                className="admin-meter"
+                                value={vol.avgCompletionPct}
+                                max={100}
+                              />
+                              <span>{vol.avgCompletionPct}%</span>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="paper-sheet stack-md">
+              <div className="row-between section-divider-bottom">
+                <div>
+                  <div className="kicker">読者名簿 · DANH BẠ ĐỘC GIẢ & HỖ TRỢ TÀI KHOẢN</div>
+                  <h2 className="title-item mt-xs">
+                    Tra cứu hồ sơ, đặt lại mật khẩu và quản lý phiên ({filteredReaders.length}/
+                    {report.readers.length})
+                  </h2>
+                </div>
+              </div>
+
+              <div className="admin-filter-grid">
+                <div className="field">
+                  <label htmlFor="admin-search-input">
+                    Tìm theo Email, Danh xưng hoặc Mã tài khoản
+                  </label>
+                  <input
+                    id="admin-search-input"
+                    className="input"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="admin-level-filter">Lọc theo Quyển cao nhất đã mở</label>
+                  <select
+                    id="admin-level-filter"
+                    className="input"
+                    value={levelFilter}
+                    onChange={(e) => setLevelFilter(e.target.value as 'all' | LevelId)}
+                  >
+                    <option value="all">Tất cả các bậc (Kana - N1)</option>
+                    <option value="kana">Quyển 零 · Kana</option>
+                    <option value="n5">Quyển 一 · JLPT N5</option>
+                    <option value="n4">Quyển 二 · JLPT N4</option>
+                    <option value="n3">Quyển 三 · JLPT N3</option>
+                    <option value="n2">Quyển 四 · JLPT N2</option>
+                    <option value="n1">Quyển 五 · JLPT N1</option>
+                  </select>
+                </div>
+              </div>
+
+              {selectedReader && (
+                <div className="ruled-callout stack-md">
+                  <div className="row-between hairline-bottom">
+                    <div>
+                      <span className="kicker">
+                        HỒ SƠ ĐANG CHỌN XỬ LÝ ·{' '}
+                        {selectedReader.role === 'admin' ? 'QUẢN TRỊ VIÊN' : 'ĐỘC GIẢ'}
+                      </span>
+                      <div className="title-item mt-xs">
+                        {selectedReader.displayName} ({selectedReader.email})
+                      </div>
+                      <div className="text-muted text-xs mono-folio">
+                        Lập hồ sơ: {formatDateVi(selectedReader.createdAt)} · Phiên đang mở:{' '}
+                        {selectedReader.activeSessions} · Đã đóng ấn:{' '}
+                        {selectedReader.completedChapters}/100 chương ({selectedReader.totalXp} XP)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setSelectedReaderId(null);
+                        setActionFeedback(null);
+                      }}
+                    >
+                      Đóng khung xử lý
+                    </button>
+                  </div>
+
+                  {actionFeedback && (
+                    <div
+                      className={`text-sm ${
+                        actionFeedback.kind === 'ok' ? 'text-success' : 'text-danger'
+                      }`}
+                    >
+                      {actionFeedback.text}
+                    </div>
+                  )}
+
+                  <div className="split-2">
+                    <form className="stack-sm" onSubmit={handleResetPassword}>
+                      <div className="kicker">CẤP LẠI MẬT KHẨU ĐĂNG NHẬP</div>
+                      <div className="field">
+                        <label htmlFor="admin-reset-password-input">
+                          Mật khẩu mới cho {selectedReader.email} (từ 8 ký tự)
+                        </label>
+                        <input
+                          id="admin-reset-password-input"
+                          className="input"
+                          type="password"
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          autoComplete="new-password"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                        />
+                      </div>
+                      <div className="row-wrap">
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-sm"
+                          disabled={actionBusy || newPassword.length < 8}
+                        >
+                          {actionBusy ? 'Đang cập nhật...' : 'Lưu mật khẩu mới & Hủy phiên cũ'}
+                        </button>
+                        {selectedReader.id !== user.id && selectedReader.activeSessions > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            disabled={actionBusy}
+                            onClick={() => void handleRevokeSessions()}
+                          >
+                            Thu hồi {selectedReader.activeSessions} phiên đang mở
+                          </button>
+                        )}
+                      </div>
+                    </form>
+
+                    {selectedReader.role !== 'admin' && selectedReader.id !== user.id ? (
+                      <form className="admin-danger-zone stack-sm" onSubmit={handleDeleteAccount}>
+                        <div className="kicker text-danger">XÓA TÀI KHOẢN RÁC / THỬ NGHIỆM</div>
+                        <div className="field">
+                          <label htmlFor="admin-delete-confirm-email">
+                            Nhập lại chính xác email "{selectedReader.email}" để xác nhận xóa
+                          </label>
+                          <input
+                            id="admin-delete-confirm-email"
+                            className="input"
+                            type="email"
+                            required
+                            value={confirmDeleteEmail}
+                            onChange={(e) => setConfirmDeleteEmail(e.target.value)}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn btn-sm text-danger"
+                          disabled={
+                            actionBusy ||
+                            confirmDeleteEmail.trim().toLowerCase() !==
+                              selectedReader.email.toLowerCase()
+                          }
+                        >
+                          Xóa vĩnh viễn hồ sơ này
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="stack-xs">
+                        <div className="kicker">BẢO VỆ TÀI KHOẢN CHỦ SỞ HỮU</div>
+                        <p className="text-muted text-xs">
+                          Tài khoản Quản trị viên được khóa bảo vệ chống xóa nhầm trên bảng điều khiển.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="kana-table-scroll">
+                <table className="okuzuke-table">
+                  <thead>
+                    <tr>
+                      <th>Độc giả</th>
+                      <th>Bậc mở cao nhất</th>
+                      <th>Tiến độ học</th>
+                      <th>Hoạt động gần nhất</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredReaders.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="text-muted text-sm">
+                          Không có hồ sơ độc giả nào khớp bộ lọc hiện tại.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredReaders.map((reader) => {
+                        const isSelected = reader.id === selectedReaderId;
+                        return (
+                          <tr
+                            key={reader.id}
+                            className={isSelected ? 'admin-row-selected' : undefined}
+                          >
+                            <td>
+                              <div className="title-item">
+                                {reader.displayName}{' '}
+                                {reader.role === 'admin' && (
+                                  <span className="brand-seal">管理</span>
+                                )}
+                              </div>
+                              <div className="text-muted text-xs mono-folio">{reader.email}</div>
+                            </td>
+                            <td className="mono-folio">
+                              {reader.highestUnlockedLevel.toUpperCase()}
+                            </td>
+                            <td className="mono-folio">
+                              {reader.completedChapters}/100 chương · {reader.totalXp} XP ·{' '}
+                              {reader.srsCardCount} thẻ SRS
+                            </td>
+                            <td className="mono-folio text-xs">
+                              <div>{formatDateVi(reader.lastSyncedAt)}</div>
+                              <div className="text-muted">
+                                {reader.activeSessions} phiên đăng nhập
+                              </div>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-soft'}`}
+                                onClick={() => handleSelectReader(reader)}
+                              >
+                                {isSelected ? 'Đang mở' : 'Quản lý'}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

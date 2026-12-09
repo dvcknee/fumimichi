@@ -435,5 +435,53 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
       "SELECT hit_count FROM rate_limits WHERE bucket_key = 'reg_global_hourly'"
     );
     expect(globalBucket?.hit_count ?? 0).toBe(1);
+
+    // 7. HTTPS requests issue __Host- cookie prefix with 7-day Max-Age (604800s) for Admin
+    const httpsAdminLogin = await app.request(
+      'https://fumimichi.fumimichi.workers.dev/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.89' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'OwnerStrongPassword99!',
+          'cf-turnstile-response': 'valid-login-https-admin',
+        }),
+      },
+      env
+    );
+    expect(httpsAdminLogin.status).toBe(200);
+    const httpsSetCookie = httpsAdminLogin.headers.get('set-cookie') ?? '';
+    expect(httpsSetCookie).toContain('__Host-fumimichi_session=');
+    expect(httpsSetCookie).toContain('Max-Age=604800');
+    expect(httpsSetCookie).toContain('Secure');
+
+    // 8. Reject SQL LIKE wildcard characters in email & deeply nested JSON (> 24 levels)
+    const wildcardEmailReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.90' },
+        body: JSON.stringify({
+          email: 'bad%wildcard@example.com',
+          password: 'ValidPassword123',
+          'cf-turnstile-response': 'valid-signup-owner',
+        }),
+      },
+      env
+    );
+    expect(wildcardEmailReg.status).toBe(400);
+
+    const deepJsonBomb = `${'['.repeat(30)}1${']'.repeat(30)}`;
+    const deepJsonRes = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.91' },
+        body: deepJsonBomb,
+      },
+      env
+    );
+    expect(deepJsonRes.status).toBe(400);
   });
 });

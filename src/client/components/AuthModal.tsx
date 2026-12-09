@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { sanitizeProgressPayload } from '../../domain/schema';
 import type { UserProgressState } from '../../domain/types';
-import { apiAuthSubmit, apiLogout, type AuthUser, type ThemeMode } from '../storage';
+import {
+  apiAuthSubmit,
+  apiChangeOwnPassword,
+  apiLogout,
+  type AuthUser,
+  type ThemeMode,
+} from '../storage';
 
 declare global {
   interface Window {
@@ -103,6 +109,9 @@ export function AuthModal({
   const [mergeLocalOnAuth, setMergeLocalOnAuth] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [backupJson, setBackupJson] = useState('');
+  const [showPwdForm, setShowPwdForm] = useState(false);
+  const [currentOwnPwd, setCurrentOwnPwd] = useState('');
+  const [newOwnPwd, setNewOwnPwd] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -221,6 +230,24 @@ export function AuthModal({
     }
   }
 
+  async function handleChangeOwnPassword(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setBusy(true);
+    try {
+      await apiChangeOwnPassword(currentOwnPwd, newOwnPwd);
+      setCurrentOwnPwd('');
+      setNewOwnPwd('');
+      setShowPwdForm(false);
+      setInfo('Đã cập nhật mật khẩu mới và đăng xuất các thiết bị khác.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đổi mật khẩu lúc này.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleExportJson() {
     const blob = new Blob([JSON.stringify(progress, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -287,9 +314,64 @@ export function AuthModal({
                 管理台帳 · Mở Sổ bộ Quản trị độc giả
               </button>
             )}
-            <button type="button" className="btn" disabled={busy} onClick={handleLogout}>
-              Đăng xuất khỏi thiết bị này
-            </button>
+
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn btn-soft btn-sm"
+                onClick={() => {
+                  setShowPwdForm((v) => !v);
+                  setError(null);
+                  setInfo(null);
+                }}
+              >
+                {showPwdForm ? 'Ẩn đổi mật khẩu' : 'Đổi mật khẩu cá nhân'}
+              </button>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={handleLogout}>
+                Đăng xuất khỏi thiết bị này
+              </button>
+            </div>
+
+            {showPwdForm && (
+              <form className="ruled-callout stack-sm" onSubmit={handleChangeOwnPassword}>
+                <div className="kicker">ĐỔI MẬT KHẨU TÀI KHOẢN</div>
+                <div className="field">
+                  <label htmlFor="auth-change-current-password">Mật khẩu hiện tại</label>
+                  <input
+                    id="auth-change-current-password"
+                    className="input"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={currentOwnPwd}
+                    onChange={(e) => setCurrentOwnPwd(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="auth-change-new-password">Mật khẩu mới (từ 8 ký tự)</label>
+                  <input
+                    id="auth-change-new-password"
+                    className="input"
+                    type="password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    value={newOwnPwd}
+                    onChange={(e) => setNewOwnPwd(e.target.value)}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={busy || newOwnPwd.length < 8}
+                >
+                  {busy ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
+                </button>
+              </form>
+            )}
+
+            {error && <div className="text-danger text-xs">{error}</div>}
           </div>
         ) : (
           <form className="stack-md" onSubmit={handleSubmit}>

@@ -258,8 +258,15 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       },
       envWithAdmin
     );
-    const dashAfterBody = (await dashAfter.json()) as { overview: { totalUsers: number } };
+    const dashAfterBody = (await dashAfter.json()) as {
+      overview: { totalUsers: number };
+      auditLogs: Array<{ action: string }>;
+    };
     expect(dashAfterBody.overview.totalUsers).toBe(2);
+    const auditActions = dashAfterBody.auditLogs.map((a) => a.action);
+    expect(auditActions).toContain('PIN_INITIALIZED');
+    expect(auditActions).toContain('USER_PASSWORD_RESET');
+    expect(auditActions).toContain('USER_DELETED');
   });
 
   it('blocks unauthenticated or regular readers (401/403), prevents role spoofing on registration, and guards against accidental or self-admin deletion (failure path)', async () => {

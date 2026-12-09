@@ -179,6 +179,22 @@ export async function apiLogout(): Promise<void> {
   });
 }
 
+export async function apiChangeOwnPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  const res = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? 'Không thể đổi mật khẩu lúc này.');
+  }
+}
+
 export async function apiSyncProgress(progress: UserProgressState): Promise<UserProgressState> {
   const res = await fetch('/api/progress/sync', {
     method: 'POST',

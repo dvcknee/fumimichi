@@ -1,9 +1,10 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { LESSON_OUTLINES } from '../content/manifest';
 import {
   buildAdminDashboardReport,
   computeProgressCompactSummary,
+  type AdminAuditLogEntry,
   type AdminRawUserRow,
   type UserRole,
 } from '../domain/admin_stats';
@@ -90,10 +91,22 @@ interface AdminSecurityRow {
   updated_at: string;
 }
 
-const SESSION_COOKIE_NAME = 'fumimichi_session';
+interface AdminAuditLogRow {
+  id: number;
+  created_at: string;
+  actor_email: string;
+  client_ip: string;
+  action: string;
+  target_info: string;
+}
+
+const SESSION_COOKIE_HTTP = 'fumimichi_session';
+const SESSION_COOKIE_HTTPS_HOST = '__Host-fumimichi_session';
 const ADMIN_PIN_HEADER = 'x-fumimichi-admin-pin';
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const READER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SESSIONS_PER_USER = 5;
+const MAX_JSON_NESTING_DEPTH = 24;
 
 const AUTH_BODY_MAX_BYTES = 64 * 1024;
 const SYNC_BODY_MAX_BYTES = 128 * 1024;
@@ -119,6 +132,105 @@ class PayloadTooLargeError extends Error {
   constructor() {
     super('Payload exceeds maximum byte limit');
   }
+}
+
+class JsonDepthExceededError extends Error {
+  constructor() {
+    super('JSON nesting exceeds safe call-stack depth');
+  }
+}
+
+function assertSafeJsonNestingDepth(rawText: string, maxDepth: number): void {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < rawText.length; i++) {
+    const ch = rawText.charCodeAt(i);
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === 92) {
+        // '\'
+        escaped = true;
+      } else if (ch === 34) {
+        // '"'
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === 34) {
+      inString = true;
+    } else if (ch === 123 || ch === 91) {
+      // '{' or '['
+      depth += 1;
+      if (depth > maxDepth) {
+        throw new JsonDepthExceededError();
+      }
+    } else if (ch === 125 || ch === 93) {
+      // '}' or ']'
+      depth = Math.max(0, depth - 1);
+    }
+  }
+}
+
+function normalizeSecretInput(raw: string): string {
+  return raw.normalize('NFKC');
+}
+
+function readSessionCookie(c: Context): string | undefined {
+  return getCookie(c, SESSION_COOKIE_HTTPS_HOST) ?? getCookie(c, SESSION_COOKIE_HTTP);
+}
+
+function writeSessionCookie(c: Context, rawToken: string, role: UserRole): void {
+  const isSecure = new URL(c.req.url).protocol === 'https:';
+  const cookieName = isSecure ? SESSION_COOKIE_HTTPS_HOST : SESSION_COOKIE_HTTP;
+  const ttlMs = role === 'admin' ? ADMIN_SESSION_TTL_MS : READER_SESSION_TTL_MS;
+  setCookie(c, cookieName, rawToken, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: isSecure,
+    path: '/',
+    maxAge: Math.floor(ttlMs / 1000),
+  });
+}
+
+function clearSessionCookies(c: Context): void {
+  const isSecure = new URL(c.req.url).protocol === 'https:';
+  deleteCookie(c, SESSION_COOKIE_HTTP, { path: '/' });
+  if (isSecure) {
+    deleteCookie(c, SESSION_COOKIE_HTTPS_HOST, { path: '/', secure: true });
+  }
+}
+
+async function recordAdminAuditLog(
+  db: SqlDatabase,
+  entry: {
+    nowIso: string;
+    actorEmail: string;
+    clientIp: string;
+    action: string;
+    targetInfo: string;
+  }
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO admin_audit_logs (created_at, actor_email, client_ip, action, target_info)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      entry.nowIso,
+      entry.actorEmail.slice(0, 160),
+      entry.clientIp.slice(0, 64),
+      entry.action.slice(0, 48),
+      entry.targetInfo.slice(0, 240),
+    ]
+  );
+  await db.execute(
+    `DELETE FROM admin_audit_logs
+     WHERE id NOT IN (
+       SELECT id FROM admin_audit_logs ORDER BY id DESC LIMIT 200
+     )`
+  );
 }
 
 async function readBoundedJson<T>(req: Request, maxBytes: number): Promise<T> {
@@ -159,12 +271,20 @@ async function readBoundedJson<T>(req: Request, maxBytes: number): Promise<T> {
   }
 
   const text = new TextDecoder().decode(merged);
+  assertSafeJsonNestingDepth(text, MAX_JSON_NESTING_DEPTH);
   return JSON.parse(text) as T;
 }
 
 function getClientIp(req: Request): string {
   const cfIp = req.headers.get('cf-connecting-ip');
   if (cfIp) return cfIp.trim().slice(0, 64);
+  try {
+    if (new URL(req.url).protocol === 'https:') {
+      return 'edge-https-client';
+    }
+  } catch {
+    // Fall through for local unit test URLs
+  }
   const xff = req.headers.get('x-forwarded-for');
   if (xff) return xff.split(',')[0].trim().slice(0, 64);
   return 'local-client';
@@ -206,16 +326,27 @@ async function checkAndConsumeRateLimit(
     return { allowed: true, retryAfterSec: 0 };
   }
 
-  // Probabilistic background cleanup (~1 in 25 new buckets) to conserve D1 write quota
+  // Probabilistic background cleanup (~1 in 25 new buckets) for expired rate limits & abandoned sessions
+  const nowIso = new Date(nowMs).toISOString();
   if (Math.random() < 0.04) {
-    const nowIso = new Date(nowMs).toISOString();
     await db.execute('DELETE FROM rate_limits WHERE reset_at <= ?', [nowIso]);
+    await db.execute('DELETE FROM sessions WHERE expires_at <= ?', [nowIso]);
   }
 
   const resetIso = new Date(nowMs + windowMs).toISOString();
   await db.execute(
-    'INSERT INTO rate_limits (bucket_key, hit_count, reset_at) VALUES (?, 1, ?)',
-    [bucketKey, resetIso]
+    `INSERT INTO rate_limits (bucket_key, hit_count, reset_at)
+     VALUES (?, 1, ?)
+     ON CONFLICT(bucket_key) DO UPDATE SET
+       hit_count = CASE
+         WHEN rate_limits.reset_at <= ? THEN 1
+         ELSE rate_limits.hit_count + 1
+       END,
+       reset_at = CASE
+         WHEN rate_limits.reset_at <= ? THEN excluded.reset_at
+         ELSE rate_limits.reset_at
+       END`,
+    [bucketKey, resetIso, nowIso, nowIso]
   );
   return { allowed: true, retryAfterSec: 0 };
 }
@@ -293,7 +424,8 @@ async function verifyTurnstileIfConfigured(
 
 async function verifyAdminStepUpGate(
   db: SqlDatabase,
-  adminUserId: string,
+  adminUser: PublicUser,
+  clientIp: string,
   rawPinHeader: string | undefined,
   nowMs: number
 ): Promise<
@@ -313,7 +445,8 @@ async function verifyAdminStepUpGate(
     };
   }
 
-  const candidate = typeof rawPinHeader === 'string' ? rawPinHeader : '';
+  const candidate =
+    typeof rawPinHeader === 'string' ? normalizeSecretInput(rawPinHeader.trim()) : '';
   if (!candidate || candidate.length > 64) {
     return {
       allowed: false,
@@ -325,12 +458,20 @@ async function verifyAdminStepUpGate(
 
   const pinLimit = await checkAndConsumeRateLimit(
     db,
-    `admin_pin_try:${adminUserId}`,
+    `admin_pin_try:${adminUser.id}`,
     5,
     15 * 60 * 1000,
     nowMs
   );
+  const nowIso = new Date(nowMs).toISOString();
   if (!pinLimit.allowed) {
+    await recordAdminAuditLog(db, {
+      nowIso,
+      actorEmail: adminUser.email,
+      clientIp,
+      action: 'PIN_LOCKED_OUT',
+      targetInfo: 'Tạm khóa xác thực lớp 2 (15 phút) do sai PIN quá 5 lần',
+    });
     return {
       allowed: false,
       status: 429,
@@ -342,6 +483,13 @@ async function verifyAdminStepUpGate(
 
   const ok = await verifyPasswordPbkdf2(candidate, row.pin_salt, row.pin_hash);
   if (!ok) {
+    await recordAdminAuditLog(db, {
+      nowIso,
+      actorEmail: adminUser.email,
+      clientIp,
+      action: 'PIN_VERIFY_FAILED',
+      targetInfo: 'Nhập sai Mã khóa ấn Quản trị lớp 2',
+    });
     return {
       allowed: false,
       status: 403,
@@ -351,13 +499,24 @@ async function verifyAdminStepUpGate(
   }
 
   await db.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
-    `admin_pin_try:${adminUserId}`,
+    `admin_pin_try:${adminUser.id}`,
   ]);
   return { allowed: true };
 }
 
+const SAFE_EMAIL_REGEX = /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,24}$/;
+
 function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 160;
+  return (
+    email.length >= 5 &&
+    email.length <= 160 &&
+    !email.includes('..') &&
+    SAFE_EMAIL_REGEX.test(email)
+  );
+}
+
+function escapeSqlLikeLiteral(raw: string): string {
+  return raw.replace(/[\\%_]/g, '\\$&');
 }
 
 const SAFE_USER_ID = /^[a-zA-Z0-9-]{4,64}$/;
@@ -415,7 +574,8 @@ async function issueRotatedSession(
   db: SqlDatabase,
   userId: string,
   previousRawToken: string | undefined,
-  nowMs: number
+  nowMs: number,
+  role: UserRole = 'reader'
 ): Promise<string> {
   const nowIso = new Date(nowMs).toISOString();
 
@@ -439,7 +599,8 @@ async function issueRotatedSession(
 
   const rawToken = generateSessionToken();
   const tokenHash = await sha256Hex(rawToken);
-  const expiresIso = new Date(nowMs + SESSION_TTL_MS).toISOString();
+  const ttlMs = role === 'admin' ? ADMIN_SESSION_TTL_MS : READER_SESSION_TTL_MS;
+  const expiresIso = new Date(nowMs + ttlMs).toISOString();
 
   await db.execute(
     'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
@@ -562,7 +723,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
 
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password = typeof body.password === 'string' ? body.password : '';
+      const password =
+        typeof body.password === 'string' ? normalizeSecretInput(body.password) : '';
       const rawName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
       const displayName = (rawName || email.split('@')[0] || 'Học viên').replace(/[<>]/g, '').slice(0, 60);
 
@@ -629,17 +791,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
       await saveUserProgress(c.env.DB, userId, initialProgress, nowIso);
 
-      const prevToken = getCookie(c, SESSION_COOKIE_NAME);
-      const rawToken = await issueRotatedSession(c.env.DB, userId, prevToken, nowMs);
-
-      const isSecure = new URL(c.req.url).protocol === 'https:';
-      setCookie(c, SESSION_COOKIE_NAME, rawToken, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure: isSecure,
-        path: '/',
-        maxAge: Math.floor(SESSION_TTL_MS / 1000),
-      });
+      const prevToken = readSessionCookie(c);
+      const rawToken = await issueRotatedSession(c.env.DB, userId, prevToken, nowMs, role);
+      writeSessionCookie(c, rawToken, role);
 
       return c.json(
         {
@@ -651,6 +805,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể xử lý yêu cầu đăng ký.' }, 400);
     }
@@ -684,7 +841,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
 
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password = typeof body.password === 'string' ? body.password : '';
+      const password =
+        typeof body.password === 'string' ? normalizeSecretInput(body.password) : '';
 
       if (!email || !password || password.length > 128 || email.length > 160) {
         return c.json({ error: 'Vui lòng nhập đầy đủ email và mật khẩu hợp lệ.' }, 400);
@@ -758,17 +916,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         }
       }
 
-      const prevToken = getCookie(c, SESSION_COOKIE_NAME);
-      const rawToken = await issueRotatedSession(c.env.DB, row.id, prevToken, nowMs);
-
-      const isSecure = new URL(c.req.url).protocol === 'https:';
-      setCookie(c, SESSION_COOKIE_NAME, rawToken, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure: isSecure,
-        path: '/',
-        maxAge: Math.floor(SESSION_TTL_MS / 1000),
-      });
+      const prevToken = readSessionCookie(c);
+      const rawToken = await issueRotatedSession(c.env.DB, row.id, prevToken, nowMs, role);
+      writeSessionCookie(c, rawToken, role);
 
       return c.json({
         user: { id: row.id, email: row.email, displayName: row.display_name, role },
@@ -778,23 +928,112 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
       }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
+      }
       return c.json({ error: 'Không thể xử lý yêu cầu đăng nhập.' }, 400);
     }
   });
 
   app.post('/api/auth/logout', async (c) => {
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const rawToken = readSessionCookie(c);
     if (rawToken && rawToken.length <= 128) {
       const tokenHash = await sha256Hex(rawToken);
       await c.env.DB.execute('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]);
     }
-    deleteCookie(c, SESSION_COOKIE_NAME, { path: '/' });
+    clearSessionCookies(c);
     return c.json({ ok: true });
+  });
+
+  app.post('/api/auth/change-password', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
+    }
+
+    const chgLimit = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `pwd_chg:${user.id}`,
+      5,
+      15 * 60 * 1000,
+      nowMs
+    );
+    if (!chgLimit.allowed) {
+      c.header('Retry-After', String(chgLimit.retryAfterSec));
+      return c.json({ error: 'Thử đổi mật khẩu quá nhiều lần. Vui lòng chờ ít phút.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{
+        currentPassword?: unknown;
+        newPassword?: unknown;
+      }>(c.req.raw, AUTH_BODY_MAX_BYTES);
+
+      const currentPassword =
+        typeof body.currentPassword === 'string'
+          ? normalizeSecretInput(body.currentPassword)
+          : '';
+      const newPassword =
+        typeof body.newPassword === 'string' ? normalizeSecretInput(body.newPassword) : '';
+
+      if (!currentPassword || currentPassword.length > 128) {
+        return c.json({ error: 'Vui lòng nhập mật khẩu hiện tại.' }, 400);
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return c.json({ error: 'Mật khẩu mới cần từ 8 đến 128 ký tự.' }, 400);
+      }
+      if (newPassword === currentPassword) {
+        return c.json({ error: 'Mật khẩu mới cần khác với mật khẩu đang dùng.' }, 400);
+      }
+
+      const row = await c.env.DB.queryFirst<UserRow>(
+        'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',
+        [user.id]
+      );
+      if (!row) {
+        return c.json({ error: 'Không tìm thấy tài khoản.' }, 404);
+      }
+
+      const ok = await verifyPasswordPbkdf2(currentPassword, row.password_salt, row.password_hash);
+      if (!ok) {
+        return c.json({ error: 'Mật khẩu hiện tại chưa chính xác.' }, 401);
+      }
+
+      const salt = generateSaltHex();
+      const passwordHash = await hashPasswordPbkdf2(newPassword, salt);
+      await c.env.DB.execute(
+        'UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?',
+        [passwordHash, salt, user.id]
+      );
+
+      // Evict all other devices and rotate session cookie for current browser
+      await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [user.id]);
+      const freshToken = await issueRotatedSession(c.env.DB, user.id, undefined, nowMs, user.role);
+      writeSessionCookie(c, freshToken, user.role);
+
+      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
+        `pwd_chg:${user.id}`,
+      ]);
+
+      return c.json({ ok: true });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
+      }
+      return c.json({ error: 'Không thể cập nhật mật khẩu lúc này.' }, 400);
+    }
   });
 
   app.get('/api/auth/me', async (c) => {
     const nowIso = new Date().toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const turnstileSitekey =
       typeof c.env.TURNSTILE_SITEKEY === 'string' && c.env.TURNSTILE_SITEKEY.trim()
@@ -811,7 +1050,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.post('/api/progress/sync', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!user) {
@@ -838,6 +1077,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Gói dữ liệu đồng bộ vượt quá dung lượng tối đa (128 KB).' }, 413);
       }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
+      }
       return c.json({ error: 'Không thể đồng bộ dữ liệu.' }, 400);
     }
   });
@@ -845,7 +1087,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.get('/api/admin/pin-status', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!user) {
@@ -867,7 +1110,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ configured: true, verified: false, updatedAt: row.updated_at });
     }
 
-    const pinGate = await verifyAdminStepUpGate(c.env.DB, user.id, rawPin, nowMs);
+    const pinGate = await verifyAdminStepUpGate(c.env.DB, user, clientIp, rawPin, nowMs);
     if (!pinGate.allowed) {
       if (pinGate.retryAfterSec) {
         c.header('Retry-After', String(pinGate.retryAfterSec));
@@ -880,7 +1123,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.post('/api/admin/pin-setup', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!adminUser) {
@@ -913,9 +1157,13 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
 
       const currentAccountPassword =
-        typeof body.currentAccountPassword === 'string' ? body.currentAccountPassword : '';
-      const currentPin = typeof body.currentPin === 'string' ? body.currentPin : '';
-      const newPin = typeof body.newPin === 'string' ? body.newPin.trim() : '';
+        typeof body.currentAccountPassword === 'string'
+          ? normalizeSecretInput(body.currentAccountPassword)
+          : '';
+      const currentPin =
+        typeof body.currentPin === 'string' ? normalizeSecretInput(body.currentPin.trim()) : '';
+      const newPin =
+        typeof body.newPin === 'string' ? normalizeSecretInput(body.newPin.trim()) : '';
 
       if (!currentAccountPassword || currentAccountPassword.length > 128) {
         return c.json({ error: 'Vui lòng nhập mật khẩu tài khoản chủ sở hữu hiện tại.' }, 400);
@@ -971,22 +1219,28 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         `admin_pin_try:${adminUser.id}`,
       ]);
 
+      await recordAdminAuditLog(c.env.DB, {
+        nowIso,
+        actorEmail: adminUser.email,
+        clientIp,
+        action: existingPin ? 'PIN_ROTATED' : 'PIN_INITIALIZED',
+        targetInfo: existingPin
+          ? 'Đổi Mã khóa ấn Quản trị lớp 2 & thu hồi phiên cũ'
+          : 'Khởi tạo Mã khóa ấn Quản trị lớp 2 lần đầu',
+      });
+
       // Evict all other sessions of this admin account and rotate cookie on current browser
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [adminUser.id]);
-      const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs);
-      const isSecure = new URL(c.req.url).protocol === 'https:';
-      setCookie(c, SESSION_COOKIE_NAME, rotated, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure: isSecure,
-        path: '/',
-        maxAge: Math.floor(SESSION_TTL_MS / 1000),
-      });
+      const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs, 'admin');
+      writeSessionCookie(c, rotated, 'admin');
 
       return c.json({ ok: true, updatedAt: nowIso });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể lưu Mã khóa ấn Quản trị.' }, 400);
     }
@@ -995,7 +1249,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.get('/api/admin/dashboard', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!user) {
@@ -1007,7 +1262,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     const pinGate = await verifyAdminStepUpGate(
       c.env.DB,
-      user.id,
+      user,
+      clientIp,
       c.req.header(ADMIN_PIN_HEADER),
       nowMs
     );
@@ -1080,19 +1336,35 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const page = Number.parseInt(c.req.query('page') ?? '1', 10);
     const pageSize = Number.parseInt(c.req.query('pageSize') ?? '50', 10);
 
+    const auditRows = await c.env.DB.queryAll<AdminAuditLogRow>(
+      `SELECT id, created_at, actor_email, client_ip, action, target_info
+       FROM admin_audit_logs
+       ORDER BY id DESC
+       LIMIT 25`
+    );
+    const auditLogs: AdminAuditLogEntry[] = auditRows.map((a) => ({
+      id: Number(a.id),
+      createdAt: a.created_at,
+      actorEmail: a.actor_email,
+      clientIp: a.client_ip,
+      action: a.action,
+      targetInfo: a.target_info,
+    }));
+
     const report = buildAdminDashboardReport(mapped, LESSON_OUTLINES, nowIso, {
       searchQuery,
       levelFilter,
       page: Number.isFinite(page) ? page : 1,
       pageSize: Number.isFinite(pageSize) ? pageSize : 50,
     });
-    return c.json(report);
+    return c.json({ ...report, auditLogs });
   });
 
   app.post('/api/admin/users/:userId/reset-password', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!adminUser) {
@@ -1104,7 +1376,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     const resetPinGate = await verifyAdminStepUpGate(
       c.env.DB,
-      adminUser.id,
+      adminUser,
+      clientIp,
       c.req.header(ADMIN_PIN_HEADER),
       nowMs
     );
@@ -1128,7 +1401,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     try {
       const body = await readBoundedJson<{ newPassword?: unknown }>(c.req.raw, AUTH_BODY_MAX_BYTES);
-      const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+      const newPassword =
+        typeof body.newPassword === 'string' ? normalizeSecretInput(body.newPassword) : '';
       if (newPassword.length < 8 || newPassword.length > 128) {
         return c.json({ error: 'Mật khẩu mới cần từ 8 đến 128 ký tự.' }, 400);
       }
@@ -1148,28 +1422,33 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         'UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?',
         [passwordHash, salt, target.id]
       );
+      const safeLikeEmail = escapeSqlLikeLiteral(target.email.toLowerCase());
       await c.env.DB.execute(
-        'DELETE FROM rate_limits WHERE bucket_key = ? OR bucket_key LIKE ?',
-        [`login_acct:${target.email.toLowerCase()}`, `login_pair:%:${target.email.toLowerCase()}`]
+        "DELETE FROM rate_limits WHERE bucket_key = ? OR bucket_key LIKE ? ESCAPE '\\'",
+        [`login_acct:${target.email.toLowerCase()}`, `login_pair:%:${safeLikeEmail}`]
       );
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [target.id]);
 
+      await recordAdminAuditLog(c.env.DB, {
+        nowIso,
+        actorEmail: adminUser.email,
+        clientIp,
+        action: 'USER_PASSWORD_RESET',
+        targetInfo: `Đặt lại mật khẩu đăng nhập cho ${target.email}`,
+      });
+
       if (target.id === adminUser.id) {
-        const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs);
-        const isSecure = new URL(c.req.url).protocol === 'https:';
-        setCookie(c, SESSION_COOKIE_NAME, rotated, {
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: isSecure,
-          path: '/',
-          maxAge: Math.floor(SESSION_TTL_MS / 1000),
-        });
+        const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs, 'admin');
+        writeSessionCookie(c, rotated, 'admin');
       }
 
       return c.json({ ok: true, userId: target.id });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể đặt lại mật khẩu cho tài khoản này.' }, 400);
     }
@@ -1178,7 +1457,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.post('/api/admin/users/:userId/revoke-sessions', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!adminUser) {
@@ -1190,7 +1470,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     const resetPinGate = await verifyAdminStepUpGate(
       c.env.DB,
-      adminUser.id,
+      adminUser,
+      clientIp,
       c.req.header(ADMIN_PIN_HEADER),
       nowMs
     );
@@ -1217,18 +1498,28 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     try {
       await readBoundedJson<Record<string, unknown>>(c.req.raw, AUTH_BODY_MAX_BYTES);
-      const target = await c.env.DB.queryFirst<{ id: string }>(
-        'SELECT id FROM users WHERE id = ?',
+      const target = await c.env.DB.queryFirst<{ id: string; email: string }>(
+        'SELECT id, email FROM users WHERE id = ?',
         [targetId]
       );
       if (!target) {
         return c.json({ error: 'Không tìm thấy hồ sơ độc giả này.' }, 404);
       }
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [target.id]);
+      await recordAdminAuditLog(c.env.DB, {
+        nowIso,
+        actorEmail: adminUser.email,
+        clientIp,
+        action: 'USER_SESSIONS_REVOKED',
+        targetInfo: `Thu hồi toàn bộ phiên đăng nhập của ${target.email}`,
+      });
       return c.json({ ok: true, userId: target.id });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể thu hồi phiên đăng nhập.' }, 400);
     }
@@ -1237,7 +1528,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.post('/api/admin/users/:userId/delete', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const rawToken = getCookie(c, SESSION_COOKIE_NAME);
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!adminUser) {
@@ -1249,7 +1541,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     const resetPinGate = await verifyAdminStepUpGate(
       c.env.DB,
-      adminUser.id,
+      adminUser,
+      clientIp,
       c.req.header(ADMIN_PIN_HEADER),
       nowMs
     );
@@ -1297,10 +1590,21 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       await c.env.DB.execute('DELETE FROM user_progress WHERE user_id = ?', [target.id]);
       await c.env.DB.execute('DELETE FROM users WHERE id = ?', [target.id]);
 
+      await recordAdminAuditLog(c.env.DB, {
+        nowIso,
+        actorEmail: adminUser.email,
+        clientIp,
+        action: 'USER_DELETED',
+        targetInfo: `Đã xóa vĩnh viễn hồ sơ độc giả ${target.email}`,
+      });
+
       return c.json({ ok: true, deletedUserId: target.id });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể xóa hồ sơ độc giả này.' }, 400);
     }

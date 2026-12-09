@@ -660,35 +660,6 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                   </tbody>
                 </table>
               </div>
-
-              {report.pagination.totalPages > 1 && (
-                <div className="row-between hairline-top pt-xs">
-                  <span className="text-muted text-xs mono-folio">
-                    Trang {report.pagination.page} / {report.pagination.totalPages} (Tổng{' '}
-                    {report.pagination.totalMatchedReaders} hồ sơ khớp)
-                  </span>
-                  <div className="row-wrap">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={loading || report.pagination.page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      Trang trước
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={loading || report.pagination.page >= report.pagination.totalPages}
-                      onClick={() =>
-                        setPage((p) => Math.min(report.pagination.totalPages, p + 1))
-                      }
-                    >
-                      Trang sau
-                    </button>
-                  </div>
-                </div>
-              )}
             </section>
 
             <section className="paper-sheet stack-md">
@@ -953,6 +924,47 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                   </div>
                 </div>
               )}
+            </section>
+
+            <section className="okuzuke-frame stack-md">
+              <div className="row-between hairline-bottom">
+                <div>
+                  <div className="kicker">監査記録 · NHẬT KÝ AN NINH QUẢN TRỊ (25 SỰ KIỆN MỚI NHẤT)</div>
+                  <h2 className="title-item mt-xs">Truy vết mở khóa PIN, đặt lại mật khẩu và xóa tài khoản</h2>
+                </div>
+                <span className="brand-seal">監査印</span>
+              </div>
+
+              <div className="kana-table-scroll">
+                <table className="okuzuke-table">
+                  <thead>
+                    <tr>
+                      <th>Thời điểm</th>
+                      <th>Mã sự kiện</th>
+                      <th>IP nguồn</th>
+                      <th>Nội dung chi tiết</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {!report.auditLogs || report.auditLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="text-muted text-sm">
+                          Chưa có sự kiện quản trị nào được ghi nhận.
+                        </td>
+                      </tr>
+                    ) : (
+                      report.auditLogs.map((entry) => (
+                        <tr key={entry.id}>
+                          <td className="mono-folio text-xs">{formatDateVi(entry.createdAt)}</td>
+                          <td className="mono-folio text-xs">{entry.action}</td>
+                          <td className="mono-folio text-xs">{entry.clientIp}</td>
+                          <td className="text-xs">{entry.targetInfo}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </section>
           </>
         )}

@@ -126,6 +126,46 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
     );
     const afterLogoutBody = (await afterLogoutMe.json()) as { user: null };
     expect(afterLogoutBody.user).toBeNull();
+
+    // Device B (still logged in) self-rotates password + verifies NFKC Unicode normalization
+    const chgRes = await app.request(
+      'http://localhost/api/auth/change-password',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieB },
+        body: JSON.stringify({
+          currentPassword: 'securePassword123',
+          newPassword: 'MậtKhẩuMới99!'.normalize('NFC'),
+        }),
+      },
+      { DB: db }
+    );
+    expect(chgRes.status).toBe(200);
+    const rotatedCookieB = extractSessionCookie(chgRes);
+    expect(rotatedCookieB).toContain('fumimichi_session=');
+
+    // Old Device B cookie was evicted on password change
+    const evictedB = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { Cookie: cookieB } },
+      { DB: db }
+    );
+    expect(((await evictedB.json()) as { user: null }).user).toBeNull();
+
+    // Logging in from macOS/iOS NFD decomposed string matches NFKC-normalized password
+    const nfdLogin = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'learner@example.com',
+          password: 'MậtKhẩuMới99!'.normalize('NFD'),
+        }),
+      },
+      { DB: db }
+    );
+    expect(nfdLogin.status).toBe(200);
   });
 
   it('rejects duplicate emails, weak passwords, wrong credentials, and unauthenticated or invalid syncs (failure path)', async () => {

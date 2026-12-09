@@ -81,11 +81,21 @@ export interface AdminPaginationMeta {
   totalPages: number;
 }
 
+export interface AdminAuditLogEntry {
+  id: number;
+  createdAt: string;
+  actorEmail: string;
+  clientIp: string;
+  action: string;
+  targetInfo: string;
+}
+
 export interface AdminDashboardReport {
   generatedAt: string;
   overview: AdminOverviewMetrics;
   readers: AdminReaderSummary[];
   pagination: AdminPaginationMeta;
+  auditLogs?: AdminAuditLogEntry[];
 }
 
 export interface AdminQueryOptions {

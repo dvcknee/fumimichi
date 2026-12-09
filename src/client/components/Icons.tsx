@@ -100,33 +100,190 @@ export function HankoSeal({ stars, animate = false }: { stars: 0 | 1 | 2 | 3; an
   );
 }
 
+const PLUM_BLOSSOM_COORDS: ReadonlyArray<readonly [number, number]> = [
+  [88, 36],
+  [128, 28],
+  [108, 21],
+  [73, 47],
+  [145, 41],
+  [116, 43],
+];
+
+const PLUM_BUD_COORDS: ReadonlyArray<readonly [number, number]> = [
+  [92, 40],
+  [125, 33],
+  [106, 26],
+];
+
 export function SumiBranch({ stage }: { stage: 1 | 2 | 3 | 4 | 5 | 6 }) {
+  const activeBlossoms =
+    stage === 6 ? PLUM_BLOSSOM_COORDS : stage === 5 ? PLUM_BLOSSOM_COORDS.slice(0, 3) : [];
+  const activeBuds =
+    stage === 4 ? PLUM_BUD_COORDS : stage === 5 ? PLUM_BLOSSOM_COORDS.slice(3, 5) : [];
+
   return (
-    <svg width="56" height="64" viewBox="0 0 56 64" fill="none" aria-hidden="true">
-      {/* Ground ink stroke */}
-      <path d="M12 58H44" stroke="var(--border)" strokeWidth="1.5" strokeLinecap="round" />
-      {/* Seed / Root base */}
-      <circle cx="28" cy="54" r="3" fill="var(--ink-rule)" />
-      {stage >= 2 && (
-        <path d="M28 54V34" stroke="var(--ink-rule)" strokeWidth="2.2" strokeLinecap="round" />
-      )}
-      {stage >= 3 && (
-        <>
-          <path d="M28 36V18" stroke="var(--ink-rule)" strokeWidth="2" strokeLinecap="round" />
-          <path d="M28 38C21 35 16 29 18 22C23 23 27 29 28 38Z" fill="var(--accent)" opacity="0.85" />
-        </>
-      )}
-      {stage >= 4 && (
-        <>
-          <path d="M28 30L39 21" stroke="var(--ink-rule)" strokeWidth="1.7" strokeLinecap="round" />
-          <path d="M28 27C35 24 40 17 38 10C32 12 28 19 28 27Z" fill="var(--success)" opacity="0.85" />
-        </>
-      )}
-      {stage >= 5 && (
-        <path d="M27 20C21 17 18 11 20 6C25 8 27 13 27 20Z" fill="var(--success)" opacity="0.9" />
-      )}
-      {stage >= 6 && (
-        <circle cx="40" cy="19" r="4.2" fill="var(--danger)" />
+    <svg
+      viewBox="0 0 220 118"
+      fill="none"
+      className="bonsai-svg"
+      aria-hidden="true"
+    >
+      {/* Enso calligraphic circle in background */}
+      <circle
+        cx="110"
+        cy="54"
+        r="43"
+        stroke="var(--border)"
+        strokeWidth="1.2"
+        strokeDasharray="94 15"
+      />
+
+      {/* Artist vermilion Hanko stamp in upper-right corner */}
+      <g transform="translate(188 10)">
+        <rect
+          x="0"
+          y="0"
+          width="18"
+          height="18"
+          rx="1.5"
+          stroke="var(--danger)"
+          strokeWidth="1.3"
+        />
+        <text
+          x="9"
+          y="13.5"
+          textAnchor="middle"
+          fill="var(--danger)"
+          fontSize="11.5"
+          fontWeight="700"
+          className="jp-serif"
+        >
+          文
+        </text>
+      </g>
+
+      {/* Ceramic Bonsai pot & moss mound */}
+      <ellipse cx="110" cy="108" rx="46" ry="3.5" fill="var(--border)" opacity="0.55" />
+      <path
+        d="M74 92H146L138 106H82Z"
+        fill="var(--accent)"
+        opacity="0.88"
+        stroke="var(--ink-rule)"
+        strokeWidth="1.3"
+      />
+      <rect
+        x="70"
+        y="89"
+        width="80"
+        height="4"
+        rx="1"
+        fill="var(--surface)"
+        stroke="var(--ink-rule)"
+        strokeWidth="1.3"
+      />
+      <path d="M78 89Q110 79 142 89Z" fill="var(--success)" opacity="0.74" />
+
+      <g className="bonsai-sway-group">
+        {stage === 1 && (
+          <>
+            <ellipse cx="110" cy="85" rx="5.5" ry="3.8" fill="var(--ink-rule)" />
+            <path
+              d="M110 84Q111 71 117 65"
+              stroke="var(--success)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+            <path
+              d="M116 66C110 62 106 66 111 70C114 71 116 68 116 66Z"
+              fill="var(--success)"
+            />
+            <path
+              d="M117 65C123 60 127 65 121 69C118 70 117 67 117 65Z"
+              fill="var(--accent)"
+            />
+          </>
+        )}
+
+        {stage >= 2 && (
+          <path
+            d="M108 86C104 72 98 62 106 48C110 41 114 36 111 27"
+            stroke="var(--ink-rule)"
+            strokeWidth={stage >= 3 ? '4.4' : '3'}
+            strokeLinecap="round"
+          />
+        )}
+
+        {stage === 2 && (
+          <>
+            <path
+              d="M106 53C96 49 93 41 99 38C104 40 107 47 106 53Z"
+              fill="var(--success)"
+            />
+            <path
+              d="M111 33C120 28 124 34 118 39C114 41 111 37 111 33Z"
+              fill="var(--accent)"
+            />
+          </>
+        )}
+
+        {stage >= 3 && (
+          <>
+            <path
+              d="M104 58C92 53 82 49 74 47"
+              stroke="var(--ink-rule)"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M108 44C121 39 132 39 143 41"
+              stroke="var(--ink-rule)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            <ellipse cx="77" cy="45" rx="16" ry="7" fill="var(--success)" opacity="0.78" />
+            <ellipse cx="140" cy="39" rx="17" ry="7" fill="var(--accent)" opacity="0.78" />
+          </>
+        )}
+
+        {stage >= 4 && (
+          <>
+            <ellipse cx="109" cy="25" rx="22" ry="9" fill="var(--success)" opacity="0.85" />
+            <ellipse cx="93" cy="36" rx="15" ry="6.5" fill="var(--accent)" opacity="0.76" />
+          </>
+        )}
+
+        {activeBuds.map(([cx, cy]) => (
+          <circle
+            key={`bud-${cx}-${cy}`}
+            cx={cx}
+            cy={cy}
+            r="2.6"
+            fill="var(--danger)"
+            opacity="0.9"
+          />
+        ))}
+
+        {activeBlossoms.map(([cx, cy]) => (
+          <g key={`blossom-${cx}-${cy}`} transform={`translate(${cx} ${cy})`}>
+            <circle cx="0" cy="-4.2" r="3.1" fill="var(--danger)" />
+            <circle cx="4" cy="-1.2" r="3.1" fill="var(--danger)" />
+            <circle cx="2.5" cy="3.5" r="3.1" fill="var(--danger)" />
+            <circle cx="-2.5" cy="3.5" r="3.1" fill="var(--danger)" />
+            <circle cx="-4" cy="-1.2" r="3.1" fill="var(--danger)" />
+            <circle cx="0" cy="0" r="1.6" fill="var(--surface)" />
+          </g>
+        ))}
+      </g>
+
+      {stage === 6 && (
+        <ellipse
+          className="bonsai-petal-drift"
+          cx="152"
+          cy="52"
+          rx="3"
+          ry="1.8"
+          fill="var(--danger)"
+        />
       )}
     </svg>
   );

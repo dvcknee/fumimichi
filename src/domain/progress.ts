@@ -7,18 +7,19 @@ import {
   type UserProgressState,
 } from './types';
 
-const TREE_STAGES: ReadonlyArray<{
+export const TREE_STAGES: ReadonlyArray<{
   stageNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  kanji: string;
   name: string;
   description: string;
   floorXp: number;
 }> = [
-  { stageNumber: 1, name: 'Hạt giống', description: 'Khởi đầu hành trình làm quen mặt chữ tiếng Nhật.', floorXp: 0 },
-  { stageNumber: 2, name: 'Nảy mầm', description: 'Nắm vững Kana và cấu trúc câu sơ cấp.', floorXp: 150 },
-  { stageNumber: 3, name: 'Phát triển thân', description: 'Tích lũy chữ Hán và chia thể động từ vững vàng.', floorXp: 400 },
-  { stageNumber: 4, name: 'Phân cành', description: 'Đọc hiểu đoạn văn trung cấp N3 không cần phụ thuộc Furigana.', floorXp: 800 },
-  { stageNumber: 5, name: 'Ra lá', description: 'Xử lý ngữ pháp học thuật và văn bản dài trình độ N2.', floorXp: 1350 },
-  { stageNumber: 6, name: 'Kết trái', description: 'Làm chủ sắc thái lập luận và đọc hiểu cao cấp N1.', floorXp: 2000 },
+  { stageNumber: 1, kanji: '種', name: 'Hạt giống', description: 'Khởi đầu hành trình làm quen mặt chữ tiếng Nhật.', floorXp: 0 },
+  { stageNumber: 2, kanji: '芽', name: 'Nảy mầm', description: 'Nắm vững Kana và cấu trúc câu sơ cấp.', floorXp: 150 },
+  { stageNumber: 3, kanji: '幹', name: 'Phát triển thân', description: 'Tích lũy chữ Hán và chia thể động từ vững vàng.', floorXp: 400 },
+  { stageNumber: 4, kanji: '枝', name: 'Phân cành', description: 'Đọc hiểu đoạn văn trung cấp N3 không cần phụ thuộc Furigana.', floorXp: 800 },
+  { stageNumber: 5, kanji: '葉', name: 'Ra lá', description: 'Xử lý ngữ pháp học thuật và văn bản dài trình độ N2.', floorXp: 1350 },
+  { stageNumber: 6, kanji: '花', name: 'Kết trái', description: 'Làm chủ sắc thái lập luận và đọc hiểu cao cấp N1.', floorXp: 2000 },
 ];
 
 export function createEmptyProgress(nowIso: string): UserProgressState {

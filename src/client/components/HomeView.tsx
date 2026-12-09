@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
-import { computeStreakDays, computeTotalXp, getTreeStage } from '../../domain/progress';
+import { computeStreakDays, computeTotalXp, getTreeStage, TREE_STAGES } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
 import type { LessonOutline, LevelId, MockExamLevelId, UserProgressState } from '../../domain/types';
 import { getTodayYmd } from '../storage';
@@ -63,6 +63,17 @@ export function HomeView({
     LESSON_OUTLINES[0];
 
   const stampedLessonsCount = Object.values(progress.lessonStars).filter((s) => s.stars >= 1).length;
+  const [previewStage, setPreviewStage] = useState<1 | 2 | 3 | 4 | 5 | 6 | null>(null);
+  const displayStageNum = previewStage ?? tree.stageNumber;
+  const displayMeta =
+    TREE_STAGES.find((s) => s.stageNumber === displayStageNum) ?? TREE_STAGES[0];
+  const isPreviewingOther =
+    previewStage !== null && previewStage !== tree.stageNumber;
+  const displayedBarPercent = isPreviewingOther
+    ? displayStageNum <= tree.stageNumber
+      ? 100
+      : 0
+    : tree.progressPercent;
   const [offlineState, setOfflineState] = useState<'idle' | 'loading' | 'ready'>(() => {
     try {
       return window.localStorage.getItem('fumimichi_offline_ready_v1') === '1' ? 'ready' : 'idle';
@@ -153,24 +164,100 @@ export function HomeView({
               <div className="row-between">
                 <span className="kicker">NHÀNH MỰC TÍCH LŨY</span>
                 <span className="mono-folio text-sm font-semibold">
-                  {tree.currentXp} XP · {stampedLessonsCount}/{LESSON_OUTLINES.length} bài
+                  {tree.currentXp}
+                  {tree.nextStageXp ? ` / ${tree.nextStageXp}` : ''} XP · {stampedLessonsCount}/{LESSON_OUTLINES.length} bài
                 </span>
               </div>
 
-              <div className="sumi-row">
-                <SumiBranch stage={tree.stageNumber} />
-                <div className="stack-sm">
+              <div className="bonsai-frame">
+                <SumiBranch stage={displayStageNum} />
+              </div>
+
+              <div className="stack-sm pt-xs">
+                <div className="row-between">
                   <div className="title-item">
-                    Bậc {tree.stageNumber}: {tree.name}
+                    Bậc {displayMeta.stageNumber} ({displayMeta.kanji}): {displayMeta.name}
                   </div>
-                  <div className="text-muted text-sm">
-                    {tree.description}
-                  </div>
-                  <div className="kicker">
-                    {tree.nextStageXp
-                      ? `Còn ${tree.nextStageXp - tree.currentXp} XP tới bậc kế tiếp`
-                      : 'Đã đạt bậc cao nhất'}
-                  </div>
+                  <span className="mono-folio text-xs font-semibold">
+                    {isPreviewingOther
+                      ? `Mốc ${displayMeta.floorXp} XP`
+                      : `${tree.progressPercent}%`}
+                  </span>
+                </div>
+
+                <svg
+                  className="bonsai-bar-svg"
+                  viewBox="0 0 100 4"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label={`Tiến độ bậc hiện tại ${tree.progressPercent}%`}
+                >
+                  <rect x="0" y="0" width="100" height="4" className="bonsai-bar-track" />
+                  <rect
+                    x="0"
+                    y="0"
+                    width={displayedBarPercent}
+                    height="4"
+                    className="bonsai-bar-fill"
+                  />
+                </svg>
+
+                <div className="text-muted text-sm">
+                  {displayMeta.description}
+                </div>
+
+                <div
+                  className="bonsai-stage-grid"
+                  role="group"
+                  aria-label="Xem trước 6 bậc trưởng thành của Bonsai mực"
+                >
+                  {TREE_STAGES.map((st) => {
+                    const reached = st.stageNumber <= tree.stageNumber;
+                    const isSelected = st.stageNumber === displayStageNum;
+                    const isActualCurrent = st.stageNumber === tree.stageNumber;
+                    const btnClasses = [
+                      'bonsai-stage-btn',
+                      reached ? 'reached' : '',
+                      isSelected ? 'selected' : '',
+                      isActualCurrent ? 'current' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    return (
+                      <button
+                        key={st.stageNumber}
+                        type="button"
+                        className={btnClasses}
+                        title={`Bậc ${st.stageNumber}: ${st.name} (${st.floorXp} XP)`}
+                        onClick={() =>
+                          setPreviewStage(
+                            st.stageNumber === tree.stageNumber ? null : st.stageNumber
+                          )
+                        }
+                      >
+                        <span className="jp-serif">{st.kanji}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="row-between">
+                  <span className="kicker">
+                    {isPreviewingOther
+                      ? `Đang xem trước Bậc ${displayMeta.stageNumber} (cần ${displayMeta.floorXp} XP)`
+                      : tree.nextStageXp
+                        ? `Còn ${tree.nextStageXp - tree.currentXp} XP tới bậc kế tiếp`
+                        : 'Đã đạt đỉnh bậc Hồng mai mãn khai'}
+                  </span>
+                  {isPreviewingOther && (
+                    <button
+                      type="button"
+                      className="link-action text-xs"
+                      onClick={() => setPreviewStage(null)}
+                    >
+                      Về bậc hiện tại
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

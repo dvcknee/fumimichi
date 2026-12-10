@@ -5,7 +5,7 @@ import {
   LEVEL_METAS,
   PLACEMENT_TESTS,
 } from '../../content/index';
-import { isLessonUnlocked } from '../../domain/progress';
+import { isLessonUnlocked, isLevelUnlockedForViewer } from '../../domain/progress';
 import type {
   LessonKind,
   LessonOutline,
@@ -19,6 +19,9 @@ import { HankoSeal, IconLock } from './Icons';
 interface RoadmapViewProps {
   selectedLevel: LevelId;
   progress: UserProgressState;
+  isAdmin?: boolean;
+  adminUnlockAll?: boolean;
+  onToggleAdminPreview?: () => void;
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
@@ -68,6 +71,9 @@ function formatJapaneseNumeral(num: number): string {
 export function RoadmapView({
   selectedLevel,
   progress,
+  isAdmin = false,
+  adminUnlockAll = false,
+  onToggleAdminPreview,
   onSelectLevel,
   onOpenLesson,
   onStartPlacement,
@@ -98,7 +104,7 @@ export function RoadmapView({
     (unit) => !lessons.some((l) => l.unitId === unit.id)
   );
 
-  const levelUnlocked = progress.unlockedLevels[selectedLevel];
+  const levelUnlocked = isLevelUnlockedForViewer(selectedLevel, progress, { adminUnlockAll });
   const placement =
     selectedLevel === 'kana'
       ? undefined
@@ -106,7 +112,7 @@ export function RoadmapView({
   const placementRecord = progress.placementPassed[selectedLevel];
 
   function renderLessonRow(lesson: LessonOutline) {
-    const unlocked = isLessonUnlocked(lesson, lessons, progress);
+    const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
     const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
     const globalIdx = indexById.get(lesson.id) ?? lesson.order - 1;
     const chapterChar = formatJapaneseNumeral(globalIdx + 1);
@@ -195,7 +201,7 @@ export function RoadmapView({
       <div className="stack-lg">
         <div className="volume-strip" role="tablist" aria-label="Chọn quyển trình độ">
           {LEVEL_METAS.map((lvl) => {
-            const isUnlocked = progress.unlockedLevels[lvl.id];
+            const isUnlocked = isLevelUnlockedForViewer(lvl.id, progress, { adminUnlockAll });
             const isActive = lvl.id === selectedLevel;
             return (
               <button
@@ -212,6 +218,26 @@ export function RoadmapView({
             );
           })}
         </div>
+
+        {isAdmin && onToggleAdminPreview && (
+          <div className="ruled-callout row-between">
+            <div className="stack-xs">
+              <span className="kicker">管理印 · CHẾ ĐỘ KIỂM DUYỆT NỘI DUNG DÀNH RIÊNG CHO ADMIN</span>
+              <span className="text-sm">
+                {adminUnlockAll
+                  ? 'Đang mở sẵn toàn bộ 6 quyển và 100 chương để bạn kiểm tra tự do (giữ nguyên điểm XP thật).'
+                  : 'Đang đóng vai học viên thường: hiển thị đúng các ổ khóa tuần tự như người học nhìn thấy.'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={`btn btn-sm ${adminUnlockAll ? 'btn-soft' : 'btn-primary'}`}
+              onClick={onToggleAdminPreview}
+            >
+              {adminUnlockAll ? 'Xem khóa bài như học viên' : 'Mở lại toàn bộ 100 chương'}
+            </button>
+          </div>
+        )}
 
         <header className="stack-sm pt-xs">
           <div className="row-between">

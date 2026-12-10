@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
-import { computeStreakDays, computeTotalXp, getTreeStage, TREE_STAGES } from '../../domain/progress';
+import {
+  computeStreakDays,
+  computeTotalXp,
+  getTreeStage,
+  isLevelUnlockedForViewer,
+  TREE_STAGES,
+} from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
 import type { LessonOutline, LevelId, MockExamLevelId, UserProgressState } from '../../domain/types';
 import { getTodayYmd } from '../storage';
@@ -8,6 +14,9 @@ import { IconLock, SumiBranch } from './Icons';
 
 interface HomeViewProps {
   progress: UserProgressState;
+  isAdmin?: boolean;
+  adminUnlockAll?: boolean;
+  onToggleAdminPreview?: () => void;
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
@@ -42,6 +51,9 @@ function getRecent7Days(todayYmd: string): Array<{ ymd: string; label: string; j
 
 export function HomeView({
   progress,
+  isAdmin = false,
+  adminUnlockAll = false,
+  onToggleAdminPreview,
   onSelectLevel,
   onOpenLesson,
   onOpenReview,
@@ -297,7 +309,9 @@ export function HomeView({
             <div className="progress-mini-stats">
               <div className="progress-mini-cell">
                 <span className="kicker">QUYỂN MỞ</span>
-                <span className="mono-folio font-semibold text-sm">{unlockedVolumesCount} / 6</span>
+                <span className="mono-folio font-semibold text-sm">
+                  {adminUnlockAll ? '6 / 6 (Admin)' : `${unlockedVolumesCount} / 6`}
+                </span>
               </div>
               <div className="progress-mini-cell">
                 <span className="kicker">ẤN CHƯƠNG</span>
@@ -319,9 +333,22 @@ export function HomeView({
                 Sáu quyển theo lộ trình chuẩn từ Nhập môn đến Cao cấp
               </h2>
             </div>
-            <span className="text-muted text-sm">
-              Ấn hoàn thành: 可 (80%) · 良 (85%) · 極 (100%)
-            </span>
+            <div className="row-wrap">
+              {isAdmin && onToggleAdminPreview && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${adminUnlockAll ? 'btn-soft' : ''}`}
+                  onClick={onToggleAdminPreview}
+                >
+                  {adminUnlockAll
+                    ? '管理印 · Đang mở toàn bộ 100 bài'
+                    : 'Đang xem ổ khóa như học viên'}
+                </button>
+              )}
+              <span className="text-muted text-sm">
+                Ấn hoàn thành: 可 (80%) · 良 (85%) · 極 (100%)
+              </span>
+            </div>
           </div>
 
           <div className="toc-list">
@@ -330,7 +357,7 @@ export function HomeView({
               const stampedInLvl = lessonsInLvl.filter(
                 (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
               ).length;
-              const unlocked = progress.unlockedLevels[lvl.id];
+              const unlocked = isLevelUnlockedForViewer(lvl.id, progress, { adminUnlockAll });
 
               return (
                 <div key={lvl.id} className="toc-row">

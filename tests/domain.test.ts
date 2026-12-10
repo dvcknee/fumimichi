@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LESSON_OUTLINES } from '../src/content/index';
 import {
   checkActiveRecallAnswer,
   katakanaToHiragana,
@@ -11,11 +12,15 @@ import {
 } from '../src/domain/srs';
 import {
   computeStreakDays,
+  computeTotalXp,
   createEmptyProgress,
   evaluateQuizStars,
   getTreeStage,
+  isLessonUnlocked,
+  isLevelUnlockedForViewer,
   mergeProgressStates,
   parseBulkCustomCards,
+  recomputeLevelUnlocks,
 } from '../src/domain/progress';
 import { validateProgressPayload } from '../src/domain/schema';
 
@@ -120,5 +125,45 @@ describe('Progress, Stars, Streak, and Guest-to-Cloud Merge', () => {
     expect(() => parseBulkCustomCards('', '2026-12-08T10:00:00.000Z')).toThrow();
     expect(() => parseBulkCustomCards('chỉ có một cột', '2026-12-08T10:00:00.000Z')).toThrow();
     expect(validateProgressPayload({ updatedAt: 'invalid' })).toBe(false);
+  });
+
+  it('unlocks all 6 volumes and 100 chapters strictly for Admin master mode without adding fake XP, while locking sequential chapters for normal readers', () => {
+    const empty = createEmptyProgress('2026-12-10T10:00:00.000Z');
+    const n5Lessons = LESSON_OUTLINES.filter((l) => l.level === 'n5');
+    const n1Lessons = LESSON_OUTLINES.filter((l) => l.level === 'n1');
+    const n5Ch1 = n5Lessons[0];
+    const n5Ch2 = n5Lessons[1];
+    const n1Last = n1Lessons[n1Lessons.length - 1];
+
+    // 1. Normal reader: only Kana & N5 ch.1 are open; N5 ch.2 and N1 are strictly locked
+    expect(isLevelUnlockedForViewer('n5', empty)).toBe(true);
+    expect(isLevelUnlockedForViewer('n4', empty)).toBe(false);
+    expect(isLevelUnlockedForViewer('n1', empty)).toBe(false);
+    expect(isLessonUnlocked(n5Ch1, n5Lessons, empty)).toBe(true);
+    expect(isLessonUnlocked(n5Ch2, n5Lessons, empty)).toBe(false);
+    expect(isLessonUnlocked(n1Last, n1Lessons, empty)).toBe(false);
+
+    // 2. Admin master mode (adminUnlockAll: true): all 6 volumes and all 100 chapters are unlocked, XP remains 0
+    for (const lvl of ['kana', 'n5', 'n4', 'n3', 'n2', 'n1'] as const) {
+      expect(isLevelUnlockedForViewer(lvl, empty, { adminUnlockAll: true })).toBe(true);
+    }
+    for (const outline of LESSON_OUTLINES) {
+      const siblingLessons = LESSON_OUTLINES.filter((l) => l.level === outline.level);
+      expect(isLessonUnlocked(outline, siblingLessons, empty, { adminUnlockAll: true })).toBe(true);
+    }
+    expect(computeTotalXp(empty, LESSON_OUTLINES)).toBe(0);
+
+    // 3. Admin reader-preview toggle (adminUnlockAll: false): immediately restores normal sequential locks
+    expect(isLessonUnlocked(n1Last, n1Lessons, empty, { adminUnlockAll: false })).toBe(false);
+
+    // 4. Passing N5 placement test unlocks all 20 N5 chapters and N4 chapter 1, while N4 chapter 2 remains locked
+    const skippedN5 = structuredClone(empty);
+    skippedN5.placementPassed.n5 = { score: 85, passedAt: '2026-12-10T10:05:00.000Z' };
+    skippedN5.unlockedLevels = recomputeLevelUnlocks(skippedN5, LESSON_OUTLINES);
+    expect(isLessonUnlocked(n5Lessons[19], n5Lessons, skippedN5)).toBe(true);
+    expect(skippedN5.unlockedLevels.n4).toBe(true);
+    const n4Lessons = LESSON_OUTLINES.filter((l) => l.level === 'n4');
+    expect(isLessonUnlocked(n4Lessons[0], n4Lessons, skippedN5)).toBe(true);
+    expect(isLessonUnlocked(n4Lessons[1], n4Lessons, skippedN5)).toBe(false);
   });
 });

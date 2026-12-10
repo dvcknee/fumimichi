@@ -172,13 +172,35 @@ export function computeStreakDays(studyDays: string[], todayYmd: string): number
   return streak;
 }
 
+export interface UnlockViewerOptions {
+  adminUnlockAll?: boolean;
+}
+
+export function isLevelUnlockedForViewer(
+  level: LevelId,
+  progress: UserProgressState,
+  options?: UnlockViewerOptions
+): boolean {
+  if (options?.adminUnlockAll) {
+    return true;
+  }
+  return Boolean(progress.unlockedLevels[level]);
+}
+
 export function isLessonUnlocked(
   lesson: Pick<Lesson, 'id' | 'level' | 'order'>,
   allLessonsInLevel: ReadonlyArray<Pick<Lesson, 'id' | 'level' | 'order'>>,
-  progress: UserProgressState
+  progress: UserProgressState,
+  options?: UnlockViewerOptions
 ): boolean {
+  if (options?.adminUnlockAll) {
+    return true;
+  }
   if (!progress.unlockedLevels[lesson.level]) {
     return false;
+  }
+  if ((progress.placementPassed[lesson.level]?.score ?? 0) >= 80) {
+    return true;
   }
   const sorted = [...allLessonsInLevel].sort((a, b) => a.order - b.order);
   const idx = sorted.findIndex((item) => item.id === lesson.id);
@@ -200,7 +222,11 @@ export function recomputeLevelUnlocks(
   for (let i = 1; i < LEVEL_ORDER.length; i++) {
     const lvl = LEVEL_ORDER[i];
     const prevLvl = LEVEL_ORDER[i - 1];
-    if (progress.placementPassed[lvl]?.score >= 80) {
+    if ((progress.placementPassed[lvl]?.score ?? 0) >= 80) {
+      nextUnlocks[lvl] = true;
+      continue;
+    }
+    if (prevLvl !== 'kana' && (progress.placementPassed[prevLvl]?.score ?? 0) >= 80) {
       nextUnlocks[lvl] = true;
       continue;
     }

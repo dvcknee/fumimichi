@@ -78,6 +78,7 @@ export function App() {
   );
   const [syncStatus, setSyncStatus] = useState<string>('Bản lưu cục bộ trên máy');
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [adminPreviewAsReader, setAdminPreviewAsReader] = useState<boolean>(false);
 
   const [route, setRoute] = useState<AppRoute>(() =>
     parseAppRoute(typeof window !== 'undefined' ? window.location.pathname : '/')
@@ -489,6 +490,9 @@ export function App() {
     });
   }
 
+  const isAdmin = user?.role === 'admin';
+  const adminUnlockAll = isAdmin && !adminPreviewAsReader;
+
   // Resolve active LessonOutline or PlacementTest synchronously from manifest, then lazy-load target volume
   const resolvedOutline: LessonOutline | null =
     route.view === 'lesson' ? getLessonOutlineById(route.lessonId) ?? null : null;
@@ -502,7 +506,8 @@ export function App() {
     !isLessonUnlocked(
       resolvedOutline,
       LESSON_OUTLINES.filter((l) => l.level === resolvedOutline.level),
-      progress
+      progress,
+      { adminUnlockAll }
     );
 
   useEffect(() => {
@@ -690,6 +695,9 @@ export function App() {
         ) : route.view === 'home' ? (
           <HomeView
             progress={progress}
+            isAdmin={isAdmin}
+            adminUnlockAll={adminUnlockAll}
+            onToggleAdminPreview={() => setAdminPreviewAsReader((v) => !v)}
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
             onOpenReview={() => navigate({ view: 'review' })}
@@ -723,6 +731,9 @@ export function App() {
           <RoadmapView
             selectedLevel={route.level}
             progress={progress}
+            isAdmin={isAdmin}
+            adminUnlockAll={adminUnlockAll}
+            onToggleAdminPreview={() => setAdminPreviewAsReader((v) => !v)}
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
@@ -747,7 +758,7 @@ export function App() {
               const outline = getLessonOutlineById(lessonId);
               if (!outline) return;
               const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === outline.level);
-              if (isLessonUnlocked(outline, lessonsInLvl, progress)) {
+              if (isLessonUnlocked(outline, lessonsInLvl, progress, { adminUnlockAll })) {
                 handleOpenLesson(outline, 'learn');
               } else {
                 navigate({ view: 'roadmap', level: outline.level });
@@ -857,6 +868,7 @@ export function App() {
             saveUserProgressCache(authedUser.id, mergedProgress);
             setUserSyncDirty(authedUser.id, false);
             activeUserRef.current = authedUser;
+            setAdminPreviewAsReader(false);
             setUser(authedUser);
             setProgress(mergedProgress);
             setSyncStatus('Đã đồng bộ đám mây');
@@ -871,6 +883,7 @@ export function App() {
             saveActiveStorageOwner('guest');
             const cleanGuest = loadGuestProgress();
             activeUserRef.current = null;
+            setAdminPreviewAsReader(false);
             setUser(null);
             setProgress(cleanGuest);
             setSyncStatus('Bản lưu cục bộ trên máy');

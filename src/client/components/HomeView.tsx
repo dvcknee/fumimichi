@@ -346,7 +346,7 @@ export function HomeView({
                 </button>
               )}
               <span className="text-muted text-sm">
-                Ấn hoàn thành: 可 (80%) · 良 (85%) · 極 (100%)
+                Ấn hoàn thành: 可 (Đạt chuẩn) · 良 (≥85%) · 極 (100%)
               </span>
             </div>
           </div>

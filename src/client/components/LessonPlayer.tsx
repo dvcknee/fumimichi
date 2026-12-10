@@ -9,7 +9,14 @@ import { evaluateQuizStars } from '../../domain/progress';
 import { shuffleQuizOptions } from '../../domain/quiz';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
 import { isSrsLeech } from '../../domain/srs';
-import type { Lesson, PlacementTest, QuizQuestion, StudyCard, UserProgressState } from '../../domain/types';
+import type {
+  CustomSrsCard,
+  Lesson,
+  PlacementTest,
+  QuizQuestion,
+  StudyCard,
+  UserProgressState,
+} from '../../domain/types';
 import { speakDialogueTurns, speakJapanese, stopJapaneseSpeech } from '../storage';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
@@ -40,23 +47,19 @@ interface LessonPlayerProps {
     cardId: string,
     customPayload?: { headword: string; reading: string; meaningVi: string; examplePlain: string }
   ) => void;
+  onAddCustomCards?: (cards: CustomSrsCard[]) => void;
   onReviewCardResult: (cardId: string, remembered: boolean) => void;
   onSaveNote: (noteKey: string, text: string) => void;
   onCompleteLessonQuiz: (lesson: Lesson, earnedStars: 0 | 1 | 2 | 3, scorePercent: number) => void;
   onCompletePlacement: (test: PlacementTest, passed: boolean, scorePercent: number) => void;
 }
 
-function getTierSealLabel(tier: 1 | 2 | 3, totalQuestions: number): string {
-  if (tier === 1) {
-    if (totalQuestions > 0 && totalQuestions <= 4) {
-      const pct = Math.round(((totalQuestions - 1) / totalQuestions) * 100);
-      return `可 (${pct}%)`;
-    }
-    return '可 (80%)';
-  }
-  if (tier === 2) return '良 (85%)';
-  return '極 (100%)';
-}
+const SEAL_GRADE_SUMMARY: Record<0 | 1 | 2 | 3, string> = {
+  0: 'Chưa đạt ấn',
+  1: 'Ấn 可 (Đạt chuẩn qua bài)',
+  2: 'Ấn 良 (Vận dụng ≥85%)',
+  3: 'Ấn 極 (Tinh thông 100%)',
+};
 
 const FURIGANA_LABELS: Record<FuriganaMode, string> = {
   on: 'Furigana: Bật',
@@ -75,6 +78,7 @@ export function LessonPlayer({
   onToggleZen,
   onExit,
   onBookmarkCard,
+  onAddCustomCards,
   onReviewCardResult,
   onSaveNote,
   onCompleteLessonQuiz,
@@ -451,9 +455,9 @@ export function LessonPlayer({
                 <button
                   type="button"
                   className={`btn btn-sm ${mode === 'quiz' ? 'btn-soft' : ''}`}
-                  onClick={() => startQuizDirectly(quizTier)}
+                  onClick={() => startQuizDirectly(1)}
                 >
-                  Khảo thí ấn {getTierSealLabel(quizTier, questions.length)}
+                  Khảo thí đóng ấn
                 </button>
               </div>
             )}
@@ -842,7 +846,28 @@ export function LessonPlayer({
         {mode === 'learn' && lesson && lesson.grammar && (
           <article className="paper-sheet stack-xl">
             <header className="stack-sm section-divider-bottom">
-              <span className="kicker">文法解説 · CHUYÊN ĐỀ NGỮ PHÁP</span>
+              <div className="row-between">
+                <span className="kicker">文法解説 · CHUYÊN ĐỀ NGỮ PHÁP</span>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${progress.srsDeck[`grammar-${lesson.id}`] ? 'btn-soft' : ''}`}
+                  onClick={() =>
+                    onBookmarkCard(`grammar-${lesson.id}`, {
+                      headword: lesson.title.slice(0, 115),
+                      reading: (lesson.grammar?.structure[0] ?? lesson.title).slice(0, 150),
+                      meaningVi: (lesson.grammar?.coreMeaning ?? lesson.summary).slice(0, 290),
+                      examplePlain: (lesson.grammar?.examples[0]
+                        ? `${lesson.grammar.examples[0].plainJp} (${lesson.grammar.examples[0].vi})`
+                        : ''
+                      ).slice(0, 390),
+                    })
+                  }
+                >
+                  {progress.srsDeck[`grammar-${lesson.id}`]
+                    ? 'Đã kẹp ngữ pháp vào Sổ ôn'
+                    : '+ Kẹp chuyên đề vào Sổ ôn'}
+                </button>
+              </div>
               <h1 className="title-lesson">{lesson.title}</h1>
               <p className="text-muted prose-measure">
                 {lesson.grammar.coreMeaning}
@@ -903,11 +928,8 @@ export function LessonPlayer({
                 </div>
               </div>
               <div className="row-wrap">
-                <button type="button" className="btn" onClick={() => startQuizDirectly(1)}>
-                  Khảo thí ấn {getTierSealLabel(1, questions.length)}
-                </button>
-                <button type="button" className="btn btn-primary" onClick={() => startQuizDirectly(3)}>
-                  Khảo thí ấn {getTierSealLabel(3, questions.length)}
+                <button type="button" className="btn btn-primary" onClick={() => startQuizDirectly(1)}>
+                  Vào khảo thí đóng ấn (可 · 良 · 極) →
                 </button>
               </div>
             </footer>
@@ -1257,8 +1279,8 @@ export function LessonPlayer({
               <div className="row-wrap">
                 <span className="rubric-tag">
                   {placementTest
-                    ? `KHẢO THÍ VƯỢT CẤP ${placementTest.level.toUpperCase()}`
-                    : `KHẢO THÍ ẤN ${getTierSealLabel(quizTier, questions.length)}`}
+                    ? `KHẢO THÍ NHẢY CÓC ${placementTest.level.toUpperCase()}`
+                    : 'KHẢO THÍ ĐÓNG ẤN CHƯƠNG (可 · 良 · 極)'}
                 </span>
                 {isClozeQuestion && (
                   <span className="sino-tag">ĐIỀN KHUYẾT GÕ CHỦ ĐỘNG</span>
@@ -1316,7 +1338,7 @@ export function LessonPlayer({
                 )}
               </form>
             ) : (
-              <div className="stack-sm">
+              <div className="stack-sm" role="group" aria-label="Các phương án trả lời">
                 {shuffledMcView.options.map((opt, idx) => {
                   let cls = 'quiz-option jp-sans';
                   if (selectedOption !== null) {
@@ -1328,6 +1350,7 @@ export function LessonPlayer({
                       key={opt}
                       type="button"
                       className={cls}
+                      aria-pressed={selectedOption === idx}
                       disabled={selectedOption !== null}
                       onClick={() => handleSelectQuizOption(idx)}
                     >
@@ -1342,7 +1365,7 @@ export function LessonPlayer({
             )}
 
             {quizQuestionAnswered && (
-              <div className="ruled-callout stack-sm">
+              <div className="ruled-callout stack-sm" role="status" aria-live="polite">
                 <strong className={quizQuestionWasRight ? 'text-success' : 'text-danger'}>
                   {quizQuestionWasRight
                     ? 'Chính xác'
@@ -1391,12 +1414,13 @@ export function LessonPlayer({
                   <div className="stack-sm">
                     <span className="kicker">PHIẾU ĐÓNG ẤN HOÀN THÀNH</span>
                     <h2 className="title-section">
-                      Đúng {correctCount} / {questions.length} câu ({evalRes.scorePercent}%)
+                      Đúng {correctCount} / {questions.length} câu ({evalRes.scorePercent}%) ·{' '}
+                      {SEAL_GRADE_SUMMARY[evalRes.earnedStars]}
                     </h2>
                     <p className="text-muted prose-narrow">
                       {evalRes.passed
-                        ? 'Bài học đã được đóng ấn đỏ vào mục lục quyển và điểm danh ngày học hôm nay.'
-                        : 'Chưa đủ tỷ lệ yêu cầu của bậc ấn này. Xem bảng chữa chi tiết bên dưới để nắm rõ lỗi sai trước khi khảo thí lại.'}
+                        ? 'Bài học đã tự động ghi nhận bậc ấn cao nhất đạt được vào mục lục quyển và điểm danh ngày học hôm nay.'
+                        : 'Chưa đủ số câu đúng tối thiểu để đóng ấn mở khóa. Xem bảng chữa chi tiết bên dưới rồi khảo thí lại.'}
                     </p>
                   </div>
                   <HankoSeal stars={evalRes.earnedStars} animate={evalRes.passed} />
@@ -1408,10 +1432,43 @@ export function LessonPlayer({
               <div className="stack-md hairline-top">
                 <div className="row-between">
                   <span className="kicker">正誤対照 · BẢNG CHỮA CHI TIẾT ({quizHistory.length} CÂU)</span>
-                  <span className="mono-folio text-xs text-muted">
-                    Đúng {quizHistory.filter((item) => item.correct).length} · Sai{' '}
-                    {quizHistory.filter((item) => !item.correct).length}
-                  </span>
+                  <div className="row-wrap">
+                    <span className="mono-folio text-xs text-muted">
+                      Đúng {quizHistory.filter((item) => item.correct).length} · Sai{' '}
+                      {quizHistory.filter((item) => !item.correct).length}
+                    </span>
+                    {onAddCustomCards &&
+                      quizHistory.some((item) => !item.correct) &&
+                      (() => {
+                        const missed = quizHistory.filter((item) => !item.correct);
+                        const allSaved = missed.every(
+                          (item) => Boolean(progress.srsDeck[`quiz-miss-${item.question.id}`])
+                        );
+                        return (
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            disabled={allSaved}
+                            onClick={() => {
+                              const nowIso = new Date().toISOString();
+                              const cardsToSave: CustomSrsCard[] = missed.map((item) => ({
+                                id: `quiz-miss-${item.question.id}`.slice(0, 78),
+                                headword: item.question.prompt.slice(0, 115),
+                                reading: item.correctAnswerLabel.slice(0, 150),
+                                meaningVi: item.question.explanation.slice(0, 290),
+                                examplePlain: `Bạn từng chọn: ${item.userAnswerLabel}`.slice(0, 390),
+                                createdAt: nowIso,
+                              }));
+                              onAddCustomCards(cardsToSave);
+                            }}
+                          >
+                            {allSaved
+                              ? 'Đã kẹp câu sai vào Sổ ôn'
+                              : `+ Kẹp ${missed.length} câu làm sai vào Sổ ôn SRS`}
+                          </button>
+                        );
+                      })()}
+                  </div>
                 </div>
                 <div className="toc-list">
                   {quizHistory.map((item, idx) => (
@@ -1454,20 +1511,12 @@ export function LessonPlayer({
                   Xem lại trang học
                 </button>
               )}
-              <button type="button" className="btn" onClick={() => startQuizDirectly(quizTier)}>
-                Khảo thí lại (đảo đề)
+              <button type="button" className="btn" onClick={() => startQuizDirectly(1)}>
+                {lesson &&
+                evaluateQuizStars(correctCount, Math.max(1, questions.length), quizTier).earnedStars < 3
+                  ? 'Khảo thí lại để đạt ấn 極 (100%)'
+                  : 'Khảo thí lại (đảo đề)'}
               </button>
-              {lesson &&
-                quizTier < 3 &&
-                evaluateQuizStars(correctCount, Math.max(1, questions.length), quizTier).passed && (
-                  <button
-                    type="button"
-                    className="btn btn-soft"
-                    onClick={() => startQuizDirectly((quizTier + 1) as 2 | 3)}
-                  >
-                    Thử sức ấn {getTierSealLabel((quizTier + 1) as 2 | 3, questions.length)}
-                  </button>
-                )}
             </div>
           </section>
         )}

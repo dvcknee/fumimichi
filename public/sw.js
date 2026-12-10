@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fumimichi-offline-v3.9.2';
+const CACHE_NAME = 'fumimichi-offline-v4.0';
 const CORE_SHELL_URLS = [
   '/',
   '/favicon.svg',
@@ -8,11 +8,31 @@ const CORE_SHELL_URLS = [
   '/site.webmanifest',
 ];
 
+function extractAppShellAssetsFromHtml(htmlText) {
+  const matches = htmlText.match(/\/assets\/[A-Za-z0-9._-]+\.(?:js|css)/g);
+  if (!matches) return [];
+  return Array.from(new Set(matches));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_SHELL_URLS))
+      .then(async (cache) => {
+        await cache.addAll(CORE_SHELL_URLS);
+        try {
+          const rootRes = await cache.match('/');
+          if (rootRes) {
+            const html = await rootRes.clone().text();
+            const shellAssets = extractAppShellAssetsFromHtml(html);
+            if (shellAssets.length > 0) {
+              await cache.addAll(shellAssets);
+            }
+          }
+        } catch {
+          // App shell assets will also be cached on demand or via offline preloader
+        }
+      })
       .then(() => self.skipWaiting())
   );
 });

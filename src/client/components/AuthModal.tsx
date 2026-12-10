@@ -160,7 +160,12 @@ export function AuthModal({
             if (!cancelled) setTurnstileToken('');
           },
           'error-callback': () => {
-            if (!cancelled) setTurnstileToken('');
+            if (!cancelled) {
+              setTurnstileToken('');
+              setError(
+                'Khung kiểm chứng chống bot Turnstile gặp sự cố kết nối. Hãy thử tải lại trang hoặc kiểm tra trình chặn quảng cáo.'
+              );
+            }
           },
         });
       })
@@ -465,7 +470,7 @@ export function AuthModal({
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={busy || Boolean(turnstileSitekey && !turnstileToken)}
+              disabled={busy}
             >
               {busy
                 ? 'Đang xác thực...'

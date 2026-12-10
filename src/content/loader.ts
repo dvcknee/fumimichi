@@ -184,6 +184,47 @@ export function loadConjugationBankModule() {
   return import('./conjugation_bank');
 }
 
+async function warmBrowserAppShellCache(): Promise<void> {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !('caches' in window)) {
+    return;
+  }
+  try {
+    const keys = await window.caches.keys();
+    const targetCacheName =
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v4.0';
+    const cache = await window.caches.open(targetCacheName);
+
+    const urlsToWarm = new Set<string>(['/', '/favicon.svg', '/site.webmanifest']);
+    document
+      .querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel="stylesheet"][href]')
+      .forEach((el) => {
+        const raw = el instanceof HTMLScriptElement ? el.src : el.href;
+        if (!raw) return;
+        try {
+          const parsed = new URL(raw, window.location.origin);
+          if (parsed.origin === window.location.origin && parsed.pathname.startsWith('/assets/')) {
+            urlsToWarm.add(parsed.pathname);
+          }
+        } catch {
+          // Ignore malformed asset URL
+        }
+      });
+
+    await Promise.all(
+      Array.from(urlsToWarm).map(async (path) => {
+        const existing = await cache.match(path);
+        if (existing) return;
+        const res = await fetch(path, { credentials: 'same-origin' });
+        if (res.ok) {
+          await cache.put(path, res.clone());
+        }
+      })
+    );
+  } catch {
+    // Ignore storage quota or private-browsing cache restrictions
+  }
+}
+
 export async function preloadAllOfflineVolumes(): Promise<number> {
   const examLevels: readonly MockExamLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'];
   const [lessons] = await Promise.all([
@@ -192,6 +233,7 @@ export async function preloadAllOfflineVolumes(): Promise<number> {
     loadKanjiStrokesModule(),
     Promise.all(examLevels.map((lvl) => loadMockExamBankByLevel(lvl))),
     loadConjugationBankModule(),
+    warmBrowserAppShellCache(),
   ]);
   return lessons.length;
 }

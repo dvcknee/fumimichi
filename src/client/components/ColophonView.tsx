@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử hoàn chỉnh v3.9 (100 Chương · Tổng hợp Sách tra cứu Ngữ pháp & 269 Chữ Hán · 180 Câu Khảo Thí)</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử tuyển tập cốt lõi v4.0 (100 Chương · 277 Mục từ trọng tâm · 36 Chuyên đề Ngữ pháp · 269 Chữ Hán KanjiVG · 180 Câu Đề Mẫu)</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -29,12 +29,12 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
             <tbody>
               <tr>
                 <th>Cấu trúc ấn phẩm</th>
-                <td>Trọn bộ 6 quyển độc tập hoàn chỉnh gồm 100 Chương và 33 Chặng xoắn ốc từ Kana đến JLPT N1, Sổ tay Tổng hợp 4 ngăn (Từ vựng, Tổng lục Ngữ pháp N5-N1, Tổng lục 269 Chữ Hán kèm đồ họa nét viết KanjiVG và Bản thảo ghi chú), Bảng 50 âm mở rộng 19 âm Katakana ngoại lai kèm luyện nghe chép chính tả, 50 câu Bài thi nhảy cóc (飛び級試験) kết hợp điền khuyết, Ngân hàng Phòng thi thử JLPT 180 câu chuẩn JEES (4 chế độ), Võ đường luyện chia 17 thể (96 mục từ · 1,392 tổ hợp · Sát hạch 10/20/30 hiệp & 24 bài Tự/Tha - Đồng âm) và Sổ thẻ SRS xuất tệp .tsv.</td>
+                <td>Bộ tuyển tập khung xương sống 6 quyển từ Kana đến JLPT N1 gồm 100 Chương qua 33 Chặng xoắn ốc (biên soạn sâu 277 mục từ trọng tâm kèm Âm Hán Việt & trọng âm Tokyo, 36 chuyên đề Ngữ pháp N5-N1, 269 Chữ Hán tích hợp đồ họa nét viết KanjiVG, các bài đọc hiểu & hội thoại 聴解), Bảng 50 âm tương tác mở rộng 19 âm Katakana ngoại lai, 50 câu Bài thi nhảy cóc, Bộ đề thi thử mô phỏng cấu trúc JLPT 180 câu (36 câu mỗi cấp N5-N1), Võ đường chia 17 thể (96 từ · 1,392 tổ hợp · 24 bài Tự/Tha - Đồng âm) và Sổ thẻ SRS xuất tệp .tsv.</td>
               </tr>
               <tr>
                 <th>Hệ thống ấn hoàn thành</th>
                 <td>
-                  Ấn <strong>可</strong> (Đạt từ 75% với bài 4 câu hoặc từ 80% với bài 5 câu trở lên) · Ấn <strong>良</strong> (Khá từ 85%) · Ấn <strong>極</strong> (Tinh thông 100%).
+                  Trao ấn trực tiếp ngay trong 1 lượt khảo theo tỷ lệ chính xác đạt được: Ấn <strong>極</strong> (Tinh thông 100%) · Ấn <strong>良</strong> (Vận dụng từ 85%) · Ấn <strong>可</strong> (Đạt chuẩn qua bài từ 80%, hoặc sai tối đa 1 câu ở bài khảo ngắn 3-4 câu).
                 </td>
               </tr>
               <tr>

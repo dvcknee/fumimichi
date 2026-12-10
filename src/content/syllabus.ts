@@ -6,48 +6,54 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '92 chữ Kana + biến âm',
     targetVocab: '~60 - 100 từ nền tảng',
     targetGrammar: '5 quy tắc phách & câu chào hỏi',
-    equivalentScope: 'Nhập môn mặt chữ, nhịp Mora & giao tiếp mở lời (挨拶)',
-    rolloutNote: 'Đã biên soạn hoàn chỉnh 3/3 Chặng nhập môn (kèm Bảng 50 âm tương tác).',
+    equivalentScope: 'Khung nhập môn mặt chữ, nhịp Mora & giao tiếp mở lời (挨拶)',
+    rolloutNote:
+      'Ấn bản tinh chọn hiện có: 8 chương qua 3 chặng nhập môn (33 thẻ từ nền tảng, kèm Bảng 50 âm tương tác 114 âm tiết và luyện nghe nhận mặt chữ).',
   },
   n5: {
     level: 'n5',
     targetKanji: '~100 - 110 chữ Hán',
     targetVocab: '~800 từ tích lũy',
     targetGrammar: '~80 - 85 mẫu câu',
-    equivalentScope: 'Tương đương trọn khung Sơ cấp 1 (Minna no Nihongo I Bài 1 - 25 / Genki I)',
-    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ câu danh từ đến mệnh đề bổ ngữ định ngữ.',
+    equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 1 (đối chiếu mạch bài Minna I / Genki I)',
+    rolloutNote:
+      'Ấn bản tinh chọn hiện có: 20 chương đại diện qua 6 chặng xoắn ốc (59 mục từ & chữ Hán trọng tâm, 7 chuyên đề ngữ pháp cốt lõi, đọc hiểu & nghe hội thoại; kho từ vựng mở rộng theo đợt từ JMdict).',
   },
   n4: {
     level: 'n4',
     targetKanji: '~300 - 320 chữ (+200 mới)',
     targetVocab: '~1,500 từ (+700 mới)',
     targetGrammar: '~200 - 220 mẫu (+130 mới)',
-    equivalentScope: 'Tương đương trọn khung Sơ cấp 2 (Minna no Nihongo II Bài 26 - 50 / Genki II)',
-    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ Tự/Tha động từ, 4 câu điều kiện, Bị động/Sai khiến đến Kính ngữ công sở.',
+    equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 2 (đối chiếu mạch bài Minna II / Genki II)',
+    rolloutNote:
+      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (45 mục từ & chữ Hán cốt lõi, Tự/Tha động từ, 4 dạng câu điều kiện, Bị động/Sai khiến và Kính ngữ công sở).',
   },
   n3: {
     level: 'n3',
     targetKanji: '~650 chữ (+340 mới)',
     targetVocab: '~3,750 - 4,000 từ (+2,300 mới)',
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
-    equivalentScope: 'Trọn khung Cầu nối Trung cấp (Tobira / Shin Kanzen Master N3)',
-    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ cụm Hán tự, từ tượng thanh, khẩu ngữ rút gọn đến đọc tìm tin & văn học.',
+    equivalentScope: 'Khung chủ đề trọng tâm Cầu nối Trung cấp (đối chiếu mạch Tobira / N3)',
+    rolloutNote:
+      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (51 mục từ & chữ Hán trung cấp, từ tượng thanh, khẩu ngữ rút gọn, đọc tìm tin và trích đoạn văn học Aozora Bunko).',
   },
   n2: {
     level: 'n2',
     targetKanji: '~1,000 - 1,050 chữ (+380 mới)',
     targetVocab: '~6,000 từ (+2,100 mới)',
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
-    equivalentScope: 'Trọn khung Trung - Cao cấp Doanh nghiệp & Báo chí (Shin Kanzen Master N2)',
-    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ tiếp đầu/tiếp vĩ ngữ Hán tự, kính ngữ B2B, đối chiếu văn bản A/B đến văn học kinh điển.',
+    equivalentScope: 'Khung chủ đề trọng tâm Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu chuẩn N2)',
+    rolloutNote:
+      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (44 mục từ học thuật & báo chí, tiếp đầu/tiếp vĩ ngữ Hán tự, kính ngữ thương mại, đọc đối chiếu văn bản A/B và văn học kinh điển).',
   },
   n1: {
     level: 'n1',
     targetKanji: '~2,000 - 2,136 常用漢字',
     targetVocab: '~10,000 - 12,000+ từ',
     targetGrammar: '~800 - 850+ mẫu học thuật',
-    equivalentScope: 'Trọn khung Cao cấp Học thuật, Triết luận & Văn ngôn cổ điển (Shin Kanzen Master N1)',
-    rolloutNote: 'Đã biên soạn đầy đủ 6/6 Chặng xoắn ốc từ Hòa ngữ bậc cao, Tứ tự thành ngữ, ngữ pháp Văn ngôn đến phê bình mỹ học & triết luận ngôn ngữ.',
+    equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
+    rolloutNote:
+      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (45 mục từ Hòa ngữ bậc cao & Tứ tự thành ngữ, ngữ pháp Văn ngôn cổ điển, bài bình luận mỹ học và triết luận ngôn ngữ).',
   },
 };
 

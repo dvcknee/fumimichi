@@ -77,11 +77,15 @@ describe('SRS Scheduling Engine', () => {
 });
 
 describe('Progress, Stars, Streak, and Guest-to-Cloud Merge', () => {
-  it('evaluates 1-star, 2-star, and strict 100% 3-star thresholds accurately', () => {
+  it('evaluates 1-star, 2-star, and strict 100% 3-star thresholds accurately with single-run auto-promotion', () => {
     expect(evaluateQuizStars(4, 5, 1)).toEqual({ scorePercent: 80, earnedStars: 1, passed: true });
     expect(evaluateQuizStars(3, 4, 1)).toEqual({ scorePercent: 75, earnedStars: 1, passed: true });
     expect(evaluateQuizStars(2, 4, 1)).toEqual({ scorePercent: 50, earnedStars: 0, passed: false });
+    // Scoring 100% or >= 85% on a Tier-1 attempt immediately awards 極 (3) or 良 (2) in one run
+    expect(evaluateQuizStars(4, 4, 1)).toEqual({ scorePercent: 100, earnedStars: 3, passed: true });
+    expect(evaluateQuizStars(9, 10, 1)).toEqual({ scorePercent: 90, earnedStars: 2, passed: true });
     expect(evaluateQuizStars(9, 10, 2)).toEqual({ scorePercent: 90, earnedStars: 2, passed: true });
+    expect(evaluateQuizStars(10, 10, 2)).toEqual({ scorePercent: 100, earnedStars: 3, passed: true });
     expect(evaluateQuizStars(9, 10, 3)).toEqual({ scorePercent: 90, earnedStars: 0, passed: false });
     expect(evaluateQuizStars(10, 10, 3)).toEqual({ scorePercent: 100, earnedStars: 3, passed: true });
     expect(() => evaluateQuizStars(6, 5, 1)).toThrow();

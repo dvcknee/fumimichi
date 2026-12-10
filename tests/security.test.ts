@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createEmptyProgress } from '../src/domain/progress';
 import { parseSafeRubyMarkup } from '../src/domain/ruby';
@@ -483,5 +485,18 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
       env
     );
     expect(deepJsonRes.status).toBe(400);
+  });
+
+  it('keeps Cloudflare Turnstile CSP, immutable /assets/* cache headers, and offline app-shell precaching intact', () => {
+    const rootDir = path.resolve(__dirname, '..');
+    const headersText = fs.readFileSync(path.join(rootDir, 'public', '_headers'), 'utf8');
+    expect(headersText).toContain("script-src 'self' https://challenges.cloudflare.com");
+    expect(headersText).toContain('frame-src https://challenges.cloudflare.com');
+    expect(headersText).toContain('connect-src \'self\' https://challenges.cloudflare.com');
+    expect(headersText).toContain('/assets/*');
+    expect(headersText).toContain('Cache-Control: public, max-age=31536000, immutable');
+
+    const swText = fs.readFileSync(path.join(rootDir, 'public', 'sw.js'), 'utf8');
+    expect(swText).toContain('extractAppShellAssetsFromHtml');
   });
 });

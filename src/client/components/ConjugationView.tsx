@@ -497,9 +497,10 @@ export function ConjugationView({
 
     setNudgeText(null);
     const isCorrect = check.status === 'correct';
+    const typedEcho = answerInput.trim() || '(trống)';
     setResultState({
       correct: isCorrect,
-      messageVi: check.messageVi,
+      messageVi: isCorrect ? check.messageVi : `Bạn vừa gõ: "${typedEcho}" · ${check.messageVi}`,
     });
     setAttemptTotal((n) => n + 1);
     if (isCorrect) {
@@ -552,9 +553,12 @@ export function ConjugationView({
 
     setPairNudge(null);
     const isCorrect = evalRes.status === 'correct';
+    const typedPairEcho = pairInput.trim() || '(trống)';
     setPairResult({
       correct: isCorrect,
-      messageVi: evalRes.messageVi,
+      messageVi: isCorrect
+        ? evalRes.messageVi
+        : `Bạn vừa gõ: "${typedPairEcho}" · ${evalRes.messageVi}`,
       targetWord: evalRes.targetWord,
       partnerWord: evalRes.partnerWord,
       targetExpected: evalRes.targetExpected,

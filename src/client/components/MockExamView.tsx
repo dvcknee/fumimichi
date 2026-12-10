@@ -8,6 +8,7 @@ import {
   type MockExamEvaluation,
 } from '../../domain/mock_exam';
 import type {
+  CustomSrsCard,
   MockExamLevelId,
   MockExamMode,
   MockExamPaper,
@@ -25,6 +26,7 @@ interface MockExamViewProps {
   onSelectLevel: (level: MockExamLevelId) => void;
   onBackToRoadmap: () => void;
   onCompleteMockExam: (level: MockExamLevelId, record: MockExamRecord) => void;
+  onAddCustomCards?: (cards: CustomSrsCard[]) => void;
 }
 
 const EXAM_LEVELS: readonly MockExamLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'] as const;
@@ -48,6 +50,7 @@ export function MockExamView({
   onSelectLevel,
   onBackToRoadmap,
   onCompleteMockExam,
+  onAddCustomCards,
 }: MockExamViewProps) {
   const [bankPaper, setBankPaper] = useState<MockExamPaper | null>(null);
   const [examMode, setExamMode] = useState<MockExamMode>('set_a');
@@ -64,6 +67,7 @@ export function MockExamView({
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState<boolean>(false);
   const [pendingSwitchLevel, setPendingSwitchLevel] = useState<MockExamLevelId | null>(null);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'flagged'>('all');
+  const [audioFallbackOpen, setAudioFallbackOpen] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +83,7 @@ export function MockExamView({
     setConfirmSubmitOpen(false);
     setPendingSwitchLevel(null);
     setReviewFilter('all');
+    setAudioFallbackOpen(false);
 
     loadMockExamBankByLevel(selectedLevel).then((loaded) => {
       if (!cancelled) {
@@ -101,6 +106,7 @@ export function MockExamView({
     setConfirmSubmitOpen(false);
     setPendingSwitchLevel(null);
     setReviewFilter('all');
+    setAudioFallbackOpen(false);
     const nowIso = new Date().toISOString();
     const { evaluation: evalRes, record } = gradeMockExam(activePaper, answers, nowIso);
     setEvaluation(evalRes);
@@ -159,6 +165,7 @@ export function MockExamView({
     setConfirmSubmitOpen(false);
     setPendingSwitchLevel(null);
     setReviewFilter('all');
+    setAudioFallbackOpen(false);
     setSecondsLeft(assembled.durationMinutes * 60);
     setStage('running');
   }
@@ -266,7 +273,7 @@ export function MockExamView({
           <section className="okuzuke-frame stack-lg">
             <div className="row-between hairline-bottom">
               <div>
-                <span className="kicker">模擬試験問題バンク · QUY CHẾ NGÂN HÀNG ĐỀ JLPT CHUẨN JEES</span>
+                <span className="kicker">模擬試験問題集 · BỘ ĐỀ MÔ PHỎNG CẤU TRÚC KỲ THI JLPT (36 CÂU MỖI CẤP)</span>
                 <h1 className="title-section mt-xs">{bankPaper.title}</h1>
               </div>
               <span className="brand-seal">試場</span>
@@ -400,50 +407,83 @@ export function MockExamView({
               )}
 
               {(currentQ.audioScriptJp || (currentQ.audioTurns && currentQ.audioTurns.length > 0)) && (
-                <div className="ruled-callout row-between">
-                  <div className="stack-sm">
-                    <span className="kicker">
-                      音声問題 · BĂNG NGHE HIỂU ({currentQ.audioTurns && currentQ.audioTurns.length > 1 ? `${currentQ.audioTurns.length} lượt thoại đối đáp` : 'Kịch bản ẩn trong lúc thi'})
-                    </span>
-                    <div className="text-sm text-muted">
-                      Bấm nút phát băng để nghe tình huống tiếng Nhật trước khi chọn đáp án.
+                <div className="ruled-callout stack-sm">
+                  <div className="row-between">
+                    <div className="stack-sm">
+                      <span className="kicker">
+                        音声問題 · BĂNG NGHE HIỂU ({currentQ.audioTurns && currentQ.audioTurns.length > 1 ? `${currentQ.audioTurns.length} lượt thoại đối đáp` : 'Kịch bản ẩn trong lúc thi'})
+                      </span>
+                      <div className="text-sm text-muted">
+                        Bấm nút phát băng để nghe tình huống tiếng Nhật trước khi chọn đáp án.
+                      </div>
+                    </div>
+                    <div className="row-wrap">
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${listenRate === 0.8 ? 'btn-soft' : ''}`}
+                        onClick={() => setListenRate(0.8)}
+                      >
+                        0.8x (Chậm)
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${listenRate === 1.0 ? 'btn-soft' : ''}`}
+                        onClick={() => setListenRate(1.0)}
+                      >
+                        1.0x (Chuẩn)
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => playListeningQuestion(currentQ)}
+                      >
+                        <IconVolume size={14} /> {audioPlaying ? 'Đang phát băng...' : 'Phát băng câu này'}
+                      </button>
                     </div>
                   </div>
-                  <div className="row-wrap">
+
+                  <div className="row-between pt-xs">
+                    <span className="text-xs text-muted">
+                      {voiceMissing
+                        ? 'Thiết bị hiện không có gói giọng tiếng Nhật (ja-JP): bạn có thể mở kịch bản dự phòng để không mất điểm phần Nghe.'
+                        : 'Nếu loa hoặc hệ điều hành không phát được giọng Nhật, bạn có thể bật văn bản thoại dự phòng.'}
+                    </span>
                     <button
                       type="button"
-                      className={`btn btn-sm ${listenRate === 0.8 ? 'btn-soft' : ''}`}
-                      onClick={() => setListenRate(0.8)}
+                      className="link-action text-xs"
+                      onClick={() => setAudioFallbackOpen((v) => !v)}
                     >
-                      0.8x (Chậm)
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${listenRate === 1.0 ? 'btn-soft' : ''}`}
-                      onClick={() => setListenRate(1.0)}
-                    >
-                      1.0x (Chuẩn)
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => playListeningQuestion(currentQ)}
-                    >
-                      <IconVolume size={14} /> {audioPlaying ? 'Đang phát băng...' : 'Phát băng câu này'}
+                      {audioFallbackOpen ? 'Ẩn thoại dự phòng' : 'Mở thoại dự phòng (台本)'}
                     </button>
                   </div>
+
+                  {(audioFallbackOpen || voiceMissing) && (
+                    <div className="paper-sheet stack-xs jp-serif text-sm">
+                      {currentQ.audioTurns && currentQ.audioTurns.length > 0 ? (
+                        currentQ.audioTurns.map((turn, tIdx) => (
+                          <div key={`${currentQ.id}-fb-${tIdx}`}>
+                            <strong>{turn.speaker ? `${turn.speaker}: ` : `[${turn.role}] `}</strong>
+                            {turn.text}
+                          </div>
+                        ))
+                      ) : (
+                        <div>{currentQ.audioScriptJp}</div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
               <h2 className="title-section jp-sans">{currentQ.prompt}</h2>
 
-              <div className="stack-sm">
+              <div className="stack-sm" role="group" aria-label="Bốn phương án lựa chọn">
                 {currentQ.options.map((opt, optIdx) => {
                   const chosen = answers[currentQ.id] === optIdx;
                   return (
                     <button
                       key={`${currentQ.id}-${optIdx}`}
                       type="button"
+                      aria-pressed={chosen}
                       className={`quiz-option jp-sans ${chosen ? 'selected-exam' : ''}`}
                       onClick={() =>
                         setAnswers((prev) => ({ ...prev, [currentQ.id]: optIdx }))
@@ -586,6 +626,45 @@ export function MockExamView({
                 >
                   Rút đề ngẫu nhiên 18 câu mới
                 </button>
+                {onAddCustomCards &&
+                  activePaper.questions.some((q) => answers[q.id] !== q.correctIndex) &&
+                  (() => {
+                    const missedQs = activePaper.questions.filter(
+                      (q) => answers[q.id] !== q.correctIndex
+                    );
+                    const allSaved = missedQs.every((q) =>
+                      Boolean(progress.srsDeck[`exam-miss-${q.id}`])
+                    );
+                    return (
+                      <button
+                        type="button"
+                        className="btn btn-soft"
+                        disabled={allSaved}
+                        onClick={() => {
+                          const nowIso = new Date().toISOString();
+                          const cards: CustomSrsCard[] = missedQs.map((q) => ({
+                            id: `exam-miss-${q.id}`.slice(0, 78),
+                            headword: `[JLPT ${activePaper.level.toUpperCase()}] ${q.prompt}`.slice(
+                              0,
+                              115
+                            ),
+                            reading: (q.options[q.correctIndex] ?? '').slice(0, 150),
+                            meaningVi: q.explanation.slice(0, 290),
+                            examplePlain: (q.contextPassageJp ?? q.audioScriptJp ?? '').slice(
+                              0,
+                              390
+                            ),
+                            createdAt: nowIso,
+                          }));
+                          onAddCustomCards(cards);
+                        }}
+                      >
+                        {allSaved
+                          ? 'Đã kẹp các câu sai vào Sổ ôn'
+                          : `+ Kẹp ${missedQs.length} câu làm sai vào Sổ ôn SRS`}
+                      </button>
+                    );
+                  })()}
                 <button
                   type="button"
                   className="btn"

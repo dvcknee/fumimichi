@@ -75,6 +75,15 @@ export function IconHome({ size = 15 }: IconProps) {
   );
 }
 
+export function IconUser({ size = 15 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+  );
+}
+
 export function HankoSeal({ stars, animate = false }: { stars: 0 | 1 | 2 | 3; animate?: boolean }) {
   if (stars === 0) {
     return (
@@ -89,7 +98,7 @@ export function HankoSeal({ stars, animate = false }: { stars: 0 | 1 | 2 | 3; an
       ? 'Ấn Tinh thông (3/3 - Đạt 100%)'
       : stars === 2
         ? 'Ấn Khá (2/3 - Đạt >= 85%)'
-        : 'Ấn Đạt (1/3 - Đạt >= 80%)';
+        : 'Ấn Đạt chuẩn qua bài (1/3)';
   const classes = ['hanko-stamp', stars === 3 ? 'mastered' : '', animate ? 'stamped-animate' : '']
     .filter(Boolean)
     .join(' ');

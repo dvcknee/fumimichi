@@ -41,6 +41,7 @@ import {
   IconMoon,
   IconPath,
   IconSun,
+  IconUser,
 } from './components/Icons';
 import { LessonPlayer } from './components/LessonPlayer';
 import { NotebookView } from './components/NotebookView';
@@ -604,16 +605,16 @@ export function App() {
               <button
                 type="button"
                 className="btn btn-sm"
-                aria-label="Chuyển giao diện Sách Sáng hoặc Đọc Đêm"
+                aria-label="Chuyển chế độ Nền sáng hoặc Nền tối"
                 onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
               >
                 {theme === 'light' ? (
                   <>
-                    <IconMoon size={13} /> <span>Đọc đêm</span>
+                    <IconMoon size={13} /> <span>Nền tối</span>
                   </>
                 ) : (
                   <>
-                    <IconSun size={13} /> <span>Sách sáng</span>
+                    <IconSun size={13} /> <span>Nền sáng</span>
                   </>
                 )}
               </button>
@@ -662,6 +663,7 @@ export function App() {
               navigate({ view: 'roadmap', level: targetLvl });
             }}
             onBookmarkCard={handleBookmarkCard}
+            onAddCustomCards={handleAddCustomCards}
             onReviewCardResult={handleReviewCardResult}
             onSaveNote={handleSaveNote}
             onCompleteLessonQuiz={handleCompleteLessonQuiz}
@@ -674,24 +676,52 @@ export function App() {
             <p className="text-muted text-sm">Đang dàn trang nội dung bài học...</p>
           </section>
         ) : isLockedLessonDirectUrl && resolvedOutline ? (
-          <section className="paper-sheet stack-md">
-            <span className="kicker">CHƯƠNG SÁCH ĐANG KHÓA</span>
-            <h1 className="title-section">
-              Bài "{resolvedOutline.title}" thuộc quyển {resolvedOutline.level.toUpperCase()} chưa mở khóa.
-            </h1>
-            <p className="text-muted prose-measure text-sm">
-              Bạn có thể hoàn thành bài học liền trước hoặc làm kỳ khảo thí vượt cấp của quyển {resolvedOutline.level.toUpperCase()} để đọc ngay chương này.
-            </p>
-            <div className="row-wrap">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigate({ view: 'roadmap', level: resolvedOutline.level })}
-              >
-                Đến mục lục quyển {resolvedOutline.level.toUpperCase()}
-              </button>
-            </div>
-          </section>
+          (() => {
+            const levelLessons = LESSON_OUTLINES.filter(
+              (l) => l.level === resolvedOutline.level
+            ).sort((a, b) => a.order - b.order);
+            const idxInLvl = levelLessons.findIndex((l) => l.id === resolvedOutline.id);
+            const nextPrerequisite =
+              levelLessons.find(
+                (l) =>
+                  (progress.lessonStars[l.id]?.stars ?? 0) === 0 &&
+                  isLessonUnlocked(l, levelLessons, progress)
+              ) ?? (idxInLvl > 0 ? levelLessons[idxInLvl - 1] : null);
+            const canOpenPrereq =
+              nextPrerequisite !== null &&
+              isLessonUnlocked(nextPrerequisite, levelLessons, progress);
+
+            return (
+              <section className="paper-sheet stack-md">
+                <span className="kicker">CHƯƠNG SÁCH ĐANG KHÓA</span>
+                <h1 className="title-section">
+                  Bài "{resolvedOutline.title}" thuộc quyển {resolvedOutline.level.toUpperCase()} chưa mở khóa.
+                </h1>
+                <p className="text-muted prose-measure text-sm">
+                  Bạn có thể học và đóng ấn bài đứng trước hoặc làm kỳ khảo thí nhảy cóc của quyển{' '}
+                  {resolvedOutline.level.toUpperCase()} để mở ngay chương này.
+                </p>
+                <div className="row-wrap">
+                  {nextPrerequisite && canOpenPrereq && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => handleOpenLesson(nextPrerequisite, 'learn')}
+                    >
+                      Học ngay chương cần mở trước: {nextPrerequisite.title} →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`btn ${nextPrerequisite && canOpenPrereq ? '' : 'btn-primary'}`}
+                    onClick={() => navigate({ view: 'roadmap', level: resolvedOutline.level })}
+                  >
+                    Đến mục lục quyển {resolvedOutline.level.toUpperCase()}
+                  </button>
+                </div>
+              </section>
+            );
+          })()
         ) : route.view === 'home' ? (
           <HomeView
             progress={progress}
@@ -726,6 +756,7 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
             onBackToRoadmap={() => navigate({ view: 'roadmap', level: route.level })}
             onCompleteMockExam={handleCompleteMockExam}
+            onAddCustomCards={handleAddCustomCards}
           />
         ) : route.view === 'roadmap' ? (
           <RoadmapView
@@ -751,6 +782,7 @@ export function App() {
         ) : route.view === 'notebook' ? (
           <NotebookView
             progress={progress}
+            adminUnlockAll={adminUnlockAll}
             onBookmarkCard={handleBookmarkCard}
             onDeleteCard={handleDeleteCard}
             onSaveNote={handleSaveNote}
@@ -842,6 +874,14 @@ export function App() {
           >
             <IconBook size={16} />
             <span>Sổ tay</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-nav-btn ${authModalOpen ? 'active' : ''}`}
+            onClick={() => setAuthModalOpen(true)}
+          >
+            <IconUser size={16} />
+            <span>{user ? 'Tài khoản' : 'Hồ sơ'}</span>
           </button>
         </nav>
       )}

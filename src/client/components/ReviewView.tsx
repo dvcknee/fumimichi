@@ -120,6 +120,15 @@ export function ReviewView({
 
   const activeCard = dueQueue[0];
   const activeSrsState = activeCard ? progress.srsDeck[activeCard.id] : undefined;
+  const isPureKanaReading = activeCard
+    ? /^[\u3040-\u309f\u30a0-\u30ffー・\s]+$/.test(activeCard.reading.trim())
+    : true;
+  const isLongPromptCard = activeCard
+    ? activeCard.headword.length > 10 ||
+      activeCard.id.startsWith('grammar-') ||
+      activeCard.id.startsWith('quiz-miss-') ||
+      activeCard.id.startsWith('exam-miss-')
+    : false;
   const nextPassPreview = useMemo(() => {
     if (!activeSrsState) return null;
     return scheduleSrsReview(activeSrsState, true, new Date().toISOString());
@@ -337,52 +346,87 @@ export function ReviewView({
               </div>
             </div>
 
-            <div className="tango-headword">{activeCard.headword}</div>
+            <div className={isLongPromptCard ? 'title-section jp-sans' : 'tango-headword'}>
+              {activeCard.headword}
+            </div>
 
-            <form className="stack-sm" onSubmit={handleCheck}>
-              <div className="field">
-                <label htmlFor="srs-recall-input">Gõ cách đọc Hiragana hoặc Romaji trên dòng kẻ</label>
-                <div className="recall-input-row">
-                  <div className="flex-fill">
-                    <input
-                      id="srs-recall-input"
-                      className="ink-input jp-sans"
-                      type="text"
-                      value={recallInput}
-                      onChange={(e) => {
-                        setRecallInput(e.target.value);
-                        if (outcome?.status === 'nudge') {
-                          setOutcome(null);
-                        }
-                      }}
-                    />
+            {isPureKanaReading ? (
+              <form className="stack-sm" onSubmit={handleCheck}>
+                <div className="field">
+                  <label htmlFor="srs-recall-input">Gõ cách đọc Hiragana hoặc Romaji trên dòng kẻ</label>
+                  <div className="recall-input-row">
+                    <div className="flex-fill">
+                      <input
+                        id="srs-recall-input"
+                        className="ink-input jp-sans"
+                        type="text"
+                        value={recallInput}
+                        onChange={(e) => {
+                          setRecallInput(e.target.value);
+                          if (outcome?.status === 'nudge') {
+                            setOutcome(null);
+                          }
+                        }}
+                      />
+                    </div>
+                    <button type="submit" className="btn btn-soft">
+                      Đối chiếu
+                    </button>
+                    {!revealed && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setRevealed(true)}
+                      >
+                        Lật đáp án
+                      </button>
+                    )}
                   </div>
-                  <button type="submit" className="btn btn-soft">
-                    Đối chiếu
+                </div>
+                {recallInput.trim() && (
+                  <div className="text-muted jp-sans text-xs">
+                    Hiragana: <strong>{romajiToHiragana(recallInput, { finalizeTrailingN: false })}</strong>
+                  </div>
+                )}
+              </form>
+            ) : (
+              !revealed && (
+                <div className="row-between hairline-top">
+                  <span className="text-muted text-sm">
+                    Nhẩm lại cấu trúc hoặc đáp án chuẩn của mục trên trước khi mở lời giải đối chiếu.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setRevealed(true)}
+                  >
+                    Lật xem đáp án & Lời giải
                   </button>
                 </div>
-              </div>
-              {recallInput.trim() && (
-                <div className="text-muted jp-sans text-xs">
-                  Hiragana: <strong>{romajiToHiragana(recallInput, { finalizeTrailingN: false })}</strong>
-                </div>
-              )}
-            </form>
+              )
+            )}
 
             {outcome?.status === 'nudge' && (
-              <div className="nudge-notice">{outcome.nudgeMessage}</div>
+              <div className="nudge-notice" role="status">{outcome.nudgeMessage}</div>
             )}
 
             {revealed && (
-              <div className="stack-md hairline-top">
+              <div className="stack-md hairline-top" aria-live="polite">
                 {outcome && outcome.status !== 'nudge' && (
                   <strong className={outcome.correct ? 'text-success' : 'text-danger'}>
                     {outcome.correct ? 'Gõ chính xác' : `Âm đọc chuẩn: ${activeCard.reading}`}
                   </strong>
                 )}
+                {!isPureKanaReading && (
+                  <div className="jp-sans font-semibold text-success">
+                    Đáp án / Cấu trúc chuẩn: {activeCard.reading}
+                  </div>
+                )}
                 <div className="row-between">
                   <div className="title-item">{activeCard.meaningVi}</div>
-                  <PitchDiagram reading={activeCard.reading} downstep={activeCard.pitchAccent} />
+                  {isPureKanaReading && (
+                    <PitchDiagram reading={activeCard.reading} downstep={activeCard.pitchAccent} />
+                  )}
                 </div>
                 {activeCard.examplePlain && (
                   <div className="ruled-callout jp-serif">{activeCard.examplePlain}</div>

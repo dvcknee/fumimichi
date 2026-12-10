@@ -61,10 +61,19 @@ export function evaluateQuizStars(
     return { scorePercent, earnedStars: passed ? 3 : 0, passed };
   }
   if (targetTier === 2) {
+    if (scorePercent === 100) {
+      return { scorePercent, earnedStars: 3, passed: true };
+    }
     const passed = scorePercent >= 85;
     return { scorePercent, earnedStars: passed ? 2 : 0, passed };
   }
-  // On 3-or-4-item chapter quizzes, allow at most 1 missed item (75% on 4 items) for Tier-1 可 unlock
+  // Auto-promote to the highest Hanko seal earned on a single run so 100% never requires retaking the same quiz
+  if (scorePercent === 100) {
+    return { scorePercent, earnedStars: 3, passed: true };
+  }
+  if (scorePercent >= 85) {
+    return { scorePercent, earnedStars: 2, passed: true };
+  }
   const passed =
     totalCount >= 3 && totalCount <= 4 ? correctCount >= totalCount - 1 : scorePercent >= 80;
   return { scorePercent, earnedStars: passed ? 1 : 0, passed };

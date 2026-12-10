@@ -1,7 +1,7 @@
 # Fumimichi Project Handoff
 
-**Last Updated:** 2026-12-09
-**Current Milestone:** v3.9 Live - Complete 6-Volume Edition (**100 Chapters · 33 Spiral Units · 269 KanjiVG Vectors**) + **Full Pedagogical, UX, Responsive & Neural TTS Polish Suite** + **Converged Defense-in-Depth Security (`__Host-` Cookies · 7d Admin TTL · Admin Audit Log · Turnstile)**
+**Last Updated:** 2026-12-10
+**Current Milestone:** v4.0 Live - Curated 6-Volume Core Edition (**100 Chapters · 277 Core Vocab · 36 Grammar Points · 269 KanjiVG Vectors · 180 Exam Items**) + **Turnstile CSP & First-Visit Offline App-Shell Fix + Single-Run Seal Promotion + Grammar/Exam SRS Bridge + Admin Master Unlock**
 
 ## Verified & Working
 

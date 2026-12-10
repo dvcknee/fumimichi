@@ -625,7 +625,11 @@ export function KanaChartView({
         )}
 
         {tab !== 'pairs' ? (
-          <div className="kana-table-scroll">
+          <div className="stack-xs">
+            <div className="kana-scroll-hint text-muted text-xs">
+              Bấm ô chữ bất kỳ để nghe phát âm · Trên điện thoại có thể vuốt ngang bảng để xem đủ các cột →
+            </div>
+            <div className="kana-table-scroll">
             <table className="kana-matrix" aria-label="Bảng chữ cái Kana">
               <thead>
                 <tr>
@@ -683,6 +687,7 @@ export function KanaChartView({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         ) : (
           <section className="stack-xl" aria-label="Mười hai cặp chữ Katakana và Hiragana dễ nhầm lẫn">

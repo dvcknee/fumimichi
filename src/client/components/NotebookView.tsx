@@ -18,6 +18,7 @@ import { PitchDiagram } from './PitchDiagram';
 
 interface NotebookViewProps {
   progress: UserProgressState;
+  adminUnlockAll?: boolean;
   onBookmarkCard: (
     cardId: string,
     customPayload?: { headword: string; reading: string; meaningVi: string; examplePlain: string }
@@ -43,6 +44,7 @@ function stripViAccents(str: string): string {
 
 export function NotebookView({
   progress,
+  adminUnlockAll = false,
   onBookmarkCard,
   onDeleteCard,
   onSaveNote,
@@ -97,7 +99,7 @@ export function NotebookView({
     const outline = LESSON_OUTLINES.find((l) => l.id === lessonId);
     if (!outline) return false;
     const list = lessonsByLevel.get(outline.level) ?? [];
-    return isLessonUnlocked(outline, list, progress);
+    return isLessonUnlocked(outline, list, progress, { adminUnlockAll });
   }
 
   const filteredVocab = useMemo(() => {
@@ -329,7 +331,29 @@ export function NotebookView({
               )}
             </div>
 
-            <div className="toc-list">
+            {visibleVocab.length === 0 ? (
+              <div className="paper-sheet stack-sm">
+                <div className="title-item">Không tìm thấy mục từ nào khớp với "{query}"</div>
+                <p className="text-muted text-sm">
+                  Thử tìm theo chữ Hán (ví dụ: 準備), âm Romaji (junbi), âm Hán Việt (CHUẨN BỊ) hoặc đặt lại bộ lọc quyển về "Toàn bộ các quyển".
+                </p>
+                {(query || levelFilter !== 'ALL') && (
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setQuery('');
+                        setLevelFilter('ALL');
+                      }}
+                    >
+                      Xóa từ khóa & xem toàn bộ mục từ
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="toc-list">
               {visibleVocab.map((item) => {
                 const saved = Boolean(progress.srsDeck[item.id]);
                 const unlocked = checkChapterUnlocked(item.lessonId);
@@ -395,7 +419,8 @@ export function NotebookView({
                   </div>
                 );
               })}
-            </div>
+              </div>
+            )}
 
             {vocabTotalPages > 1 && (
               <div className="row-between">
@@ -428,10 +453,34 @@ export function NotebookView({
           <section className="stack-md" aria-label="Tổng mục ngữ pháp từ N5 đến N1">
             <span className="kicker">KẾT QUẢ KHỚP: {filteredGrammar.length} CHUYÊN ĐỀ NGỮ PHÁP</span>
 
+            {filteredGrammar.length === 0 ? (
+              <div className="paper-sheet stack-sm">
+                <div className="title-item">Không có chuyên đề ngữ pháp nào khớp với "{query}"</div>
+                <p className="text-muted text-sm">
+                  Thử gõ mẫu tiếng Nhật (ví dụ: ている, ように, ざるを得ない) hoặc từ khóa tiếng Việt không dấu (bi dong, kinh ngu, gia dinh).
+                </p>
+                {(query || levelFilter !== 'ALL') && (
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setQuery('');
+                        setLevelFilter('ALL');
+                      }}
+                    >
+                      Đặt lại bộ lọc ngữ pháp
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
             <div className="stack-md">
               {filteredGrammar.map((entry) => {
                 const isOpen = expandedGrammarId === entry.lessonId || filteredGrammar.length <= 5;
                 const unlocked = checkChapterUnlocked(entry.lessonId);
+                const grammarCardId = `grammar-${entry.lessonId}`;
+                const grammarSaved = Boolean(progress.srsDeck[grammarCardId]);
                 return (
                   <article key={entry.lessonId} className="okuzuke-frame stack-md">
                     <div className="row-between hairline-bottom">
@@ -440,6 +489,33 @@ export function NotebookView({
                         <h2 className="title-item">{entry.title}</h2>
                       </div>
                       <div className="row-wrap">
+                        {grammarSaved ? (
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            onClick={() => onDeleteCard(grammarCardId)}
+                          >
+                            Đã kẹp Sổ ôn (Bỏ kẹp)
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() =>
+                              onBookmarkCard(grammarCardId, {
+                                headword: entry.title.slice(0, 115),
+                                reading: (entry.grammar.structure[0] ?? entry.title).slice(0, 150),
+                                meaningVi: entry.grammar.coreMeaning.slice(0, 290),
+                                examplePlain: (entry.grammar.examples[0]
+                                  ? `${entry.grammar.examples[0].plainJp} (${entry.grammar.examples[0].vi})`
+                                  : ''
+                                ).slice(0, 390),
+                              })
+                            }
+                          >
+                            + Kẹp Sổ ôn
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -513,6 +589,7 @@ export function NotebookView({
                 );
               })}
             </div>
+            )}
           </section>
         )}
 
@@ -537,7 +614,29 @@ export function NotebookView({
               />
             )}
 
-            <div className="toc-list">
+            {visibleKanji.length === 0 ? (
+              <div className="paper-sheet stack-sm">
+                <div className="title-item">Không tìm thấy chữ Hán nào khớp với "{query}"</div>
+                <p className="text-muted text-sm">
+                  Thử tìm theo chữ Hán (ví dụ: 議), Âm Hán Việt (NGHỊ), bộ thủ chiết tự hoặc gõ số nét chữ (ví dụ: 18).
+                </p>
+                {(query || levelFilter !== 'ALL') && (
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setQuery('');
+                        setLevelFilter('ALL');
+                      }}
+                    >
+                      Xóa từ khóa & xem toàn bộ 269 chữ Hán
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="toc-list">
               {visibleKanji.map((item) => {
                 const isSelectedStroke = activeStrokeItem?.kanji === item.kanji;
                 return (
@@ -599,7 +698,8 @@ export function NotebookView({
                   </div>
                 );
               })}
-            </div>
+              </div>
+            )}
 
             {kanjiTotalPages > 1 && (
               <div className="row-between">

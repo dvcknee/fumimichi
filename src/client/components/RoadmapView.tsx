@@ -155,31 +155,15 @@ export function RoadmapView({
               disabled={!unlocked}
               onClick={() => onOpenLesson(lesson, 'quiz', 1)}
             >
-              Khảo thí ấn 可 (80%)
-            </button>
-            <button
-              type="button"
-              className="link-action"
-              disabled={!unlocked}
-              onClick={() => onOpenLesson(lesson, 'quiz', 2)}
-            >
-              Ấn 良 (85%)
-            </button>
-            <button
-              type="button"
-              className="link-action"
-              disabled={!unlocked}
-              onClick={() => onOpenLesson(lesson, 'quiz', 3)}
-            >
-              Ấn 極 (100%)
+              Khảo thí đóng ấn (可 · 良 · 極)
             </button>
           </div>
 
           {!unlocked && (
             <div className="text-muted text-xs">
               {levelUnlocked
-                ? 'Đạt tối thiểu ấn 可 (80%) ở bài đứng trước để đọc tiếp bài này.'
-                : 'Hoàn thành quyển trước hoặc làm bài thi vượt cấp ở khung phía trên.'}
+                ? 'Đạt tối thiểu ấn 可 ở bài đứng trước để đọc tiếp bài này.'
+                : 'Hoàn thành quyển trước hoặc làm bài thi nhảy cóc ở khung phía trên.'}
             </div>
           )}
         </div>
@@ -252,28 +236,28 @@ export function RoadmapView({
           </p>
         </header>
 
-        <section className="paper-sheet stack-md" aria-label="Định mức quy chuẩn cấp độ">
+        <section className="paper-sheet stack-md" aria-label="Chuẩn tham chiếu kỳ thi JLPT và dung lượng ấn bản">
           <div className="row-between hairline-bottom">
             <div>
-              <span className="kicker">基準目標 · ĐỊNH MỨC QUY CHUẨN & TIẾN TRÌNH QUYỂN</span>
+              <span className="kicker">基準目標 · CHUẨN THAM CHIẾU KỲ THI JLPT QUỐC TẾ & TUYỂN TẬP HIỆN CÓ</span>
               <div className="text-sm font-semibold mt-xs">{benchmark.equivalentScope}</div>
             </div>
             <span className="mono-folio text-xs text-muted">
-              Đã đóng dấu: {stampedInVolume}/{lessons.length} chương · {totalCardsInVolume} mục thẻ
+              Trong quyển này: {lessons.length} chương · {totalCardsInVolume} mục thẻ cốt lõi (Đã đóng ấn: {stampedInVolume}/{lessons.length})
             </span>
           </div>
 
           <div className="exam-score-grid">
             <div className="exam-score-cell">
-              <span className="kicker">CHỮ CÁI / CHỮ HÁN CHUẨN</span>
+              <span className="kicker">MỐC THAM CHIẾU CHỮ HÁN JLPT</span>
               <span className="mono-folio font-semibold">{benchmark.targetKanji}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">TỪ VỰNG TÍCH LŨY CHUẨN</span>
+              <span className="kicker">MỐC THAM CHIẾU TỪ VỰNG JLPT</span>
               <span className="mono-folio font-semibold">{benchmark.targetVocab}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">NGỮ PHÁP QUY CHUẨN</span>
+              <span className="kicker">MỐC THAM CHIẾU NGỮ PHÁP JLPT</span>
               <span className="mono-folio font-semibold">{benchmark.targetGrammar}</span>
             </div>
           </div>

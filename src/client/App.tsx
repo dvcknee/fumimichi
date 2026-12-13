@@ -296,6 +296,7 @@ export function App() {
     commitProgress((prev) => ({
       ...prev,
       lastLessonId: lesson.id,
+      studyDays: recordStudyToday(prev.studyDays),
       updatedAt: new Date().toISOString(),
     }));
     navigate({
@@ -308,6 +309,7 @@ export function App() {
 
   function handleStartPlacement(test: PlacementTest) {
     setLastRoadmapLevel(test.level);
+    handleRecordStudyActivity();
     navigate({ view: 'placement', level: test.level });
   }
 
@@ -423,6 +425,10 @@ export function App() {
   }
 
   function handleRecordStudyActivity() {
+    const today = getTodayYmd();
+    if (latestProgressRef.current.studyDays.includes(today)) {
+      return;
+    }
     const nowIso = new Date().toISOString();
     commitProgress((prev) => ({
       ...prev,
@@ -822,7 +828,10 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
-            onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+            onOpenKanaChart={() => {
+              handleRecordStudyActivity();
+              navigate({ view: 'kana_chart' });
+            }}
           />
         ) : route.view === 'review' || route.view === 'topics' ? (
           <ReviewView
@@ -832,6 +841,7 @@ export function App() {
             initialTopicId={route.view === 'topics' ? route.topicId : null}
             onSelectTopicRoute={(topicId) => {
               if (topicId) {
+                handleRecordStudyActivity();
                 navigate({ view: 'topics', topicId }, true);
               } else if (route.view === 'topics') {
                 navigate({ view: 'review' }, true);
@@ -841,8 +851,14 @@ export function App() {
             onBookmarkCardsBatch={handleBookmarkCardsBatch}
             onAddCustomCards={handleAddCustomCards}
             onDeleteCard={handleDeleteCard}
-            onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
-            onOpenConjugation={() => navigate({ view: 'conjugation' })}
+            onOpenKanaChart={() => {
+              handleRecordStudyActivity();
+              navigate({ view: 'kana_chart' });
+            }}
+            onOpenConjugation={() => {
+              handleRecordStudyActivity();
+              navigate({ view: 'conjugation' });
+            }}
             onOpenNotebookKanji={() => {
               setNotebookTab('kanji');
               navigate({ view: 'notebook' });
@@ -859,6 +875,7 @@ export function App() {
             onOpenLessonById={(lessonId) => {
               if (lessonId.startsWith('topic:')) {
                 const topicId = lessonId.slice('topic:'.length);
+                handleRecordStudyActivity();
                 navigate({ view: 'topics', topicId });
                 return;
               }

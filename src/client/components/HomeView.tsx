@@ -31,19 +31,39 @@ const KANJI_VOLUMES: Record<LevelId, string> = {
   n1: '五',
 };
 
-function getRecent7Days(todayYmd: string): Array<{ ymd: string; label: string; jpDay: string }> {
+function getRecent7Days(
+  todayYmd: string
+): Array<{ ymd: string; label: string; dayNum: string; isToday: boolean }> {
   const base = new Date(`${todayYmd}T00:00:00.000Z`);
   const viDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  const jpDays = ['日', '月', '火', '水', '木', '金', '土'];
-  const list: Array<{ ymd: string; label: string; jpDay: string }> = [];
+  const list: Array<{ ymd: string; label: string; dayNum: string; isToday: boolean }> = [];
   for (let offset = -6; offset <= 0; offset++) {
     const d = new Date(base);
     d.setUTCDate(d.getUTCDate() + offset);
     const ymd = d.toISOString().slice(0, 10);
     const dow = d.getUTCDay();
-    list.push({ ymd, label: viDays[dow], jpDay: jpDays[dow] });
+    list.push({
+      ymd,
+      label: viDays[dow],
+      dayNum: ymd.slice(8, 10),
+      isToday: offset === 0,
+    });
   }
   return list;
+}
+
+const PLUM_NODE_X = [30, 90, 150, 210, 270, 330, 390] as const;
+const PLUM_NODE_Y = [34, 26, 32, 23, 30, 23, 27] as const;
+const PLUM_PETAL_ANGLES = [0, 72, 144, 216, 288] as const;
+
+function getPetalCoords(cx: number, cy: number, radius: number): Array<{ x: string; y: string }> {
+  return PLUM_PETAL_ANGLES.map((deg) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return {
+      x: (cx + Math.cos(rad) * radius).toFixed(1),
+      y: (cy + Math.sin(rad) * radius).toFixed(1),
+    };
+  });
 }
 
 export function HomeView({
@@ -271,23 +291,140 @@ export function HomeView({
           <div className="progress-band-aside">
             <div className="stack-sm">
               <div className="row-between">
-                <span className="kicker">ẤN ĐIỂM DANH 7 NGÀY (出席印)</span>
-                <span className="mono-folio text-xs">
-                  {streak} ngày liên tiếp
+                <span className="kicker">NHÁNH MAI 7 NGÀY (七日梅枝)</span>
+                <span className="mono-folio text-xs font-semibold">
+                  {recent7.filter((d) => activeDaySet.has(d.ymd)).length}/7 buổi · {streak} ngày liên tiếp
                 </span>
               </div>
-              <div className="attendance-strip">
-                {recent7.map((d) => {
-                  const done = activeDaySet.has(d.ymd);
-                  return (
-                    <div key={d.ymd} className="attendance-cell">
-                      <div>{d.label}</div>
-                      <div className={`attendance-mark ${done ? 'stamped' : ''}`}>
-                        {done ? '済' : d.jpDay}
+
+              <div className="plum-attendance-frame">
+                <svg
+                  className="plum-branch-svg"
+                  viewBox="0 0 420 56"
+                  role="img"
+                  aria-label={`Nhánh mai điểm danh 7 ngày gần nhất, đã học ${recent7.filter((d) => activeDaySet.has(d.ymd)).length} trên 7 ngày`}
+                >
+                  <path
+                    d="M 6 40 Q 18 37 30 34"
+                    className="plum-seg idle"
+                  />
+                  {recent7.slice(0, 6).map((d, i) => {
+                    const nextDay = recent7[i + 1];
+                    const connected = activeDaySet.has(d.ymd) && activeDaySet.has(nextDay.ymd);
+                    const x1 = PLUM_NODE_X[i];
+                    const y1 = PLUM_NODE_Y[i];
+                    const x2 = PLUM_NODE_X[i + 1];
+                    const y2 = PLUM_NODE_Y[i + 1];
+                    const mx = (x1 + x2) / 2;
+                    const my = (y1 + y2) / 2 + (i % 2 === 0 ? -5 : 5);
+                    return (
+                      <path
+                        key={d.ymd}
+                        d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
+                        className={`plum-seg ${connected ? 'active' : 'idle'}`}
+                      />
+                    );
+                  })}
+
+                  {recent7.map((d, idx) => {
+                    const done = activeDaySet.has(d.ymd);
+                    const cx = PLUM_NODE_X[idx];
+                    const cy = PLUM_NODE_Y[idx];
+
+                    if (d.isToday && done) {
+                      const petals = getPetalCoords(cx, cy, 7.2);
+                      return (
+                        <g key={d.ymd} className="plum-bloom-group">
+                          <circle cx={cx} cy={cy} r={16.5} className="plum-aura-today" />
+                          {petals.map((pt, pIdx) => (
+                            <circle
+                              key={pIdx}
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={5.1}
+                              className="plum-petal-today"
+                            />
+                          ))}
+                          <circle cx={cx} cy={cy} r={3.2} className="plum-center-today" />
+                        </g>
+                      );
+                    }
+
+                    if (d.isToday && !done) {
+                      return (
+                        <g key={d.ymd}>
+                          <circle cx={cx} cy={cy} r={11.5} className="plum-bud-ring" />
+                          <circle cx={cx} cy={cy} r={4.2} className="plum-bud-core" />
+                        </g>
+                      );
+                    }
+
+                    if (done) {
+                      const petals = getPetalCoords(cx, cy, 5.7);
+                      return (
+                        <g key={d.ymd} className="plum-bloom-group">
+                          {petals.map((pt, pIdx) => (
+                            <circle
+                              key={pIdx}
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={4.2}
+                              className="plum-petal-past"
+                            />
+                          ))}
+                          <circle cx={cx} cy={cy} r={2.5} className="plum-center-past" />
+                        </g>
+                      );
+                    }
+
+                    return (
+                      <circle
+                        key={d.ymd}
+                        cx={cx}
+                        cy={cy}
+                        r={2.9}
+                        className="plum-node-bare"
+                      />
+                    );
+                  })}
+                </svg>
+
+                <div className="plum-day-grid">
+                  {recent7.map((d) => {
+                    const done = activeDaySet.has(d.ymd);
+                    const cellState = d.isToday
+                      ? done
+                        ? 'today-done'
+                        : 'today-pending'
+                      : done
+                        ? 'past-done'
+                        : 'past-empty';
+                    return (
+                      <div key={d.ymd} className={`plum-day-col ${cellState}`}>
+                        <div className="plum-day-head">
+                          <span>{d.isToday ? 'H.nay' : d.label}</span>
+                          <span className="plum-day-num">{d.dayNum}</span>
+                        </div>
+                        <div className="plum-status-slot">
+                          {d.isToday && done ? (
+                            <span className="plum-tag today-done">Đã học</span>
+                          ) : d.isToday && !done ? (
+                            <button
+                              type="button"
+                              className="plum-tag today-pending"
+                              title="Mở bài đang kẹp dở để điểm danh hôm nay"
+                              onClick={() => onOpenLesson(resumeLesson, 'learn')}
+                            >
+                              Mở bài
+                            </button>
+                          ) : done ? (
+                            <span className="plum-tag past-done">Đã học</span>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

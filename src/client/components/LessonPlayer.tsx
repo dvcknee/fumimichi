@@ -227,11 +227,21 @@ export function LessonPlayer({
 
   function playFullDialogue() {
     if (!lesson?.listening) return;
-    const turns = lesson.listening.lines.map((l) => ({ text: l.plainJp, role: l.role }));
-    const res = speakDialogueTurns(turns, listenRate, {
-      onTurnStart: (idx) => setPlayingTurnIdx(idx),
-      onComplete: () => setPlayingTurnIdx(null),
-    });
+    const turns = lesson.listening.lines.map((l, idx) => ({
+      text: l.plainJp,
+      role: l.role,
+      audioUrl: `/audio/lessons/${lesson.id}-${idx}.mp3`,
+    }));
+    const res = speakDialogueTurns(
+      turns,
+      listenRate,
+      {
+        onTurnStart: (idx) => setPlayingTurnIdx(idx),
+        onComplete: () => setPlayingTurnIdx(null),
+        onVoiceMissing: () => setVoiceMissing(true),
+      },
+      { playChime: true }
+    );
     if (res === 'missing_voice') {
       setVoiceMissing(true);
     }
@@ -241,10 +251,22 @@ export function LessonPlayer({
     if (!lesson?.listening) return;
     const line = lesson.listening.lines[idx];
     if (!line) return;
-    const res = speakDialogueTurns([{ text: line.plainJp, role: line.role }], listenRate, {
-      onTurnStart: () => setPlayingTurnIdx(idx),
-      onComplete: () => setPlayingTurnIdx(null),
-    });
+    const res = speakDialogueTurns(
+      [
+        {
+          text: line.plainJp,
+          role: line.role,
+          audioUrl: `/audio/lessons/${lesson.id}-${idx}.mp3`,
+        },
+      ],
+      listenRate,
+      {
+        onTurnStart: () => setPlayingTurnIdx(idx),
+        onComplete: () => setPlayingTurnIdx(null),
+        onVoiceMissing: () => setVoiceMissing(true),
+      },
+      { playChime: false }
+    );
     if (res === 'missing_voice') {
       setVoiceMissing(true);
     }
@@ -1102,7 +1124,7 @@ export function LessonPlayer({
                 Bối cảnh: {lesson.listening.situationVi}
               </p>
               <div className="ruled-callout stack-sm">
-                <span className="kicker">課題 · CÂU HỎI ĐỊNH HƯỚNG TRƯỚC KHI NGHE (GIỌNG ĐỌC THIẾT BỊ JA-JP + KỊCH BẢN 台本)</span>
+                <span className="kicker">課題 · CÂU HỎI ĐỊNH HƯỚNG TRƯỚC KHI NGHE (BĂNG MP3 2 GIỌNG NAM - NỮ CHUẨN NHẬT + KỊCH BẢN 台本)</span>
                 <div className="font-semibold">{lesson.listening.questionPromptVi}</div>
               </div>
             </header>

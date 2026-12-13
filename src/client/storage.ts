@@ -388,6 +388,34 @@ export async function apiAdminDeleteUser(userId: string, confirmEmail: string): 
   }
 }
 
+export interface AdminCloudHealthReport {
+  ok: boolean;
+  checkedAt: string;
+  d1ReadWriteOk: boolean;
+  latencyMs: number;
+  counts: {
+    totalUsers: number;
+    progressRecords: number;
+    activeSessions: number;
+  };
+  latestSyncAt: string | null;
+  turnstileConfigured: boolean;
+}
+
+export async function apiAdminCheckCloudHealth(): Promise<AdminCloudHealthReport> {
+  const res = await fetch('/api/admin/health', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildAdminHeaders(true),
+    body: JSON.stringify({ probe: true }),
+  });
+  const data = (await res.json()) as AdminCloudHealthReport & { error?: string };
+  if (!res.ok || typeof data.d1ReadWriteOk !== 'boolean') {
+    throw new Error(data.error ?? 'Không thể kiểm tra sức khỏe Đám mây D1.');
+  }
+  return data;
+}
+
 function scoreJapaneseVoiceQuality(v: SpeechSynthesisVoice): number {
   let score = 0;
   const name = v.name.toLowerCase();
@@ -407,6 +435,46 @@ function scoreJapaneseVoiceQuality(v: SpeechSynthesisVoice): number {
   }
   if (name.includes('desktop') || name.includes('compact')) score -= 12;
   return score;
+}
+
+function detectVoiceGender(v: SpeechSynthesisVoice): 'female' | 'male' | 'unknown' {
+  const name = v.name.toLowerCase();
+  if (
+    name.includes('keita') ||
+    name.includes('ichiro') ||
+    name.includes('otoya') ||
+    name.includes('hattori') ||
+    name.includes('naoki') ||
+    /\bmale\b/.test(name)
+  ) {
+    return 'male';
+  }
+  if (
+    name.includes('nanami') ||
+    name.includes('haruka') ||
+    name.includes('ayumi') ||
+    name.includes('sayaka') ||
+    name.includes('kyoko') ||
+    name.includes('o-ren') ||
+    name.includes('female')
+  ) {
+    return 'female';
+  }
+  return 'unknown';
+}
+
+function pickRoleJapaneseVoice(
+  jaVoices: ReadonlyArray<SpeechSynthesisVoice>,
+  role: 'A' | 'B'
+): SpeechSynthesisVoice | undefined {
+  if (jaVoices.length === 0) return undefined;
+  const preferredGender = role === 'A' ? 'female' : 'male';
+  const matched = jaVoices.find((v) => detectVoiceGender(v) === preferredGender);
+  if (matched) return matched;
+  if (jaVoices.length >= 2) {
+    return role === 'A' ? jaVoices[0] : jaVoices[1];
+  }
+  return jaVoices[0];
 }
 
 function getRankedJapaneseVoices(synth: SpeechSynthesis): SpeechSynthesisVoice[] {
@@ -467,9 +535,29 @@ export function speakJapanese(text: string, audioUrl?: string, rate: number = 0.
 }
 
 let activeDialogueRunId = 0;
+let activeHtmlAudio: HTMLAudioElement | null = null;
+let activePauseTimer: number | null = null;
+
+function cleanupActiveHtmlAudio(): void {
+  if (!activeHtmlAudio) return;
+  try {
+    activeHtmlAudio.onended = null;
+    activeHtmlAudio.onerror = null;
+    activeHtmlAudio.pause();
+    activeHtmlAudio.currentTime = 0;
+  } catch {
+    // Ignore media cleanup errors
+  }
+  activeHtmlAudio = null;
+}
 
 export function stopJapaneseSpeech(): void {
   activeDialogueRunId += 1;
+  if (activePauseTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(activePauseTimer);
+    activePauseTimer = null;
+  }
+  cleanupActiveHtmlAudio();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -479,49 +567,130 @@ export function stopJapaneseSpeech(): void {
   }
 }
 
-export function speakDialogueTurns(
-  turns: ReadonlyArray<{ text: string; role: 'A' | 'B' }>,
-  rate: number,
-  callbacks: { onTurnStart: (idx: number) => void; onComplete: () => void }
-): SpeechOutcome {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return 'unsupported';
+function playJlptOpeningChime(runId: number, onDone: () => void): void {
+  if (typeof window === 'undefined') {
+    onDone();
+    return;
+  }
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) {
+    onDone();
+    return;
   }
   try {
-    const synth = window.speechSynthesis;
-    const allVoices = synth.getVoices();
-    const jaVoices = getRankedJapaneseVoices(synth);
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
 
-    if (allVoices.length > 0 && jaVoices.length === 0) {
+    const playTone = (freq: number, startOffset: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(0.001, now + startOffset);
+      gain.gain.linearRampToValueAtTime(0.07, now + startOffset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + duration);
+    };
+
+    // Classic two-tone JLPT listening bell: G5 -> E5
+    playTone(783.99, 0, 0.13);
+    playTone(659.25, 0.13, 0.22);
+
+    activePauseTimer = window.setTimeout(() => {
+      activePauseTimer = null;
+      void ctx.close().catch(() => {});
+      if (runId === activeDialogueRunId) {
+        onDone();
+      }
+    }, 410);
+  } catch {
+    onDone();
+  }
+}
+
+export interface DialogueTurnInput {
+  text: string;
+  role: 'A' | 'B';
+  audioUrl?: string;
+}
+
+export function speakDialogueTurns(
+  turns: ReadonlyArray<DialogueTurnInput>,
+  rate: number,
+  callbacks: {
+    onTurnStart: (idx: number) => void;
+    onComplete: () => void;
+    onVoiceMissing?: () => void;
+  },
+  options?: { playChime?: boolean }
+): SpeechOutcome {
+  if (typeof window === 'undefined') {
+    return 'unsupported';
+  }
+  const hasAnyAudioUrl = turns.some((t) => Boolean(t.audioUrl));
+  const hasSpeechSynth = 'speechSynthesis' in window;
+
+  if (!hasAnyAudioUrl && !hasSpeechSynth) {
+    return 'unsupported';
+  }
+
+  try {
+    const synth = hasSpeechSynth ? window.speechSynthesis : null;
+    const allVoices = synth ? synth.getVoices() : [];
+    const jaVoices = synth ? getRankedJapaneseVoices(synth) : [];
+
+    if (!hasAnyAudioUrl && allVoices.length > 0 && jaVoices.length === 0) {
       return 'missing_voice';
     }
 
-    activeDialogueRunId += 1;
+    stopJapaneseSpeech();
     const runId = activeDialogueRunId;
-    synth.cancel();
 
-    const speakAt = (idx: number) => {
+    const advanceAfterPause = (nextIdx: number) => {
       if (runId !== activeDialogueRunId) return;
-      if (idx >= turns.length) {
+      if (nextIdx >= turns.length) {
         callbacks.onComplete();
         return;
       }
-      const turn = turns[idx];
-      callbacks.onTurnStart(idx);
+      // Natural 680ms conversational pause (ma) between turns
+      activePauseTimer = window.setTimeout(() => {
+        activePauseTimer = null;
+        speakAt(nextIdx);
+      }, 680);
+    };
+
+    const speakViaTtsFallback = (idx: number, turn: DialogueTurnInput) => {
+      if (runId !== activeDialogueRunId) return;
+      if (!synth) {
+        callbacks.onVoiceMissing?.();
+        callbacks.onComplete();
+        return;
+      }
+      const currentAll = synth.getVoices();
+      const currentJa = getRankedJapaneseVoices(synth);
+      if (currentAll.length > 0 && currentJa.length === 0) {
+        callbacks.onVoiceMissing?.();
+        callbacks.onComplete();
+        return;
+      }
       const u = new SpeechSynthesisUtterance(turn.text);
       u.lang = 'ja-JP';
-      if (jaVoices.length >= 2) {
-        u.voice = turn.role === 'A' ? jaVoices[0] : jaVoices[1];
-      } else if (jaVoices.length === 1) {
-        u.voice = jaVoices[0];
-        u.pitch = turn.role === 'A' ? 1.06 : 0.88;
-      } else {
-        u.pitch = turn.role === 'A' ? 1.06 : 0.88;
+      const chosenVoice = pickRoleJapaneseVoice(currentJa, turn.role);
+      if (chosenVoice) {
+        u.voice = chosenVoice;
+      }
+      if (currentJa.length <= 1) {
+        u.pitch = turn.role === 'A' ? 1.08 : 0.86;
       }
       u.rate = rate;
       u.onend = () => {
         if (runId === activeDialogueRunId) {
-          window.setTimeout(() => speakAt(idx + 1), 260);
+          advanceAfterPause(idx + 1);
         }
       };
       u.onerror = () => {
@@ -532,7 +701,57 @@ export function speakDialogueTurns(
       synth.speak(u);
     };
 
-    speakAt(0);
+    const speakAt = (idx: number) => {
+      if (runId !== activeDialogueRunId) return;
+      if (idx >= turns.length) {
+        callbacks.onComplete();
+        return;
+      }
+      const turn = turns[idx];
+      callbacks.onTurnStart(idx);
+
+      if (turn.audioUrl && typeof Audio !== 'undefined') {
+        try {
+          cleanupActiveHtmlAudio();
+          const audio = new Audio(turn.audioUrl);
+          audio.preload = 'auto';
+          audio.defaultPlaybackRate = rate;
+          audio.playbackRate = rate;
+          activeHtmlAudio = audio;
+
+          let fellBack = false;
+          const fallbackOnce = () => {
+            if (fellBack || runId !== activeDialogueRunId) return;
+            fellBack = true;
+            cleanupActiveHtmlAudio();
+            speakViaTtsFallback(idx, turn);
+          };
+
+          audio.onended = () => {
+            if (runId !== activeDialogueRunId) return;
+            cleanupActiveHtmlAudio();
+            advanceAfterPause(idx + 1);
+          };
+          audio.onerror = fallbackOnce;
+
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(fallbackOnce);
+          }
+          return;
+        } catch {
+          cleanupActiveHtmlAudio();
+        }
+      }
+
+      speakViaTtsFallback(idx, turn);
+    };
+
+    if (options?.playChime) {
+      playJlptOpeningChime(runId, () => speakAt(0));
+    } else {
+      speakAt(0);
+    }
     return 'played';
   } catch {
     return 'unsupported';

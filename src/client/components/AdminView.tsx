@@ -3,6 +3,7 @@ import { LEVEL_METAS } from '../../content/index';
 import type { AdminDashboardReport, AdminReaderSummary } from '../../domain/admin_stats';
 import type { LevelId } from '../../domain/types';
 import {
+  apiAdminCheckCloudHealth,
   apiAdminDeleteUser,
   apiAdminResetPassword,
   apiAdminRevokeSessions,
@@ -11,6 +12,7 @@ import {
   apiSetupAdminPin,
   loadSessionAdminPin,
   saveSessionAdminPin,
+  type AdminCloudHealthReport,
   type AuthUser,
 } from '../storage';
 
@@ -60,6 +62,9 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
   const [actionFeedback, setActionFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
+  const [healthReport, setHealthReport] = useState<AdminCloudHealthReport | null>(null);
+  const [healthBusy, setHealthBusy] = useState<boolean>(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   const isAdmin = user?.role === 'admin';
 
@@ -185,8 +190,23 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
     saveSessionAdminPin(null);
     setPinVerified(false);
     setReport(null);
+    setHealthReport(null);
+    setHealthError(null);
     setSelectedReaderId(null);
     setShowPinRotateForm(false);
+  }
+
+  async function handleCheckCloudHealth() {
+    setHealthBusy(true);
+    setHealthError(null);
+    try {
+      const probe = await apiAdminCheckCloudHealth();
+      setHealthReport(probe);
+    } catch (err) {
+      setHealthError(err instanceof Error ? err.message : 'Kiểm tra kết nối Đám mây D1 chưa thành công.');
+    } finally {
+      setHealthBusy(false);
+    }
   }
 
   const filteredReaders = useMemo<AdminReaderSummary[]>(() => {
@@ -479,6 +499,14 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
           <div className="row-wrap">
             <button
               type="button"
+              className="btn btn-soft btn-sm"
+              disabled={healthBusy}
+              onClick={() => void handleCheckCloudHealth()}
+            >
+              {healthBusy ? 'Đang dò D1...' : 'Kiểm tra Đám mây D1'}
+            </button>
+            <button
+              type="button"
               className="btn btn-sm"
               disabled={loading}
               onClick={() => void reloadDashboard()}
@@ -500,6 +528,52 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
             </button>
           </div>
         </header>
+
+        {healthError && (
+          <div className="ruled-callout text-danger text-sm" role="alert">
+            {healthError}
+          </div>
+        )}
+
+        {healthReport && (
+          <section className="ruled-callout stack-sm" aria-label="Kết quả chẩn đoán Đám mây D1 và Đồng bộ">
+            <div className="row-between">
+              <span className="kicker">クラウド診断 · TRẠNG THÁI ĐÁM MÂY D1 SQLITE & ĐỒNG BỘ TIẾN ĐỘ</span>
+              <button
+                type="button"
+                className="link-action text-xs"
+                onClick={() => setHealthReport(null)}
+              >
+                Đóng bảng chẩn đoán
+              </button>
+            </div>
+            <div className="row-wrap text-sm">
+              <strong className={healthReport.d1ReadWriteOk ? 'text-success' : 'text-danger'}>
+                {healthReport.d1ReadWriteOk
+                  ? 'Đọc / Ghi D1 SQLite: Thông suốt (2 chiều)'
+                  : 'Đọc / Ghi D1 SQLite: Có lỗi đối chiếu'}
+              </strong>
+              <span className="mono-folio text-muted">
+                · Độ trễ vòng lặp: {healthReport.latencyMs} ms
+              </span>
+              <span className="text-muted">
+                · Kiểm tra lúc {formatDateVi(healthReport.checkedAt)}
+              </span>
+            </div>
+            <div className="row-wrap text-xs text-muted">
+              <span>Tổng hồ sơ lưu trữ: <strong>{healthReport.counts.totalUsers}</strong></span>
+              <span>· Bản ghi tiến độ đồng bộ: <strong>{healthReport.counts.progressRecords}</strong></span>
+              <span>· Phiên đăng nhập còn hạn: <strong>{healthReport.counts.activeSessions}</strong></span>
+              <span>· Lần đồng bộ gần nhất: <strong>{formatDateVi(healthReport.latestSyncAt)}</strong></span>
+              <span>
+                · Khiên chống bot Turnstile:{' '}
+                <strong className={healthReport.turnstileConfigured ? 'text-success' : 'text-muted'}>
+                  {healthReport.turnstileConfigured ? 'Đang kích hoạt' : 'Chế độ cục bộ'}
+                </strong>
+              </span>
+            </div>
+          </section>
+        )}
 
         {showPinRotateForm && (
           <form className="ruled-callout stack-md" onSubmit={handleInitialOrRotatePin}>

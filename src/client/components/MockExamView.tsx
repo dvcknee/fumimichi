@@ -171,18 +171,29 @@ export function MockExamView({
   }
 
   function playListeningQuestion(q: MockExamQuestion, rateOverride?: 0.8 | 1.0) {
-    const turns =
+    const rawTurns =
       q.audioTurns && q.audioTurns.length > 0
         ? q.audioTurns.map((t) => ({ text: t.text, role: t.role }))
         : q.audioScriptJp
           ? [{ text: q.audioScriptJp, role: q.audioRole ?? 'A' }]
           : [];
-    if (turns.length === 0) return;
+    if (rawTurns.length === 0) return;
 
-    const res = speakDialogueTurns(turns, rateOverride ?? listenRate, {
-      onTurnStart: () => setAudioPlaying(true),
-      onComplete: () => setAudioPlaying(false),
-    });
+    const turns = rawTurns.map((t, idx) => ({
+      ...t,
+      audioUrl: `/audio/exams/${q.id}-${idx}.mp3`,
+    }));
+
+    const res = speakDialogueTurns(
+      turns,
+      rateOverride ?? listenRate,
+      {
+        onTurnStart: () => setAudioPlaying(true),
+        onComplete: () => setAudioPlaying(false),
+        onVoiceMissing: () => setVoiceMissing(true),
+      },
+      { playChime: true }
+    );
     if (res === 'missing_voice') {
       setVoiceMissing(true);
     }
@@ -416,7 +427,7 @@ export function MockExamView({
                   <div className="row-between">
                     <div className="stack-sm">
                       <span className="kicker">
-                        音声問題 · BĂNG NGHE HIỂU (GIỌNG ĐỌC JA-JP TRÊN THIẾT BỊ · {currentQ.audioTurns && currentQ.audioTurns.length > 1 ? `${currentQ.audioTurns.length} lượt thoại` : 'Ẩn kịch bản khi thi'})
+                        音声問題 · BĂNG NGHE HIỂU (MP3 2 GIỌNG NAM - NỮ CHUẨN NHẬT · {currentQ.audioTurns && currentQ.audioTurns.length > 1 ? `${currentQ.audioTurns.length} lượt thoại` : 'Ẩn kịch bản khi thi'})
                       </span>
                       <div className="text-sm text-muted">
                         Bấm nút phát băng để nghe tình huống tiếng Nhật trước khi chọn đáp án.

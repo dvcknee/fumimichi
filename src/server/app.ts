@@ -125,7 +125,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
 
 class PayloadTooLargeError extends Error {
@@ -1358,6 +1358,98 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       pageSize: Number.isFinite(pageSize) ? pageSize : 50,
     });
     return c.json({ ...report, auditLogs });
+  });
+
+  app.post('/api/admin/health', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const clientIp = getClientIp(c.req.raw);
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!adminUser) {
+      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    }
+    if (adminUser.role !== 'admin') {
+      return c.json({ error: 'Tài khoản này không có quyền chẩn đoán máy chủ.' }, 403);
+    }
+
+    const pinGate = await verifyAdminStepUpGate(
+      c.env.DB,
+      adminUser,
+      clientIp,
+      c.req.header(ADMIN_PIN_HEADER),
+      nowMs
+    );
+    if (!pinGate.allowed) {
+      if (pinGate.retryAfterSec) {
+        c.header('Retry-After', String(pinGate.retryAfterSec));
+      }
+      return c.json({ error: pinGate.error, code: pinGate.code }, pinGate.status);
+    }
+
+    const probeLimit = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `admin_health:${adminUser.id}`,
+      20,
+      60 * 1000,
+      nowMs
+    );
+    if (!probeLimit.allowed) {
+      c.header('Retry-After', String(probeLimit.retryAfterSec));
+      return c.json({ error: 'Tần suất kiểm tra kết nối quá nhanh. Vui lòng chờ ít giây.' }, 429);
+    }
+
+    const probeStartMs = Date.now();
+    const probeToken = `ok_${crypto.randomUUID().slice(0, 12)}`;
+    const probeKey = `health_probe:${adminUser.id}`;
+
+    await c.env.DB.execute(
+      `INSERT INTO rate_limits (bucket_key, hit_count, reset_at)
+       VALUES (?, 1, ?)
+       ON CONFLICT(bucket_key) DO UPDATE SET
+         hit_count = 1,
+         reset_at = excluded.reset_at`,
+      [probeKey, probeToken]
+    );
+
+    const verifyRow = await c.env.DB.queryFirst<{ reset_at: string }>(
+      'SELECT reset_at FROM rate_limits WHERE bucket_key = ?',
+      [probeKey]
+    );
+
+    await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [probeKey]);
+
+    const statsRow = await c.env.DB.queryFirst<{
+      total_users: number;
+      progress_records: number;
+      active_sessions: number;
+      latest_sync_at: string | null;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM users) AS total_users,
+         (SELECT COUNT(*) FROM user_progress) AS progress_records,
+         (SELECT COUNT(*) FROM sessions WHERE expires_at > ?) AS active_sessions,
+         (SELECT MAX(updated_at) FROM user_progress) AS latest_sync_at`,
+      [nowIso]
+    );
+
+    const latencyMs = Math.max(1, Date.now() - probeStartMs);
+    const d1ReadWriteOk = verifyRow?.reset_at === probeToken;
+
+    return c.json({
+      ok: d1ReadWriteOk,
+      checkedAt: nowIso,
+      d1ReadWriteOk,
+      latencyMs,
+      counts: {
+        totalUsers: Number(statsRow?.total_users ?? 0),
+        progressRecords: Number(statsRow?.progress_records ?? 0),
+        activeSessions: Number(statsRow?.active_sessions ?? 0),
+      },
+      latestSyncAt: statsRow?.latest_sync_at ?? null,
+      turnstileConfigured: Boolean(c.env.TURNSTILE_SECRET && c.env.TURNSTILE_SITEKEY),
+    });
   });
 
   app.post('/api/admin/users/:userId/reset-password', async (c) => {

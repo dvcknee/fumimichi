@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   getUnitsForLevel,
@@ -9,6 +11,7 @@ import {
   loadCourseDictionary,
   loadCourseGrammarIndex,
   loadCourseKanjiIndex,
+  loadMockExamBankByLevel,
   loadThematicVocabPacks,
   SYLLABUS_UNITS,
 } from '../src/content/index';
@@ -180,5 +183,67 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     const result = validateCurriculumBundle(brokenBundle);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.includes('Unsafe or unbalanced ruby HTML'))).toBe(true);
+  });
+
+  it('verifies every listening turn across 6 volumes and 5 JLPT mock exam banks has a non-empty MP3 clip and all 15 WOFF2 fonts exist', async () => {
+    const publicDir = path.resolve(__dirname, '..', 'public');
+    const bundle = await loadAllVolumesBundle();
+
+    let lessonAudioCount = 0;
+    for (const lesson of bundle.lessons) {
+      if (!lesson.listening) continue;
+      lesson.listening.lines.forEach((_, idx) => {
+        const mp3Path = path.join(publicDir, 'audio', 'lessons', `${lesson.id}-${idx}.mp3`);
+        expect(fs.existsSync(mp3Path)).toBe(true);
+        expect(fs.statSync(mp3Path).size).toBeGreaterThan(2000);
+        lessonAudioCount += 1;
+      });
+    }
+    expect(lessonAudioCount).toBe(28);
+
+    let examAudioCount = 0;
+    for (const lvl of ['n5', 'n4', 'n3', 'n2', 'n1'] as const) {
+      const bank = await loadMockExamBankByLevel(lvl);
+      for (const q of bank.questions) {
+        if (q.section !== 'listening') continue;
+        const turnCount =
+          q.audioTurns && q.audioTurns.length > 0
+            ? q.audioTurns.length
+            : q.audioScriptJp
+              ? 1
+              : 0;
+        expect(turnCount).toBeGreaterThan(0);
+        for (let idx = 0; idx < turnCount; idx++) {
+          const mp3Path = path.join(publicDir, 'audio', 'exams', `${q.id}-${idx}.mp3`);
+          expect(fs.existsSync(mp3Path)).toBe(true);
+          expect(fs.statSync(mp3Path).size).toBeGreaterThan(2000);
+          examAudioCount += 1;
+        }
+      }
+    }
+    expect(examAudioCount).toBe(94);
+
+    const fontFiles = [
+      'be-vietnam-pro-400-vietnamese.woff2',
+      'be-vietnam-pro-400-latin-ext.woff2',
+      'be-vietnam-pro-400-latin.woff2',
+      'be-vietnam-pro-600-vietnamese.woff2',
+      'be-vietnam-pro-600-latin-ext.woff2',
+      'be-vietnam-pro-600-latin.woff2',
+      'be-vietnam-pro-700-vietnamese.woff2',
+      'be-vietnam-pro-700-latin-ext.woff2',
+      'be-vietnam-pro-700-latin.woff2',
+      'jetbrains-mono-400-vietnamese.woff2',
+      'jetbrains-mono-400-latin-ext.woff2',
+      'jetbrains-mono-400-latin.woff2',
+      'jetbrains-mono-600-vietnamese.woff2',
+      'jetbrains-mono-600-latin-ext.woff2',
+      'jetbrains-mono-600-latin.woff2',
+    ];
+    for (const f of fontFiles) {
+      const fp = path.join(publicDir, 'fonts', f);
+      expect(fs.existsSync(fp)).toBe(true);
+      expect(fs.statSync(fp).size).toBeGreaterThan(1000);
+    }
   });
 });

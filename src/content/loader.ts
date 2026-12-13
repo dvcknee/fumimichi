@@ -249,10 +249,29 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v4.6';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v4.7';
     const cache = await window.caches.open(targetCacheName);
 
-    const urlsToWarm = new Set<string>(['/', '/favicon.svg', '/site.webmanifest']);
+    const urlsToWarm = new Set<string>([
+      '/',
+      '/favicon.svg',
+      '/site.webmanifest',
+      '/fonts/be-vietnam-pro-400-vietnamese.woff2',
+      '/fonts/be-vietnam-pro-400-latin-ext.woff2',
+      '/fonts/be-vietnam-pro-400-latin.woff2',
+      '/fonts/be-vietnam-pro-600-vietnamese.woff2',
+      '/fonts/be-vietnam-pro-600-latin-ext.woff2',
+      '/fonts/be-vietnam-pro-600-latin.woff2',
+      '/fonts/be-vietnam-pro-700-vietnamese.woff2',
+      '/fonts/be-vietnam-pro-700-latin-ext.woff2',
+      '/fonts/be-vietnam-pro-700-latin.woff2',
+      '/fonts/jetbrains-mono-400-vietnamese.woff2',
+      '/fonts/jetbrains-mono-400-latin-ext.woff2',
+      '/fonts/jetbrains-mono-400-latin.woff2',
+      '/fonts/jetbrains-mono-600-vietnamese.woff2',
+      '/fonts/jetbrains-mono-600-latin-ext.woff2',
+      '/fonts/jetbrains-mono-600-latin.woff2',
+    ]);
     document
       .querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel="stylesheet"][href]')
       .forEach((el) => {

@@ -496,6 +496,49 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     );
     expect(unlockedDash.status).toBe(200);
 
+    // 5b. Cloud D1 health probe rejects missing PIN (403) and succeeds with valid PIN (200)
+    const unpinnedHealth = await app.request(
+      'http://localhost/api/admin/health',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: rotatedAdminCookie,
+        },
+        body: JSON.stringify({ probe: true }),
+      },
+      env
+    );
+    expect(unpinnedHealth.status).toBe(403);
+
+    const validHealth = await app.request(
+      'http://localhost/api/admin/health',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: rotatedAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
+        },
+        body: JSON.stringify({ probe: true }),
+      },
+      { ...env, TURNSTILE_SECRET: 'ts-secret', TURNSTILE_SITEKEY: 'ts-sitekey' }
+    );
+    expect(validHealth.status).toBe(200);
+    const healthBody = (await validHealth.json()) as {
+      ok: boolean;
+      d1ReadWriteOk: boolean;
+      latencyMs: number;
+      counts: { totalUsers: number; progressRecords: number; activeSessions: number };
+      turnstileConfigured: boolean;
+    };
+    expect(healthBody.ok).toBe(true);
+    expect(healthBody.d1ReadWriteOk).toBe(true);
+    expect(healthBody.latencyMs).toBeGreaterThanOrEqual(1);
+    expect(healthBody.counts.totalUsers).toBe(1);
+    expect(healthBody.counts.activeSessions).toBe(1);
+    expect(healthBody.turnstileConfigured).toBe(true);
+
     // 6. Brute-forcing 5 wrong PINs locks out 2nd-factor verification on 6th attempt -> 429
     for (let i = 1; i <= 5; i++) {
       const badPin = await app.request(

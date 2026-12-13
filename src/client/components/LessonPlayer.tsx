@@ -937,6 +937,61 @@ export function LessonPlayer({
               </div>
             </section>
 
+            {lesson.grammar.patternCatalog && lesson.grammar.patternCatalog.length > 0 && (
+              <section className="stack-md">
+                <h2 className="title-item">
+                  三、 文法項目一覧 · Danh mục đầy đủ {lesson.grammar.patternCatalog.length} mẫu câu chuẩn JLPT trong chương
+                </h2>
+                <div className="toc-list">
+                  {lesson.grammar.patternCatalog.map((pat, pIdx) => {
+                    const patCardId = `grammar-${lesson.level}-${pat.id}`;
+                    const patSaved = Boolean(progress.srsDeck[patCardId]);
+                    return (
+                      <div key={pat.id} className="ruled-list-row stack-xs">
+                        <div className="row-between">
+                          <div className="row-wrap">
+                            <span className="mono-folio kicker">
+                              {String(pIdx + 1).padStart(2, '0')}
+                            </span>
+                            <strong className="jp-sans">{pat.patternJp}</strong>
+                            <span className="sino-tag">{pat.connection}</span>
+                          </div>
+                          <div className="row-wrap">
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => playAudio(pat.examplePlain)}
+                            >
+                              <IconVolume size={13} /> Nghe
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${patSaved ? 'btn-soft' : ''}`}
+                              onClick={() =>
+                                onBookmarkCard(patCardId, {
+                                  headword: pat.patternJp.slice(0, 115),
+                                  reading: pat.connection.slice(0, 150),
+                                  meaningVi: pat.meaningVi.slice(0, 290),
+                                  examplePlain: `${pat.examplePlain} (${pat.exampleVi})`.slice(0, 390),
+                                })
+                              }
+                            >
+                              {patSaved ? 'Đã kẹp SRS' : '+ Kẹp mẫu'}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="font-semibold text-sm">{pat.meaningVi}</div>
+                        <div className="jp-serif jp-ruby text-sm">
+                          <RubyText markup={pat.exampleRubyHtml} knownBases={knownBases} />
+                        </div>
+                        <div className="text-xs text-muted">{pat.exampleVi}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {lesson.grammar.nuanceComparisons && lesson.grammar.nuanceComparisons.length > 0 && (
               <section className="stack-md">
                 <h2 className="title-item">四、 類義表現の使い分け · Phân biệt chuyên sâu các mẫu dễ nhầm</h2>

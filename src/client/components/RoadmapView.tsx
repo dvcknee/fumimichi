@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
+  LEVEL_ACTUAL_STATS,
   LEVEL_BENCHMARKS,
   LEVEL_CURRICULUM_GUIDES,
   LEVEL_METAS,
+  loadUnitVocabSetsByLevel,
   PLACEMENT_TESTS,
 } from '../../content/index';
 import { isLessonUnlocked, isLevelUnlockedForViewer } from '../../domain/progress';
@@ -13,6 +15,7 @@ import type {
   LessonOutline,
   LevelId,
   PlacementTest,
+  UnitVocabSet,
   UserProgressState,
 } from '../../domain/types';
 import { HankoSeal, IconLock } from './Icons';
@@ -26,6 +29,7 @@ interface RoadmapViewProps {
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
+  onOpenVocabSet?: (setId: string) => void;
   onOpenKanaChart: () => void;
 }
 
@@ -102,11 +106,26 @@ export function RoadmapView({
   onSelectLevel,
   onOpenLesson,
   onStartPlacement,
+  onOpenVocabSet,
   onOpenKanaChart,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
   const benchmark = LEVEL_BENCHMARKS[selectedLevel];
+  const actualStats = LEVEL_ACTUAL_STATS[selectedLevel];
   const guide = LEVEL_CURRICULUM_GUIDES[selectedLevel];
+  const [levelVocabSets, setLevelVocabSets] = useState<readonly UnitVocabSet[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadUnitVocabSetsByLevel(selectedLevel).then((sets) => {
+      if (!cancelled) {
+        setLevelVocabSets(sets);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedLevel]);
 
   const units = useMemo(() => getUnitsForLevel(selectedLevel), [selectedLevel]);
   const lessons = useMemo(
@@ -144,7 +163,6 @@ export function RoadmapView({
   const stampedInVolume = lessons.filter(
     (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
   ).length;
-  const totalCardsInVolume = lessons.reduce((acc, l) => acc + l.cardCount, 0);
 
   const activeUnitGroups = units
     .map((unit) => ({
@@ -331,31 +349,47 @@ export function RoadmapView({
 
         <section className="paper-sheet stack-md" aria-label="Chuẩn tham chiếu kỳ thi JLPT và dung lượng ấn bản">
           <div className="row-between hairline-bottom">
-            <div>
-              <span className="kicker">基準目標 · CHUẨN THAM CHIẾU KỲ THI JLPT QUỐC TẾ & TUYỂN TẬP HIỆN CÓ</span>
-              <div className="text-sm font-semibold mt-xs">{benchmark.equivalentScope}</div>
+            <div className="stack-xs">
+              <span className="kicker">基準目標 · ĐỐI CHIẾU SỐ LƯỢNG THỰC CÓ TRÊN WEB & ĐỊNH MỨC THI JLPT</span>
+              <div className="text-sm font-semibold">{benchmark.equivalentScope}</div>
             </div>
             <span className="mono-folio text-xs text-muted">
-              Trong quyển này: {lessons.length} chương · {totalCardsInVolume} mục thẻ cốt lõi (Đã đóng ấn: {stampedInVolume}/{lessons.length})
+              {lessons.length} chương dẫn dắt
+              {actualStats.vocabSetCount > 0 ? ` · ${actualStats.vocabSetCount} bộ từ mở rộng` : ''}
+              {` · Đã đóng ấn: ${stampedInVolume}/${lessons.length}`}
             </span>
           </div>
 
           <div className="exam-score-grid">
             <div className="exam-score-cell">
-              <span className="kicker">MỐC THAM CHIẾU CHỮ HÁN JLPT</span>
-              <span className="mono-folio font-semibold">{benchmark.targetKanji}</span>
+              <span className="kicker">
+                {selectedLevel === 'kana' ? 'MẶT CHỮ KANA & BIẾN ÂM' : 'CHỮ HÁN (THỰC CÓ / MỐC JLPT)'}
+              </span>
+              <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
+                Hiện có: {actualStats.kanjiCount} {selectedLevel === 'kana' ? 'âm Kana' : 'chữ Hán'}
+              </span>
+              <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetKanji}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">MỐC THAM CHIẾU TỪ VỰNG JLPT</span>
-              <span className="mono-folio font-semibold">{benchmark.targetVocab}</span>
+              <span className="kicker">TỪ VỰNG (THỰC CÓ / MỐC JLPT)</span>
+              <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
+                Hiện có: {actualStats.vocabCount} mục từ
+              </span>
+              <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetVocab}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">MỐC THAM CHIẾU NGỮ PHÁP JLPT</span>
-              <span className="mono-folio font-semibold">{benchmark.targetGrammar}</span>
+              <span className="kicker">NGỮ PHÁP (THỰC CÓ / MỐC JLPT)</span>
+              <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
+                Hiện có: {actualStats.grammarPatternCount}{' '}
+                {selectedLevel === 'kana' ? 'quy tắc phách' : 'mẫu câu'}
+              </span>
+              <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetGrammar}</span>
             </div>
           </div>
 
-          <div className="text-muted text-xs">{benchmark.rolloutNote}</div>
+          <div className={`text-xs ${actualStats.meetsFullBenchmark ? 'text-success font-semibold' : 'text-muted'}`}>
+            {benchmark.rolloutNote}
+          </div>
         </section>
 
         <section className="blueprint-accordion" aria-label="Bản đồ phân bổ kiến thức và chiến lược học thuật của cấp độ">
@@ -536,6 +570,52 @@ export function RoadmapView({
                       <div className="toc-compact-list">
                         {unitLessons.map((lesson) => renderCompactLessonItem(lesson))}
                       </div>
+                      {(() => {
+                        const setsForUnit = levelVocabSets.filter((s) => s.unitId === unit.id);
+                        if (setsForUnit.length === 0) return null;
+                        const totalWordsInUnitSets = setsForUnit.reduce(
+                          (sum, s) => sum + s.cards.length,
+                          0
+                        );
+                        return (
+                          <div className="unit-sets-drawer stack-sm">
+                            <div className="row-between">
+                              <span className="kicker">
+                                語彙・漢字集 · SỔ TỪ VỰNG & CHỮ HÁN ĐẦY ĐỦ CỦA CHẶNG {unit.unitNumber} ({setsForUnit.length} BỘ · {totalWordsInUnitSets} TỪ)
+                              </span>
+                              <span className="text-xs text-muted">
+                                Luyện theo từng bộ nhỏ 25 từ · Liên thông Sổ ôn SRS
+                              </span>
+                            </div>
+                            <div className="unit-sets-grid">
+                              {setsForUnit.map((vset) => {
+                                const savedCount = vset.cards.filter((c) =>
+                                  Boolean(progress.srsDeck[c.id])
+                                ).length;
+                                return (
+                                  <button
+                                    key={vset.id}
+                                    type="button"
+                                    className="unit-set-card"
+                                    onClick={() => onOpenVocabSet?.(vset.id)}
+                                  >
+                                    <div className="stack-xs">
+                                      <span className="kicker">{vset.titleJp}</span>
+                                      <strong className="text-sm">{vset.titleVi}</strong>
+                                    </div>
+                                    <div className="row-between pt-xs">
+                                      <span className="mono-folio text-xs text-muted">
+                                        SRS: {savedCount}/{vset.cards.length}
+                                      </span>
+                                      <span className="blueprint-toggle-action">Mở bộ từ →</span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </section>

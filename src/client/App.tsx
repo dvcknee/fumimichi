@@ -828,6 +828,10 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
+            onOpenVocabSet={(setId) => {
+              handleRecordStudyActivity();
+              navigate({ view: 'topics', topicId: setId });
+            }}
             onOpenKanaChart={() => {
               handleRecordStudyActivity();
               navigate({ view: 'kana_chart' });
@@ -839,6 +843,7 @@ export function App() {
             adminUnlockAll={adminUnlockAll}
             initialZone={route.view === 'topics' ? 'topics' : 'srs'}
             initialTopicId={route.view === 'topics' ? route.topicId : null}
+            onBackToRoadmapLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onSelectTopicRoute={(topicId) => {
               if (topicId) {
                 handleRecordStudyActivity();
@@ -877,6 +882,12 @@ export function App() {
                 const topicId = lessonId.slice('topic:'.length);
                 handleRecordStudyActivity();
                 navigate({ view: 'topics', topicId });
+                return;
+              }
+              if (lessonId.startsWith('set:')) {
+                const setId = lessonId.slice('set:'.length);
+                handleRecordStudyActivity();
+                navigate({ view: 'topics', topicId: setId });
                 return;
               }
               const outline = getLessonOutlineById(lessonId);

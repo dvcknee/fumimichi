@@ -111,7 +111,7 @@ export function NotebookView({
   }, []);
 
   function checkChapterUnlocked(lessonId: string): boolean {
-    if (lessonId.startsWith('topic:')) return true;
+    if (lessonId.startsWith('topic:') || lessonId.startsWith('set:')) return true;
     const outline = LESSON_OUTLINES.find((l) => l.id === lessonId);
     if (!outline) return false;
     const list = lessonsByLevel.get(outline.level) ?? [];
@@ -151,6 +151,10 @@ export function NotebookView({
       }
       if (!q) return true;
       const joinedStructures = entry.grammar.structure.join(' ').toLowerCase();
+      const joinedCatalog = (entry.grammar.patternCatalog ?? [])
+        .map((p) => `${p.patternJp} ${p.meaningVi} ${p.examplePlain} ${p.exampleVi}`)
+        .join(' ')
+        .toLowerCase();
       const joinedExamples = entry.grammar.examples
         .map((ex) => `${ex.plainJp} ${ex.vi}`)
         .join(' ')
@@ -161,7 +165,12 @@ export function NotebookView({
         entry.grammar.coreMeaning.toLowerCase().includes(q) ||
         stripViAccents(entry.grammar.coreMeaning).includes(qPlain) ||
         joinedStructures.includes(q) ||
-        (hiraQ.length > 0 && (entry.title.includes(hiraQ) || joinedStructures.includes(hiraQ))) ||
+        joinedCatalog.includes(q) ||
+        stripViAccents(joinedCatalog).includes(qPlain) ||
+        (hiraQ.length > 0 &&
+          (entry.title.includes(hiraQ) ||
+            joinedStructures.includes(hiraQ) ||
+            joinedCatalog.includes(hiraQ))) ||
         joinedExamples.includes(q) ||
         stripViAccents(joinedExamples).includes(qPlain)
       );
@@ -247,7 +256,7 @@ export function NotebookView({
             Sổ tay Từ vựng, Hệ thống Ngữ pháp, 269 Chữ Hán & Bản thảo cá nhân
           </h1>
           <p className="text-muted prose-measure text-sm">
-            Tra cứu tức thời toàn bộ từ vựng kèm trọng âm, các chuyên đề ngữ pháp từ N5 đến N1, bảng chiết tự 269 chữ Hán tích hợp đồ họa nét viết KanjiVG và sổ ghi chép riêng của bạn.
+            Tra cứu tức thời toàn bộ từ vựng kèm trọng âm, các chuyên đề ngữ pháp từ N5 đến N1, bảng chiết tự {allKanji.length || 319} chữ Hán tích hợp đồ họa nét viết KanjiVG và sổ ghi chép riêng của bạn.
           </p>
 
           <div className="volume-strip" role="tablist" aria-label="Chọn ngăn tra cứu trong Sổ tay">
@@ -586,6 +595,33 @@ export function NotebookView({
                           ))}
                         </div>
 
+                        {entry.grammar.patternCatalog && entry.grammar.patternCatalog.length > 0 && (
+                          <div className="ruled-callout stack-xs">
+                            <span className="kicker">
+                              文法項目一覧 · DANH MỤC ĐẦY ĐỦ {entry.grammar.patternCatalog.length} MẪU CÂU CHUẨN JLPT
+                            </span>
+                            {entry.grammar.patternCatalog.map((pat, pIdx) => (
+                              <div key={pat.id} className="stack-xs pt-xs">
+                                <div className="row-between">
+                                  <strong className="text-xs jp-sans">
+                                    {String(pIdx + 1).padStart(2, '0')}. {pat.patternJp} ({pat.meaningVi})
+                                  </strong>
+                                  <button
+                                    type="button"
+                                    className="link-action text-xs"
+                                    onClick={() => playAudio(pat.examplePlain)}
+                                  >
+                                    Nghe ví dụ
+                                  </button>
+                                </div>
+                                <div className="text-xs jp-serif">
+                                  {pat.examplePlain} ({pat.exampleVi})
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {entry.grammar.nuanceComparisons && entry.grammar.nuanceComparisons.length > 0 && (
                           <div className="ruled-callout stack-xs">
                             <span className="kicker">使い分け · PHÂN BIỆT MẪU ĐỒNG NGHĨA DỄ NHẦM</span>
@@ -656,7 +692,7 @@ export function NotebookView({
                         setLevelFilter('ALL');
                       }}
                     >
-                      Xóa từ khóa & xem toàn bộ 269 chữ Hán
+                      Xóa từ khóa & xem toàn bộ {allKanji.length} chữ Hán
                     </button>
                   </div>
                 )}

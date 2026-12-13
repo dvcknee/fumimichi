@@ -3,6 +3,7 @@ import {
   LESSON_OUTLINES,
   LEVEL_METAS,
   loadAllStudyCardsWithMeta,
+  loadAllUnitVocabSets,
   loadThematicVocabPacks,
   type IndexedStudyCard,
   type ThematicVocabPack,
@@ -15,9 +16,18 @@ import {
 import { isLevelUnlockedForViewer, parseBulkCustomCards } from '../../domain/progress';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
 import { getDueSrsCards, isSrsLeech, scheduleSrsReview, type SrsReviewGrade } from '../../domain/srs';
-import { LEVEL_ORDER, type CustomSrsCard, type LevelId, type UserProgressState } from '../../domain/types';
+import {
+  LEVEL_ORDER,
+  type CustomSrsCard,
+  type KanjiBreakdownItem,
+  type LevelId,
+  type StudyCard,
+  type UnitVocabSet,
+  type UserProgressState,
+} from '../../domain/types';
 import { getTodayYmd, speakJapanese } from '../storage';
 import { HankoSeal, IconLock, IconVolume } from './Icons';
+import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
 import { RubyText } from './RubyText';
 
@@ -25,13 +35,26 @@ export type ReviewZoneId = 'srs' | 'dojo' | 'topics';
 
 type SrsLevelScope = 'unlocked' | 'all' | LevelId;
 type SrsCategoryScope = 'all' | 'vocab' | 'kanji' | 'grammar';
-type TopicLevelFilter = 'unlocked' | 'all' | Exclude<LevelId, 'kana'>;
+type TopicLevelFilter = 'unlocked' | 'all' | LevelId;
+
+interface BrowsableVocabPack {
+  id: string;
+  level: LevelId;
+  levelBadge: string;
+  kanjiSeal: string;
+  titleJp: string;
+  titleVi: string;
+  summaryVi: string;
+  isUnitSet: boolean;
+  cards: readonly StudyCard[];
+}
 
 interface ReviewViewProps {
   progress: UserProgressState;
   adminUnlockAll?: boolean;
   initialZone?: ReviewZoneId;
   initialTopicId?: string | null;
+  onBackToRoadmapLevel?: (level: LevelId) => void;
   onSelectTopicRoute?: (topicId: string | null) => void;
   onReviewCardResult: (cardId: string, grade: SrsReviewGrade) => void;
   onBookmarkCardsBatch: (cardIds: string[]) => void;
@@ -115,6 +138,7 @@ export function ReviewView({
   adminUnlockAll = false,
   initialZone = 'srs',
   initialTopicId = null,
+  onBackToRoadmapLevel,
   onSelectTopicRoute,
   onReviewCardResult,
   onBookmarkCardsBatch,
@@ -145,6 +169,8 @@ export function ReviewView({
   const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [indexedCards, setIndexedCards] = useState<IndexedStudyCard[]>([]);
   const [thematicPacks, setThematicPacks] = useState<readonly ThematicVocabPack[]>([]);
+  const [unitVocabSets, setUnitVocabSets] = useState<readonly UnitVocabSet[]>([]);
+  const [activeTopicStroke, setActiveTopicStroke] = useState<KanjiBreakdownItem | null>(null);
   const [deckBrowserOpen, setDeckBrowserOpen] = useState(false);
   const [deckSearch, setDeckSearch] = useState('');
 
@@ -170,10 +196,15 @@ export function ReviewView({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadAllStudyCardsWithMeta(), loadThematicVocabPacks()]).then(([cards, packs]) => {
+    Promise.all([
+      loadAllStudyCardsWithMeta(),
+      loadThematicVocabPacks(),
+      loadAllUnitVocabSets(),
+    ]).then(([cards, packs, uSets]) => {
       if (!cancelled) {
         setIndexedCards(cards);
         setThematicPacks(packs);
+        setUnitVocabSets(uSets);
       }
     });
     return () => {
@@ -417,19 +448,45 @@ export function ReviewView({
     return rows;
   }, [progress.srsDeck, cardLookup]);
 
+  const allBrowsablePacks = useMemo<BrowsableVocabPack[]>(() => {
+    const unitMapped: BrowsableVocabPack[] = unitVocabSets.map((s) => ({
+      id: s.id,
+      level: s.level,
+      levelBadge: s.levelBadge,
+      kanjiSeal: s.level === 'kana' ? '仮' : String(s.setNumber).padStart(2, '0'),
+      titleJp: s.titleJp,
+      titleVi: s.titleVi,
+      summaryVi: s.summaryVi,
+      isUnitSet: true,
+      cards: s.cards,
+    }));
+    const thematicMapped: BrowsableVocabPack[] = thematicPacks.map((p) => ({
+      id: p.id,
+      level: p.level,
+      levelBadge: p.levelBadge,
+      kanjiSeal: p.kanjiSeal,
+      titleJp: p.titleJp,
+      titleVi: p.titleVi,
+      summaryVi: p.summaryVi,
+      isUnitSet: false,
+      cards: p.cards,
+    }));
+    return [...unitMapped, ...thematicMapped];
+  }, [unitVocabSets, thematicPacks]);
+
   const filteredThematicPacks = useMemo(() => {
-    return thematicPacks.filter((pack) => {
+    return allBrowsablePacks.filter((pack) => {
       if (topicLevelFilter === 'all') return true;
       if (topicLevelFilter === 'unlocked') {
         return LEVEL_RANK[pack.level] <= highestUnlockedRank;
       }
       return pack.level === topicLevelFilter;
     });
-  }, [thematicPacks, topicLevelFilter, highestUnlockedRank]);
+  }, [allBrowsablePacks, topicLevelFilter, highestUnlockedRank]);
 
   const activeTopicPack = useMemo(
-    () => thematicPacks.find((p) => p.id === selectedTopicId) ?? null,
-    [thematicPacks, selectedTopicId]
+    () => allBrowsablePacks.find((p) => p.id === selectedTopicId) ?? null,
+    [allBrowsablePacks, selectedTopicId]
   );
 
   const activeTopicDrillCard = activeTopicPack
@@ -446,6 +503,7 @@ export function ReviewView({
 
   function openTopicPack(packId: string | null) {
     setSelectedTopicId(packId);
+    setActiveTopicStroke(null);
     setTopicStudyMode('list');
     setTopicDrillIdx(0);
     setTopicDrillInput('');
@@ -1289,14 +1347,14 @@ export function ReviewView({
               <>
                 <section className="paper-sheet split-2" aria-label="Bộ lọc kho từ vựng chuyên đề theo cấp độ">
                   <div className="stack-xs">
-                    <span className="kicker">主題別語彙 · KHO CHUYÊN ĐỀ MỞ RỘNG SAU LỘ TRÌNH</span>
+                    <span className="kicker">語彙集・主題別語彙 · KHO BỘ TỪ THEO CHẶNG & CHUYÊN ĐỀ THỰC CHIẾN</span>
                     <div className="text-sm text-muted">
-                      12 chuyên đề thực chiến (240 mục từ biên soạn theo chuẩn JMdict kèm câu mẫu khớp chặt từng cấp độ N5 → N1) để bạn mở rộng vốn từ sau khi nắm vững ngữ pháp trong Lộ trình.
+                      Bao gồm toàn bộ các Bộ 25 từ theo Chặng (đạt đủ 100% định mức từ vựng & chữ Hán Kana, JLPT N5) cùng 12 chuyên đề thực chiến N5 → N1 để bạn học tuần tự và nạp thẳng vào Sổ ôn SRS.
                     </div>
                   </div>
 
                   <div className="field">
-                    <label htmlFor="topic-level-filter">Lọc chuyên đề theo bậc năng lực</label>
+                    <label htmlFor="topic-level-filter">Lọc bộ từ & chuyên đề theo bậc năng lực</label>
                     <select
                       id="topic-level-filter"
                       className="select"
@@ -1306,12 +1364,13 @@ export function ReviewView({
                       <option value="unlocked">
                         Phù hợp bậc đã mở trong Lộ trình (đến {highestUnlockedLevel.toUpperCase()})
                       </option>
-                      <option value="all">Xem toàn bộ 12 chuyên đề (N5 → N1)</option>
-                      <option value="n5">Chuyên đề sơ cấp N5 (3 bộ · 60 từ)</option>
-                      <option value="n4">Chuyên đề sơ - trung cấp N4 (3 bộ · 60 từ)</option>
-                      <option value="n3">Chuyên đề trung cấp N3 (3 bộ · 60 từ)</option>
-                      <option value="n2">Chuyên đề báo chí & thương mại N2 (2 bộ · 40 từ)</option>
-                      <option value="n1">Chuyên đề bình luận học thuật N1 (1 bộ · 20 từ)</option>
+                      <option value="all">Xem toàn bộ ({allBrowsablePacks.length} bộ từ & chuyên đề)</option>
+                      <option value="kana">Quyển 零 · Kana thuần chữ cái (2 bộ · 46 từ)</option>
+                      <option value="n5">Quyển 一 · Trọn bộ JLPT N5 (30 bộ · 740 từ mở rộng)</option>
+                      <option value="n4">Quyển 二 · Chuyên đề sơ - trung cấp N4 (3 bộ · 60 từ)</option>
+                      <option value="n3">Quyển 三 · Chuyên đề trung cấp N3 (3 bộ · 60 từ)</option>
+                      <option value="n2">Quyển 四 · Chuyên đề báo chí & thương mại N2 (2 bộ · 40 từ)</option>
+                      <option value="n1">Quyển 五 · Chuyên đề bình luận học thuật N1 (1 bộ · 20 từ)</option>
                     </select>
                   </div>
                 </section>
@@ -1381,13 +1440,24 @@ export function ReviewView({
                       <span className="rubric-tag">{activeTopicPack.levelBadge}</span>
                       <span className="sino-tag">{activeTopicPack.titleJp}</span>
                     </div>
-                    <button
-                      type="button"
-                      className="link-action"
-                      onClick={() => openTopicPack(null)}
-                    >
-                      ← Quay lại danh sách 12 chuyên đề
-                    </button>
+                    <div className="row-wrap">
+                      {activeTopicPack.isUnitSet && onBackToRoadmapLevel && (
+                        <button
+                          type="button"
+                          className="link-action"
+                          onClick={() => onBackToRoadmapLevel(activeTopicPack.level)}
+                        >
+                          ← Về mục lục quyển {activeTopicPack.level.toUpperCase()}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="link-action"
+                        onClick={() => openTopicPack(null)}
+                      >
+                        ← Danh sách bộ từ
+                      </button>
+                    </div>
                   </div>
 
                   <h2 className="title-section">{activeTopicPack.titleVi}</h2>
@@ -1429,10 +1499,17 @@ export function ReviewView({
                       className="btn btn-soft btn-sm"
                       onClick={() => onBookmarkCardsBatch(activeTopicPack.cards.map((c) => c.id))}
                     >
-                      + Kẹp toàn bộ 20 từ vào Sổ ôn SRS
+                      + Kẹp toàn bộ {activeTopicPack.cards.length} từ vào Sổ ôn SRS
                     </button>
                   </div>
                 </div>
+
+                {activeTopicStroke && (
+                  <KanjiStrokeViewer
+                    item={activeTopicStroke}
+                    onClose={() => setActiveTopicStroke(null)}
+                  />
+                )}
 
                 {topicStudyMode === 'list' ? (
                   <div className="toc-list" data-furigana={topicFurigana ? 'on' : 'off'}>
@@ -1456,6 +1533,21 @@ export function ReviewView({
 
                             {card.note && (
                               <div className="text-xs text-muted">Ghi chú: {card.note}</div>
+                            )}
+
+                            {card.kanjiBreakdown && card.kanjiBreakdown.length > 0 && (
+                              <div className="row-wrap">
+                                {card.kanjiBreakdown.map((kb) => (
+                                  <button
+                                    key={`${card.id}-kb-${kb.kanji}`}
+                                    type="button"
+                                    className="link-action text-xs"
+                                    onClick={() => setActiveTopicStroke(kb)}
+                                  >
+                                    Nét viết {kb.kanji} [{kb.sinoViet} · {kb.strokes} nét]
+                                  </button>
+                                ))}
+                              </div>
                             )}
 
                             <div className="jp-serif jp-ruby example-ruby-line">

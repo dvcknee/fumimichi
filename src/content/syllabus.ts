@@ -1,4 +1,10 @@
-import type { LevelBenchmark, LevelCurriculumGuide, LevelId, SyllabusUnit } from '../domain/types';
+import type {
+  LevelActualStats,
+  LevelBenchmark,
+  LevelCurriculumGuide,
+  LevelId,
+  SyllabusUnit,
+} from '../domain/types';
 
 export const LEVEL_CURRICULUM_GUIDES: Readonly<Record<LevelId, LevelCurriculumGuide>> = {
   kana: {
@@ -189,6 +195,57 @@ export const LEVEL_CURRICULUM_GUIDES: Readonly<Record<LevelId, LevelCurriculumGu
   },
 };
 
+export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
+  kana: {
+    level: 'kana',
+    kanjiCount: 114,
+    vocabCount: 91,
+    grammarPatternCount: 5,
+    vocabSetCount: 2,
+    meetsFullBenchmark: true,
+  },
+  n5: {
+    level: 'n5',
+    kanjiCount: 130,
+    vocabCount: 813,
+    grammarPatternCount: 84,
+    vocabSetCount: 27,
+    meetsFullBenchmark: true,
+  },
+  n4: {
+    level: 'n4',
+    kanjiCount: 63,
+    vocabCount: 117,
+    grammarPatternCount: 34,
+    vocabSetCount: 0,
+    meetsFullBenchmark: false,
+  },
+  n3: {
+    level: 'n3',
+    kanjiCount: 48,
+    vocabCount: 119,
+    grammarPatternCount: 24,
+    vocabSetCount: 0,
+    meetsFullBenchmark: false,
+  },
+  n2: {
+    level: 'n2',
+    kanjiCount: 41,
+    vocabCount: 96,
+    grammarPatternCount: 18,
+    vocabSetCount: 0,
+    meetsFullBenchmark: false,
+  },
+  n1: {
+    level: 'n1',
+    kanjiCount: 37,
+    vocabCount: 71,
+    grammarPatternCount: 18,
+    vocabSetCount: 0,
+    meetsFullBenchmark: false,
+  },
+};
+
 export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
   kana: {
     level: 'kana',
@@ -197,16 +254,16 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '5 quy tắc phách & câu chào hỏi',
     equivalentScope: 'Khung nhập môn mặt chữ, nhịp Mora & giao tiếp mở lời (挨拶)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 8 chương qua 3 chặng nhập môn (45 mục từ & thuật ngữ thuần Kana, kèm Bảng 50 âm tương tác 114 âm tiết và luyện nghe nhận mặt chữ).',
+      'Đạt 100% định mức chuẩn nhập môn: 8 chương dẫn dắt + 2 bộ từ thuần Kana (91 mục từ không chêm chữ Hán, Bảng 50 âm tương tác 114 âm tiết và luyện nghe nhận mặt chữ).',
   },
   n5: {
     level: 'n5',
     targetKanji: '~100 - 110 chữ Hán',
     targetVocab: '~800 từ tích lũy',
     targetGrammar: '~80 - 85 mẫu câu',
-    equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 1 (đối chiếu mạch bài Minna I / Genki I)',
+    equivalentScope: 'Trọn bộ kiến thức Sơ cấp 1 (đối chiếu đủ mạch Minna I / JEES JLPT N5)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 20 chương qua 6 chặng xoắn ốc (65 thẻ từ & chữ Hán đúng chuẩn N5, 8 chuyên đề ngữ pháp kèm bảng phân biệt mẫu dễ nhầm 使い分け, đọc hiểu, nghe hội thoại & 60 từ chuyên đề mở rộng N5).',
+      'Đạt 100% định mức kỳ thi JLPT N5 (Đợt 1 hoàn tất): 20 chương dẫn dắt + 27 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 813 mục từ N5 độc nhất, 130 chữ Hán N5 đủ nét vẽ KanjiVG và 84 mẫu ngữ pháp chuẩn JLPT N5.',
   },
   n4: {
     level: 'n4',
@@ -215,7 +272,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~200 - 220 mẫu (+130 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 2 (đối chiếu mạch bài Minna II / Genki II)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (48 thẻ từ & chữ Hán cốt lõi, 9 chuyên đề ngữ pháp kèm ma trận phân biệt Tự/Tha, 4 câu điều kiện, truyền văn & Kính ngữ, cùng 60 từ chuyên đề mở rộng N4).',
+      'Đang có bản cốt lõi (18 chương, 117 mục từ, 63 chữ Hán mới, 34 cấu trúc ngữ pháp) · Lịch nâng cấp lên đủ +200 chữ Hán, +700 từ và +130 mẫu câu ở Đợt 2.',
   },
   n3: {
     level: 'n3',
@@ -224,7 +281,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Cầu nối Trung cấp (đối chiếu mạch Tobira / N3)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (48 thẻ từ & chữ Hán trung cấp, 7 chuyên đề ngữ pháp kèm ma trận phân biệt 使い分け, 60 từ chuyên đề mở rộng N3, đọc tìm tin và văn học Aozora Bunko).',
+      'Đang có bản cốt lõi (18 chương, 119 mục từ, 48 chữ Hán mới, 24 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 3.',
   },
   n2: {
     level: 'n2',
@@ -233,7 +290,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu chuẩn N2)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (42 thẻ từ học thuật & báo chí, 6 chuyên đề ngữ pháp kèm ma trận phân biệt 使い分け, 40 từ chuyên đề mở rộng N2, kính ngữ thương mại và đọc đối chiếu A/B).',
+      'Đang có bản cốt lõi (18 chương, 96 mục từ, 41 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 4.',
   },
   n1: {
     level: 'n1',
@@ -242,7 +299,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~800 - 850+ mẫu học thuật',
     equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (42 thẻ Hòa ngữ bậc cao & Tứ tự thành ngữ, 6 chuyên đề ngữ pháp Văn ngôn kèm ma trận phân biệt 使い分け, 20 từ chuyên đề mở rộng N1 và triết luận ngôn ngữ).',
+      'Đang có bản cốt lõi (18 chương, 71 mục từ, 37 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
   },
 };
 

@@ -7,6 +7,7 @@ export {
 
 export {
   getUnitsForLevel,
+  LEVEL_ACTUAL_STATS,
   LEVEL_BENCHMARKS,
   LEVEL_CURRICULUM_GUIDES,
   SYLLABUS_UNITS,
@@ -16,6 +17,7 @@ export {
   loadAllCourseCards,
   loadAllLessons,
   loadAllStudyCardsWithMeta,
+  loadAllUnitVocabSets,
   loadAllVolumesBundle,
   loadConjugationBankModule,
   loadCourseDictionary,
@@ -27,6 +29,7 @@ export {
   loadMockExamBankByLevel,
   loadMockExamsModule,
   loadThematicVocabPacks,
+  loadUnitVocabSetsByLevel,
   loadVolumeLessons,
   preloadAllOfflineVolumes,
   type DictionaryEntry,

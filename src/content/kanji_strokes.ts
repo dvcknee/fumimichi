@@ -1,5 +1,6 @@
 // Stroke-order vector data derived from KanjiVG (Copyright Ulrich Apel, CC BY-SA 3.0)
 // https://kanjivg.tagaini.net/ - ViewBox: 0 0 109 109
+import { N5_EXTRA_KANJI_STROKES } from './strokes/n5_extra';
 
 export interface KanjiStrokeSpec {
   d: string;
@@ -7,7 +8,7 @@ export interface KanjiStrokeSpec {
   ny: number;
 }
 
-export const KANJI_STROKES: Readonly<Record<string, ReadonlyArray<KanjiStrokeSpec>>> = {
+const BASE_KANJI_STROKES: Readonly<Record<string, ReadonlyArray<KanjiStrokeSpec>>> = {
   '私': [
     { d: 'M45.24,13.5c0.01,1-0.5,2.25-1.43,2.99C39.75,19.75,31.75,23.88,18.75,29', nx: 37.5, ny: 13.6 },
     { d: 'M11.62,44.6c2.63,0.78,5.51,0.5,7.28,0.17c9.98-1.89,22.62-3.29,30.72-4.06c1.29-0.12,3.13-0.21,4.36,0.12', nx: 4.5, ny: 45.5 },
@@ -3076,4 +3077,9 @@ export const KANJI_STROKES: Readonly<Record<string, ReadonlyArray<KanjiStrokeSpe
     { d: 'M31.43,47.5c1.1,1.1,1.83,3,1.83,4.36c0,4.51,0.32,25.66,0.12,36.64', nx: 21.5, ny: 47.5 },
     { d: 'M14,90c1.75,0.62,3.87,0.95,6.66,0.75c17.21-1.25,47.96-4,63.81-4.25c2.81-0.04,6.65,0.12,8.78,0.75', nx: 5.3, ny: 90.1 },
   ],
+};
+
+export const KANJI_STROKES: Readonly<Record<string, ReadonlyArray<KanjiStrokeSpec>>> = {
+  ...BASE_KANJI_STROKES,
+  ...N5_EXTRA_KANJI_STROKES,
 };

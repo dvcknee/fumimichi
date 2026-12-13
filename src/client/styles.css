@@ -1532,6 +1532,43 @@ body::before {
   gap: 0.6rem;
 }
 
+.unit-sets-drawer {
+  padding: 0.95rem 1.05rem 1.1rem;
+  background-color: var(--surface-muted);
+  border-top: 1.5px solid var(--border);
+}
+
+.unit-sets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 0.65rem;
+}
+
+.unit-set-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 0.72rem 0.88rem;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.45rem;
+  transition: border-color 130ms ease, background-color 130ms ease;
+}
+
+.unit-set-card:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.unit-set-card:active {
+  transform: scale(0.995);
+}
+
 @media (max-width: 640px) {
   .blueprint-toggle-btn,
   .blueprint-body {

@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
+  LEVEL_ACTUAL_STATS,
   LEVEL_BENCHMARKS,
   LEVEL_CURRICULUM_GUIDES,
   loadAllStudyCardsWithMeta,
+  loadAllUnitVocabSets,
   loadAllVolumesBundle,
   loadCourseDictionary,
   loadCourseGrammarIndex,
@@ -96,7 +98,8 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(grammarIdx.every((g) => g.grammar.structure.length > 0 && g.grammar.examples.length > 0)).toBe(true);
 
     const kanjiIdx = await loadCourseKanjiIndex();
-    expect(kanjiIdx).toHaveLength(269);
+    expect(kanjiIdx).toHaveLength(319);
+    expect(kanjiIdx.filter((k) => k.firstLevel === 'N5')).toHaveLength(130);
     expect(kanjiIdx.every((k) => k.compounds.length >= 1 && k.strokes > 0)).toBe(true);
 
     // Verify Kanji index entries and compound lists are strictly ordered from N5 up to N1
@@ -159,12 +162,47 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     }
 
     const bundle = await loadAllVolumesBundle();
-    const kanaCards = bundle.lessons.filter((l) => l.level === 'kana').flatMap((l) => l.cards ?? []);
-    expect(kanaCards.length).toBe(38);
+    const unitSets = await loadAllUnitVocabSets();
+    const dict = await loadCourseDictionary();
+    const kanjiIdx = await loadCourseKanjiIndex();
+
+    const kanaCards = [
+      ...bundle.lessons.filter((l) => l.level === 'kana').flatMap((l) => l.cards ?? []),
+      ...unitSets.filter((s) => s.level === 'kana').flatMap((s) => s.cards),
+    ];
+    expect(kanaCards.length).toBe(84);
     for (const c of kanaCards) {
       expect(/[\u4e00-\u9faf]/.test(c.headword)).toBe(false);
       expect(/[\u4e00-\u9faf]/.test(c.examplePlain)).toBe(false);
     }
+
+    // Verify LEVEL_ACTUAL_STATS matches exact programmatic counts across all 6 levels
+    for (const lvl of ['kana', 'n5', 'n4', 'n3', 'n2', 'n1'] as const) {
+      const stats = LEVEL_ACTUAL_STATS[lvl];
+      const expectedVocab = dict.filter((d) => d.level === lvl.toUpperCase()).length;
+      const expectedSets = unitSets.filter((s) => s.level === lvl).length;
+      const expectedKanji =
+        lvl === 'kana'
+          ? 114
+          : kanjiIdx.filter((k) => k.firstLevel === lvl.toUpperCase()).length;
+      const gLessons = bundle.lessons.filter((l) => l.level === lvl && l.kind === 'grammar');
+      const expectedGrammar =
+        lvl === 'kana'
+          ? LEVEL_CURRICULUM_GUIDES.kana.grammarPillars.length
+          : gLessons.reduce(
+              (sum, l) =>
+                sum + (l.grammar?.patternCatalog?.length ?? l.grammar?.structure.length ?? 0),
+              0
+            );
+      expect(stats.vocabCount).toBe(expectedVocab);
+      expect(stats.kanjiCount).toBe(expectedKanji);
+      expect(stats.grammarPatternCount).toBe(expectedGrammar);
+      expect(stats.vocabSetCount).toBe(expectedSets);
+    }
+    expect(LEVEL_ACTUAL_STATS.kana.vocabCount).toBeGreaterThanOrEqual(80);
+    expect(LEVEL_ACTUAL_STATS.n5.kanjiCount).toBeGreaterThanOrEqual(110);
+    expect(LEVEL_ACTUAL_STATS.n5.vocabCount).toBeGreaterThanOrEqual(800);
+    expect(LEVEL_ACTUAL_STATS.n5.grammarPatternCount).toBeGreaterThanOrEqual(80);
 
     // Verify every JLPT grammar chapter across N5, N4, N3, N2, and N1 has nuanceComparisons populated
     const jlptGrammar = bundle.lessons.filter(

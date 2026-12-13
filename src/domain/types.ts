@@ -50,12 +50,23 @@ export interface GrammarNuanceComparison {
   contrastVi: string;
 }
 
+export interface GrammarPatternEntry {
+  id: string;
+  patternJp: string;
+  meaningVi: string;
+  connection: string;
+  exampleRubyHtml: string;
+  examplePlain: string;
+  exampleVi: string;
+}
+
 export interface GrammarTheory {
   coreMeaning: string;
   structure: string[];
   examples: GrammarExample[];
   commonMistakes: string[];
   nuanceComparisons?: GrammarNuanceComparison[];
+  patternCatalog?: GrammarPatternEntry[];
 }
 
 export interface ReadingPassage {
@@ -160,6 +171,27 @@ export interface SyllabusUnit {
   title: string;
   scopeSummary: string;
   plannedTopics?: string[];
+}
+
+export interface UnitVocabSet {
+  id: string;
+  level: LevelId;
+  unitId: string;
+  setNumber: number;
+  levelBadge: string;
+  titleJp: string;
+  titleVi: string;
+  summaryVi: string;
+  cards: StudyCard[];
+}
+
+export interface LevelActualStats {
+  level: LevelId;
+  kanjiCount: number;
+  vocabCount: number;
+  grammarPatternCount: number;
+  vocabSetCount: number;
+  meetsFullBenchmark: boolean;
 }
 
 export type MockExamLevelId = Exclude<LevelId, 'kana'>;

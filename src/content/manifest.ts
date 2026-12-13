@@ -64,7 +64,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Hiragana nền tảng & Từ ghép đầu tiên",
     summary: "Nhận diện nguyên âm あ-お, hàng か-さ-た, âm ngắt っ và ghép thành từ có nghĩa thực tế.",
     xpReward: 40,
-    cardCount: 5,
+    cardCount: 7,
   },
   {
     id: "kana-03",
@@ -75,7 +75,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Âm ghép Yoon (きゃ・しゃ・ちゃ) & Trường âm Hiragana",
     summary: "Phân biệt rõ chữ や・ゆ・よ nhỏ tạo thành 1 phách đơn và quy tắc kéo dài âm う/い trong Hiragana.",
     xpReward: 50,
-    cardCount: 4,
+    cardCount: 6,
   },
   {
     id: "kana-04",
@@ -86,7 +86,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Âm đục Dakuten (゛) & Âm bán đục Handakuten (゜) thực tế",
     summary: "Nắm quy luật biến âm k->g, s->z, t->d, h->b/p và biến âm mũi ん trước hàng b/p/m.",
     xpReward: 55,
-    cardCount: 4,
+    cardCount: 6,
   },
   {
     id: "kana-02",
@@ -97,7 +97,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Katakana cơ bản & Từ mượn đời sống hiện đại",
     summary: "Làm chủ nét cứng Katakana, dấu trường âm ー và các từ mượn xuất hiện hằng ngày.",
     xpReward: 45,
-    cardCount: 4,
+    cardCount: 6,
   },
   {
     id: "kana-06",
@@ -108,7 +108,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Katakana mở rộng (ファ・ティ・シェ・チェ) & Từ công nghệ đời sống",
     summary: "Đọc thông các tổ hợp nguyên âm nhỏ ァ・ィ・ェ・ォ chuyên dùng để phiên âm tiếng nước ngoài hiện đại.",
     xpReward: 55,
-    cardCount: 4,
+    cardCount: 6,
   },
   {
     id: "kana-07",
@@ -119,7 +119,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Nhịp phách Mora, Biến âm vô thanh & Nghi thức chào hỏi (挨拶)",
     summary: "Nắm hiện tượng nuốt nhẹ nguyên âm i/u (trong です・ます) và thuộc lòng 5 câu giao tiếp cửa miệng của người Nhật.",
     xpReward: 55,
-    cardCount: 5,
+    cardCount: 7,
   },
   {
     id: "kana-05",
@@ -152,7 +152,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Nhân xưng, Nghề nghiệp & Đồ vật quanh mình (これ・それ・あれ)",
     summary: "Làm chủ từ vựng tự giới thiệu bản thân và gọi tên các vật dụng học tập, công sở gần gũi nhất.",
     xpReward: 50,
-    cardCount: 5,
+    cardCount: 8,
   },
   {
     id: "n5-02",
@@ -196,7 +196,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Động từ & Danh từ lịch trình hằng ngày",
     summary: "Nắm các động từ cốt lõi N5 kèm Âm Hán Việt, trọng âm và trợ từ đi kèm.",
     xpReward: 55,
-    cardCount: 6,
+    cardCount: 9,
   },
   {
     id: "n5-11",
@@ -207,7 +207,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Chữ Hán Phương hướng, Tự nhiên & Nhà ga (駅・前・後・上・下・右・左・外・国・山・川)",
     summary: "Nhận diện ngay 11 chữ Hán chỉ không gian và cảnh vật xuất hiện trên mọi biển chỉ dẫn nhà ga Nhật Bản.",
     xpReward: 65,
-    cardCount: 5,
+    cardCount: 6,
   },
   {
     id: "n5-03",
@@ -240,7 +240,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Tính từ đuôi い & đuôi な miêu tả đời sống N5",
     summary: "Phân biệt hai nhóm tính từ cốt lõi tiếng Nhật qua cách bổ nghĩa danh từ và chia phủ định.",
     xpReward: 65,
-    cardCount: 6,
+    cardCount: 9,
   },
   {
     id: "n5-12",
@@ -251,7 +251,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Không gian sống & Lượng từ đếm người / đồ vật (一人・二人・〜つ・〜枚)",
     summary: "Nắm cách đếm thuần Nhật ひとつ〜とお và hai trường hợp đếm người đặc biệt nhất đề thi N5.",
     xpReward: 65,
-    cardCount: 6,
+    cardCount: 8,
   },
   {
     id: "n5-13",
@@ -317,7 +317,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Gia đình, Thời tiết & Chăm sóc sức khỏe (家族・天気・元気・病院・薬)",
     summary: "Mở rộng vốn từ Hán tự N5 về người thân, thời tiết bốn mùa và khám chữa bệnh thông thường.",
     xpReward: 70,
-    cardCount: 5,
+    cardCount: 8,
   },
   {
     id: "n5-17",
@@ -372,7 +372,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Từ vựng Kế hoạch, Chuẩn bị & Thói quen N4",
     summary: "Mở rộng vốn từ Hán tự 2 chữ xoay quanh công việc, hẹn gặp và duy trì thói quen học tập.",
     xpReward: 65,
-    cardCount: 6,
+    cardCount: 10,
   },
   {
     id: "n4-02",
@@ -383,7 +383,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Cặp Tự động từ & Tha động từ Chữ Hán N4 (自動詞・他動詞)",
     summary: "Phân biệt quy luật đuôi -aru / -u (tự biến đổi, đi với が) và -eru / -su (tác động lên tân ngữ, đi với を).",
     xpReward: 70,
-    cardCount: 6,
+    cardCount: 8,
   },
   {
     id: "n4-08",
@@ -449,7 +449,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Từ vựng Trao đổi công việc & Xử lý tình huống N4",
     summary: "Nắm các từ Hán Việt thiết yếu khi báo tin, bàn bạc phương án, báo hỏng thiết bị và xác nhận thông tin.",
     xpReward: 75,
-    cardCount: 6,
+    cardCount: 9,
   },
   {
     id: "n4-06",
@@ -482,7 +482,7 @@ export const LESSON_OUTLINES: LessonOutline[] = [
     title: "Từ vựng Cảm xúc, Đánh giá & Biến đổi đời sống N4 (安心・心配・複雑・必要・最近・将来)",
     summary: "Nắm 12 chữ Hán cốt lõi diễn tả tâm trạng, mức độ thiết yếu và mốc thời gian trung hạn trong giao tiếp N4.",
     xpReward: 75,
-    cardCount: 6,
+    cardCount: 9,
   },
   {
     id: "n4-13",

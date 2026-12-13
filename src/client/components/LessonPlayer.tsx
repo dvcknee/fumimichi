@@ -911,8 +911,28 @@ export function LessonPlayer({
               </div>
             </section>
 
+            {lesson.grammar.nuanceComparisons && lesson.grammar.nuanceComparisons.length > 0 && (
+              <section className="stack-md">
+                <h2 className="title-item">四、 類義表現の使い分け · Phân biệt chuyên sâu các mẫu dễ nhầm</h2>
+                <div className="stack-md">
+                  {lesson.grammar.nuanceComparisons.map((nc) => (
+                    <div key={nc.pairTitle} className="ruled-callout stack-xs">
+                      <div className="font-semibold jp-sans">{nc.pairTitle}</div>
+                      <div className="text-sm">{nc.ruleVi}</div>
+                      <div className="jp-serif text-sm font-semibold">{nc.contrastJp}</div>
+                      <div className="text-xs text-muted">{nc.contrastVi}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <section className="stack-sm">
-              <h2 className="title-item">三、 Lỗi sai thường gặp</h2>
+              <h2 className="title-item">
+                {lesson.grammar.nuanceComparisons && lesson.grammar.nuanceComparisons.length > 0
+                  ? '五、 Lỗi sai thường gặp trong phòng thi'
+                  : '三、 Lỗi sai thường gặp'}
+              </h2>
               <ul className="bullet-list stack-sm">
                 {lesson.grammar.commonMistakes.map((m) => (
                   <li key={m}>{m}</li>

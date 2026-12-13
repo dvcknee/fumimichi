@@ -593,6 +593,19 @@ export function NotebookView({
                           ))}
                         </div>
 
+                        {entry.grammar.nuanceComparisons && entry.grammar.nuanceComparisons.length > 0 && (
+                          <div className="ruled-callout stack-xs">
+                            <span className="kicker">使い分け · PHÂN BIỆT MẪU ĐỒNG NGHĨA DỄ NHẦM</span>
+                            {entry.grammar.nuanceComparisons.map((nc) => (
+                              <div key={nc.pairTitle} className="stack-xs pt-xs">
+                                <strong className="text-xs jp-sans">{nc.pairTitle}</strong>
+                                <div className="text-xs text-muted">{nc.ruleVi}</div>
+                                <div className="text-xs jp-serif">{nc.contrastJp} ({nc.contrastVi})</div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {entry.grammar.commonMistakes.length > 0 && (
                           <div className="ruled-callout stack-xs">
                             <span className="kicker">注意点 · BẪY DỄ NHẦM TRONG PHÒNG THI</span>

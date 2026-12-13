@@ -124,8 +124,23 @@ export function validateCurriculumBundle(bundle: CurriculumBundle): { valid: boo
       }
     }
 
-    if (lesson.kind === 'grammar' && (!lesson.grammar || lesson.grammar.examples.length < 2)) {
-      errors.push(`Grammar lesson '${lesson.id}' must include grammar theory with >= 2 examples.`);
+    if (lesson.kind === 'grammar') {
+      if (!lesson.grammar || lesson.grammar.examples.length < 2) {
+        errors.push(`Grammar lesson '${lesson.id}' must include grammar theory with >= 2 examples.`);
+      } else {
+        for (const ex of lesson.grammar.examples) {
+          if (!hasBalancedSimpleRuby(ex.rubyHtml)) {
+            errors.push(`Unsafe or unbalanced ruby HTML in grammar example of '${lesson.id}'.`);
+          }
+        }
+        if (lesson.grammar.nuanceComparisons) {
+          for (const nc of lesson.grammar.nuanceComparisons) {
+            if (!nc.pairTitle.trim() || !nc.ruleVi.trim() || !nc.contrastJp.trim()) {
+              errors.push(`Incomplete nuanceComparison entry in grammar lesson '${lesson.id}'.`);
+            }
+          }
+        }
+      }
     }
 
     if (lesson.kind === 'reading') {

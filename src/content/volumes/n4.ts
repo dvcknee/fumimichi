@@ -119,6 +119,77 @@ export const N4_LESSONS: Lesson[] = [
         examplePlain: '来月、大阪へ出張する予定です。',
         exampleVi: 'Theo kế hoạch tháng sau tôi sẽ đi công tác Osaka.',
       },
+      {
+        id: 'n4-c-37',
+        headword: '予約',
+        reading: 'よやく',
+        romaji: 'yoyaku',
+        meaningVi: 'Sự đặt chỗ trước, hẹn lịch trước (khách sạn, vé tàu, phòng khám)',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N4',
+        sinoViet: 'DỰ ƯỚC',
+        pitchAccent: 0,
+        kanjiBreakdown: [
+          { kanji: '予', sinoViet: 'DỰ', strokes: 4, components: 'Chuẩn bị sẵn từ trước' },
+          { kanji: '約', sinoViet: 'ƯỚC', strokes: 9, components: '糸 + 勺 (hẹn ước trước)' },
+        ],
+        note: 'Hay kết hợp với mẫu chuẩn bị trước: ホテルを予約しておきます.',
+        exampleRubyHtml: '<ruby>旅行<rt>りょこう</rt></ruby>のまえにホテルを<strong><ruby>予約<rt>よやく</rt></ruby></strong>しておきます。',
+        examplePlain: '旅行のまえにホテルを予約しておきます。',
+        exampleVi: 'Trước chuyến du lịch tôi đặt sẵn phòng khách sạn.',
+      },
+      {
+        id: 'n4-c-38',
+        headword: '辞書',
+        reading: 'じしょ',
+        romaji: 'jisho',
+        meaningVi: 'Quyển từ điển (dạng mặt chữ Hán đầy đủ của じしょ đã gặp ở sơ cấp 1)',
+        pos: 'DANH TỪ HỌC THUẬT · N4',
+        sinoViet: 'TỪ THƯ',
+        pitchAccent: 1,
+        kanjiBreakdown: [
+          { kanji: '辞', sinoViet: 'TỪ', strokes: 13, components: '舌 (lưỡi, ngôn từ) + 辛 (phân định rõ nghĩa)' },
+          { kanji: '書', sinoViet: 'THƯ', strokes: 10, components: '聿 (cây bút lông) + 日 (ghi chép thành sách)' },
+        ],
+        note: 'Từ điển điện tử: 電子辞書 (でんしじしょ); tra từ trong từ điển: 辞書で言葉を調べる.',
+        exampleRubyHtml: '<ruby>分<rt>わ</rt></ruby>からない<ruby>漢字<rt>かんじ</rt></ruby>を<strong><ruby>辞書<rt>じしょ</rt></ruby></strong>で<ruby>調<rt>しら</rt></ruby>べます。',
+        examplePlain: '分からない漢字を辞書で調べます。',
+        exampleVi: 'Tôi tra cứu các chữ Hán chưa biết bằng từ điển.',
+      },
+      {
+        id: 'n4-c-39',
+        headword: '手帳',
+        reading: 'てちょう',
+        romaji: 'techou',
+        meaningVi: 'Sổ tay lịch trình bỏ túi',
+        pos: 'DANH TỪ CÔNG SỞ · N4',
+        sinoViet: 'THỦ TRƯỚNG',
+        pitchAccent: 0,
+        kanjiBreakdown: [
+          { kanji: '手', sinoViet: 'THỦ', strokes: 4, components: 'Bộ Thủ (手) · hình bàn tay năm ngón' },
+          { kanji: '帳', sinoViet: 'TRƯỚNG', strokes: 11, components: '巾 (vải, giấy đóng tập) + 長 (ghi chép lâu dài)' },
+        ],
+        note: 'Đi cặp tự nhiên với mẫu mục đích N4: 忘れないように、手帳にメモしておきます.',
+        exampleRubyHtml: '<ruby>忘<rt>わす</rt></ruby>れないように<strong><ruby>手帳<rt>てちょう</rt></ruby></strong>に<ruby>予定<rt>よてい</rt></ruby>をメモします。',
+        examplePlain: '忘れないように手帳に予定をメモします。',
+        exampleVi: 'Để tránh bị quên, tôi ghi chú lịch trình vào sổ tay.',
+      },
+      {
+        id: 'n4-c-40',
+        headword: '傘',
+        reading: 'かさ',
+        romaji: 'kasa',
+        meaningVi: 'Chiếc ô / cây dù (nhận diện mặt chữ Hán tượng hình 12 nét trên biển để ô ở Nhật)',
+        pos: 'DANH TỪ ĐỒ VẬT · N4',
+        sinoViet: 'TÁN',
+        pitchAccent: 1,
+        kanjiBreakdown: [
+          { kanji: '傘', sinoViet: 'TÁN', strokes: 12, components: '人 (tán dù xòe rộng) + bốn chữ 人 nhỏ + 十 (cán dù)' },
+        ],
+        note: 'Giá cắm ô trước cửa hàng Nhật thường ghi 傘立て (かさたて); giương ô che mưa dùng động từ 傘をさす.',
+        exampleRubyHtml: '<ruby>雨<rt>あめ</rt></ruby>が<ruby>降<rt>ふ</rt></ruby>りそうですから、<strong><ruby>傘<rt>かさ</rt></ruby></strong>を<ruby>持<rt>も</rt></ruby>っていきます。',
+        examplePlain: '雨が降りそうですから、傘を持っていきます。',
+        exampleVi: 'Vì trời trông có vẻ sắp mưa nên tôi mang theo ô.',
+      },
     ],
     quiz: [
       {
@@ -259,6 +330,34 @@ export const N4_LESSONS: Lesson[] = [
         examplePlain: '作文の間違いを直します。',
         exampleVi: 'Tôi sửa lại các lỗi sai trong bài tập làm văn.',
       },
+      {
+        id: 'n4-c-41',
+        headword: '開く',
+        reading: 'あく',
+        romaji: 'aku',
+        meaningVi: 'Mở ra (tự động từ: cửa tự mở, cửa hàng bắt đầu mở cửa)',
+        pos: 'TỰ ĐỘNG TỪ NHÓM 1 · ĐI VỚI が',
+        sinoViet: 'KHAI',
+        pitchAccent: 0,
+        note: 'ドアが開く (cửa mở ra); tha động từ tương ứng là 開ける (あける - Nhóm 2: ドアを開ける = mở cửa を).',
+        exampleRubyHtml: '<ruby>九時<rt>くじ</rt></ruby>になると、<ruby>銀行<rt>ぎんこう</rt></ruby>のドアが<strong><ruby>開<rt>あ</rt></ruby>きます</strong>。',
+        examplePlain: '九時になると、銀行のドアが開きます。',
+        exampleVi: 'Cứ hễ đến 9 giờ là cửa ngân hàng mở.',
+      },
+      {
+        id: 'n4-c-42',
+        headword: '見つける',
+        reading: 'みつける',
+        romaji: 'mitsukeru',
+        meaningVi: 'Tìm thấy, phát hiện ra (tha động từ)',
+        pos: 'THA ĐỘNG TỪ NHÓM 2 · ĐI VỚI を',
+        sinoViet: 'KIẾN',
+        pitchAccent: 0,
+        note: 'かぎを見つける (tôi tìm thấy chìa khóa); tự động từ tương ứng là 見つかる (みつかる: かぎが見つかりました = chìa khóa đã được tìm thấy).',
+        exampleRubyHtml: 'いい<ruby>参考書<rt>さんこうしょ</rt></ruby>をやっと<strong><ruby>見<rt>み</rt></ruby>つけました</strong>。',
+        examplePlain: 'いい参考書をやっと見つけました。',
+        exampleVi: 'Cuối cùng tôi cũng tìm thấy một cuốn sách tham khảo hay.',
+      },
     ],
     quiz: [
       {
@@ -335,6 +434,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Ghép tự động từ với 〜てある (*窓が開いてあります là SAI): 〜てある chỉ đi với THA ĐỘNG TỪ (窓が開けてあります = cửa sổ được ai đó mở ra cho thoáng).',
         'Nhầm 見える (tự nhìn thấy do tầm nhìn quang đãng: 窓から富士山が見える) với 見られる (có điều kiện/cơ hội để xem phim, triển lãm).',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. 見える・聞こえる (Tự lọt vào giác quan) vs 見られる・聞ける (Có điều kiện / phương tiện để xem, nghe)',
+          ruleVi: 'Khi đối tượng tự nhiên hiện ra trước mắt hoặc vọng tới tai mà không cần nỗ lực/vé vào cửa -> 見える / 聞こえる. Khi nhờ có mạng Internet, vé triển lãm, ứng dụng mà người học chủ động xem/nghe được -> 見られる / 聞ける.',
+          contrastJp: '海が見えます（nhìn ra thấy biển） ／ このアプリでニュースが見られます（xem được tin qua app）',
+          contrastVi: 'Từ đây nhìn thấy biển / Có thể xem bản tin trên ứng dụng này.',
+        },
+        {
+          pairTitle: '2. 自動詞 + ている (Hiện trạng khách quan) vs 他動詞 + てある (Kết quả có chủ đích) vs 他動詞 + ておく (Làm sẵn trước)',
+          ruleVi: '窓が開いている chỉ mô tả cửa đang mở; 窓が開けてある ngầm báo "có người cố ý mở cửa cho thoáng nên đừng tự ý đóng"; 窓を開けておく là hành động mở sẵn cửa trước khi khách tới.',
+          contrastJp: '電気がついている ／ 予定が書いてある ／ 資料を印刷しておく',
+          contrastVi: 'Đèn đang sáng / Lịch trình đã được ghi sẵn lên bảng / In sẵn tài liệu trước giờ họp.',
+        },
       ],
     },
     quiz: [
@@ -416,6 +529,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Dùng ために sau thể khả năng (*話せるために -> sai, phải dùng 話せるように).',
         'Dùng ように sau danh từ (*健康のように -> sai nghĩa mục đích, phải dùng 健康のために: vì sức khỏe).',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. 〜ために (Động từ có ý chí, cùng chủ ngữ) vs 〜ように (Khả năng / Tự động từ / V-ない)',
+          ruleVi: 'Kiểm tra động từ đứng ngay trước: nếu chủ ngữ tự điều khiển được hành động đó bằng ý chí (買う, 留学する) -> ために. Nếu là năng lực/trạng thái không tự ra lệnh trực tiếp được (話せる, 聞こえる, 忘れない, 治る) hoặc 2 vế khác chủ ngữ -> ように.',
+          contrastJp: '日本へ行くために貯金する（ý chí） ／ 日本語が話せるように毎日練習する（khả năng）',
+          contrastVi: 'Tiết kiệm tiền để đi Nhật / Luyện tập mỗi ngày để có thể nói được tiếng Nhật.',
+        },
+        {
+          pairTitle: '2. 〜ようになる (Biến đổi năng lực / thói quen) vs 〜ようにする (Cố gắng duy trì thói quen)',
+          ruleVi: 'ようになる mô tả sự chuyển biến từ chỗ chưa làm được sang làm được (泳げるようになった); ようにする thể hiện nỗ lực có ý thức hằng ngày (毎日野菜を食べるようにしています).',
+          contrastJp: '漢字が読めるようになりました ／ 夜早く寝るようにしています',
+          contrastVi: 'Tôi đã có thể đọc được chữ Hán rồi / Tôi đang cố gắng đi ngủ sớm mỗi tối.',
+        },
       ],
     },
     quiz: [
@@ -654,6 +781,20 @@ export const N4_LESSONS: Lesson[] = [
         'Đặt câu nhờ vả/ý chí sau と (*時間があると、手伝ってください là SAI NGỮ PHÁP): khi vế sau là ください, たい, ましょう, bắt buộc dùng 〜たら (時間があったら、手伝ってください)!',
         'Dùng V-た trước ほうがいい cho câu khuyên phủ định (*行かなかったほうがいい): khuyên KHÔNG NÊN làm phải dùng thể ない -> 行かないほうがいいです.',
       ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. Ma trận 4 câu điều kiện N4: と vs ば vs たら vs なら',
+          ruleVi: '(1) と: quy luật tự nhiên, máy móc, chỉ đường (CẤM mệnh lệnh/ý chí ở vế sau); (2) ば: điều kiện cần mang tính giả thiết chung, tục ngữ; (3) たら: rộng nhất, dùng cho sự việc đơn lẻ một lần và cho phép mọi câu mệnh lệnh/nhờ vả ở vế sau; (4) なら: đón chủ đề người kia vừa nói để tư vấn (vế sau có thể xảy ra trước cả vế đầu!).',
+          contrastJp: '駅に着いたら電話してね（〇 たら ／ ✕ と） ／ カメラを買うなら秋葉原がいいよ（tư vấn trước khi đi mua）',
+          contrastVi: 'Khi nào tới ga thì gọi nhé / Nếu bạn định mua máy ảnh thì ra Akihabara là chuẩn đấy.',
+        },
+        {
+          pairTitle: '2. V-ようと思う (Nảy ra ý định lúc nói) vs V-ようと思っている (Dự định đã ấp ủ từ trước)',
+          ruleVi: 'と思う chỉ dùng cho ngôi thứ nhất tại thời điểm phát ngôn; と思っている diễn tả kế hoạch đã suy tính kỹ và dùng được cho cả ngôi thứ ba.',
+          contrastJp: '今から出かけようと思います ／ 来年大学院へ進学しようと思っています',
+          contrastVi: 'Bây giờ tôi định đi ra ngoài / Tôi đang ấp ủ dự định sang năm học lên cao học.',
+        },
+      ],
     },
     quiz: [
       {
@@ -878,6 +1019,48 @@ export const N4_LESSONS: Lesson[] = [
         examplePlain: '使い方をわかりやすく説明してくれました。',
         exampleVi: 'Anh ấy đã giải thích cách sử dụng rất dễ hiểu cho tôi.',
       },
+      {
+        id: 'n4-c-43',
+        headword: '報告',
+        reading: 'ほうこく',
+        romaji: 'houkoku',
+        meaningVi: 'Sự báo cáo kết quả / tiến độ công việc',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N4',
+        sinoViet: 'BÁO CÁO',
+        pitchAccent: 0,
+        note: 'Mảnh ghép đầu tiên của bộ 3 kỹ năng làm việc Nhật Bản: 報告 (Báo cáo) · 連絡 (Liên lạc) · 相談 (Bàn bạc).',
+        exampleRubyHtml: '<ruby>仕事<rt>しごと</rt></ruby>が<ruby>終<rt>お</rt></ruby>わったら<ruby>課長<rt>かちょう</rt></ruby>に<strong><ruby>報告<rt>ほうこく</rt></ruby></strong>します。',
+        examplePlain: '仕事が終わったら課長に報告します。',
+        exampleVi: 'Khi công việc hoàn thành tôi sẽ báo cáo lên trưởng phòng.',
+      },
+      {
+        id: 'n4-c-44',
+        headword: '都合',
+        reading: 'つごう',
+        romaji: 'tsugou',
+        meaningVi: 'Sự thuận tiện về thời gian, hoàn cảnh (都合がいい / 都合が悪い)',
+        pos: 'DANH TỪ · N4',
+        sinoViet: 'ĐÔ HỢP',
+        pitchAccent: 0,
+        note: 'Câu hẹn lịch kinh điển ở Nhật: 来週の水曜日はご都合がいかがですか (Thứ Tư tuần sau lịch của anh/chị có tiện không ạ?).',
+        exampleRubyHtml: '<ruby>明日<rt>あした</rt></ruby>は<strong><ruby>都合<rt>つごう</rt></ruby></strong>が<ruby>悪<rt>わる</rt></ruby>くて<ruby>行<rt>い</rt></ruby>けません。',
+        examplePlain: '明日は都合が悪くて行けません。',
+        exampleVi: 'Ngày mai do lịch không thu xếp được nên tôi không đi được.',
+      },
+      {
+        id: 'n4-c-45',
+        headword: '受付',
+        reading: 'うけつけ',
+        romaji: 'uketsuke',
+        meaningVi: 'Quầy lễ tân / bộ phận tiếp đón, tiếp nhận hồ sơ',
+        pos: 'DANH TỪ · N4',
+        sinoViet: 'THỤ PHÓ',
+        pitchAccent: 0,
+        note: 'Ghép từ hai gốc động từ 受ける (tiếp nhận) + 付ける -> 受付 (không có chữ り hay chữ け thừa khi viết chữ Hán!).',
+        exampleRubyHtml: '<ruby>病院<rt>びょういん</rt></ruby>の<strong><ruby>受付<rt>うけつけ</rt></ruby></strong>で<ruby>名前<rt>なまえ</rt></ruby>を<ruby>書<rt>か</rt></ruby>きます。',
+        examplePlain: '病院の受付で名前を書きます。',
+        exampleVi: 'Tôi ghi họ tên tại quầy tiếp nhận của bệnh viện.',
+      },
     ],
     quiz: [
       {
@@ -953,6 +1136,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Nói 「先生に手伝ってあげます」 với thầy giáo/cấp trên: 〜てあげる nghe như ban ơn từ trên xuống, rất thiếu lịch sự với người bề trên.',
         'Nhầm trợ từ chỉ người làm trong câu 〜てもらう: người trực tiếp thực hiện hành động giúp mình đi với に (先輩に教えてもらう).',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. 〜てくれる (Chủ ngữ là Người làm + が) vs 〜てもらう (Chủ ngữ là Tôi + は, Người làm + に)',
+          ruleVi: 'Cùng mô tả một sự việc "bạn giúp tôi", nhưng 〜てくれる đặt người bạn làm chủ ngữ để ca ngợi lòng tốt tự nguyện của họ; còn 〜てもらう đặt bản thân mình làm chủ ngữ (thường khi mình chủ động mở lời nhờ họ giúp).',
+          contrastJp: '友だちが本を貸してくれた（bạn tự nguyện） ／ 私は友だちに本を貸してもらった（tôi nhờ mượn）',
+          contrastVi: 'Bạn đã tốt bụng cho tôi mượn sách / Tôi đã nhờ và được bạn cho mượn sách.',
+        },
+        {
+          pairTitle: '2. 〜てあげる (Làm giúp bạn bè / em nhỏ) vs お〜しましょうか (Đề nghị giúp cấp trên / người lạ)',
+          ruleVi: 'Tuyệt đối không dùng 〜てあげましょうか với thầy cô, khách hàng hay cấp trên; thay vào đó dùng mẫu khiêm nhường お + [V bỏ ます] + しましょうか.',
+          contrastJp: '✕ 先生、荷物を持ってあげましょうか -> 〇 先生、お荷物をお持ちしましょうか',
+          contrastVi: 'Thưa thầy, để em xách hành lý giúp thầy nhé ạ.',
+        },
       ],
     },
     quiz: [
@@ -1030,6 +1227,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Giữ だ trước かどうか hoặc か (*安全だかどうか là SAI): Danh từ và Tính từ đuôi な ở hiện tại khẳng định phải BỎ だ (安全かどうか / だれが先生か).',
         'Giữ い trước すぎる (*高いすぎる là SAI): Tính từ đuôi い phải bỏ い rồi mới ghép すぎる -> 高すぎます (riêng いい -> よすぎます).',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. Hai chiều nghĩa của 〜てしまう (Hoàn tất trọn vẹn vs Lỡ làm ngoài ý muốn)',
+          ruleVi: 'Khi đi với các trạng từ chỉ khối lượng/thời hạn (全部, 一日で, 最後まで), 〜てしまう nhấn mạnh việc đã làm xong dứt điểm; khi đi với động từ sơ suất (忘れる, 落とす, 壊れる, 遅れる), nó thể hiện sự tiếc nuối "lỡ mất rồi".',
+          contrastJp: 'この本を一晩で読んでしまった（đọc hết sạch） ／ パスポートをなくしてしまった（lỡ đánh mất）',
+          contrastVi: 'Tôi đã đọc xong trọn cuốn sách chỉ trong một đêm / Tôi lỡ làm mất hộ chiếu rồi.',
+        },
+        {
+          pairTitle: '2. 〜かどうか (Câu hỏi gián tiếp Có/Không) vs [Từ nghi vấn] + か (Câu hỏi gián tiếp có từ để hỏi)',
+          ruleVi: 'Nếu câu gốc KHÔNG có từ nghi vấn (いつ, どこ, だれ, 何) -> nối bằng かどうか. Nếu câu gốc ĐÃ CÓ từ nghi vấn -> chỉ dùng か (tuyệt đối không gắn thêm どうか vào sau từ nghi vấn!).',
+          contrastJp: '会議があるかどうか確認する ／ 会議がいつか確認する（✕ いつかどうか）',
+          contrastVi: 'Xác nhận xem có họp hay không / Xác nhận xem bao giờ thì họp.',
+        },
       ],
     },
     quiz: [
@@ -1185,6 +1396,48 @@ export const N4_LESSONS: Lesson[] = [
         examplePlain: '将来、エンジニアになりたいです。',
         exampleVi: 'Trong tương lai tôi muốn trở thành một kỹ sư.',
       },
+      {
+        id: 'n4-c-46',
+        headword: '残念',
+        reading: 'ざんねん',
+        romaji: 'zannen',
+        meaningVi: 'Đáng tiếc, lấy làm tiếc',
+        pos: 'TÍNH TỪ ĐUÔI な · N4',
+        sinoViet: 'TÀN NIỆM',
+        pitchAccent: 3,
+        note: 'Câu từ chối lịch sự của người Nhật: 残念ですが、その日は都合が悪いです (Thật đáng tiếc, hôm đó tôi lại kẹt lịch).',
+        exampleRubyHtml: '<ruby>雨<rt>あめ</rt></ruby>で<ruby>試合<rt>しあい</rt></ruby>が<ruby>中止<rt>ちゅうし</rt></ruby>になって<strong><ruby>残念<rt>ざんねん</rt></ruby></strong>です。',
+        examplePlain: '雨で試合が中止になって残念です。',
+        exampleVi: 'Trận đấu bị hủy vì trời mưa thật là đáng tiếc.',
+      },
+      {
+        id: 'n4-c-47',
+        headword: '十分',
+        reading: 'じゅうぶん',
+        romaji: 'juubun',
+        meaningVi: 'Đầy đủ, dư dả (chú ý có trường âm う, khác じゅっぷん là 10 phút!)',
+        pos: 'TÍNH TỪ ĐUÔI な & PHÓ TỪ · N4',
+        sinoViet: 'THẬP PHÂN',
+        pitchAccent: 3,
+        note: 'Bẫy đọc chữ Hán kinh điển N4: 十分 mang nghĩa "10 phút" đọc là じゅっぷん; mang nghĩa "đầy đủ" đọc là じゅうぶん!',
+        exampleRubyHtml: '<ruby>駅<rt>えき</rt></ruby>までまだ<strong><ruby>十分<rt>じゅうぶん</rt></ruby></strong><ruby>時間<rt>じかん</rt></ruby>があります。',
+        examplePlain: '駅までまだ十分時間があります。',
+        exampleVi: 'Vẫn còn đầy đủ thời gian để đi ra tới nhà ga.',
+      },
+      {
+        id: 'n4-c-48',
+        headword: '特別',
+        reading: 'とくべつ',
+        romaji: 'tokubetsu',
+        meaningVi: 'Đặc biệt, riêng biệt',
+        pos: 'TÍNH TỪ ĐUÔI な & PHÓ TỪ · N4',
+        sinoViet: 'ĐẶC BIỆT',
+        pitchAccent: 0,
+        note: '特別な日 (ngày đặc biệt); đối nghĩa là 普通 (ふつう - bình thường, thông thường).',
+        exampleRubyHtml: '<ruby>誕生日<rt>たんじょうび</rt></ruby>に<strong><ruby>特別<rt>とくべつ</rt></ruby></strong>な<ruby>料理<rt>りょうり</rt></ruby>を<ruby>作<rt>つく</rt></ruby>りました。',
+        examplePlain: '誕生日に特別な料理を作りました。',
+        exampleVi: 'Vào ngày sinh nhật tôi đã nấu một món ăn đặc biệt.',
+      },
     ],
     quiz: [
       {
@@ -1261,6 +1514,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Chia sai ngoại quan của いい: tuyệt đối không nói *いそうです, phải chèn さ thành よさそうです (trông có vẻ tốt đấy)!',
         'Nói *きれいそうです (cho chữ きれい): tuy tận cùng là い nhưng きれい (綺麗) là TÍNH TỪ ĐUÔI な, nên ngoại quan là きれいそうです (bỏ だ), còn truyền văn là きれいだそうです (giữ だ)!',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. Ngoại quan [Gốc từ + そうだ] vs Truyền văn [Thể ngắn + そうだ]',
+          ruleVi: 'Chỉ cần nhìn điểm ghép nối ngay trước そう: nếu ĐÃ CẮT đuôi ます/い/だ -> phán đoán trực quan bằng mắt ("trông sắp / trông có vẻ"); nếu GIỮ NGUYÊN thể ngắn (る/た/い/だ) -> dẫn lại lời người khác hoặc bản tin ("nghe nói là").',
+          contrastJp: 'この料理は辛そうです（nhìn đỏ rực thấy cay） ／ この料理は辛いそうです（nghe bạn kể là cay）',
+          contrastVi: 'Món này nhìn có vẻ cay / Nghe nói món này cay lắm.',
+        },
+        {
+          pairTitle: '2. 〜ようだ (Suy luận từ dấu hiệu giác quan tại chỗ) vs 〜らしい (Suy đoán có căn cứ tin đồn / Đúng bản chất)',
+          ruleVi: 'ようだ xuất phát từ cảm nhận trực tiếp của bản thân người nói (sờ trán thấy nóng -> 風邪をひいたようだ); らしい dựa trên thông tin nghe từ bên ngoài có độ tin cậy hoặc chỉ phẩm chất điển hình (男らしい, 春らしい天気).',
+          contrastJp: '部屋が暗いから留守のようだ（tự quan sát） ／ うわさでは来月結婚するらしい（tin bên ngoài）',
+          contrastVi: 'Phòng tối đèn nên hình như vắng nhà / Nghe đâu tháng sau anh ấy kết hôn.',
+        },
       ],
     },
     quiz: [
@@ -1577,6 +1844,20 @@ export const N4_LESSONS: Lesson[] = [
         'Chia sai bị động Nhóm 1 đuôi う (*買あれる là SAI): phải đổi う -> わ + れる (買われる, 言われる, 使われる)!',
         'Đặt bộ phận/đồ vật của mình làm chủ ngữ (*私の足は隣の人に踏まれました nghe rất dịch máy từ tiếng Anh): tiếng Nhật tự nhiên đặt NGƯỜI CHỊU ẢNH HƯỞNG làm chủ đề (私は...足を踏まれました).',
       ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. Tác nhân に (Người tác động trực tiếp) vs によって (Tác giả sáng tác, phát minh, kiến tạo)',
+          ruleVi: 'Trong câu bị động thông thường (được khen, bị mắng, bị hỏi) luôn dùng に; chỉ khi chủ ngữ là tác phẩm văn học, công trình kiến trúc, định luật khoa học và cần nêu rõ danh tính người sáng tạo thì mới dùng によって.',
+          contrastJp: '先生に褒められた（trực tiếp） ／ この橋は有名な技師によって設計された（kiến tạo）',
+          contrastVi: 'Được thầy khen / Cây cầu này được thiết kế bởi một kỹ sư danh tiếng.',
+        },
+        {
+          pairTitle: '2. Bị động chịu ảnh hưởng (〜られる) vs Nhận ân huệ (〜てもらう)',
+          ruleVi: 'Khi hành động của người khác gây phiền toái hoặc xảy ra ngoài ý muốn mình -> dùng Bị động (雨に降られた, 弟にパソコンを壊された). Khi hành động đó mang lại lợi ích đáng biết ơn -> dùng 〜てもらう / 〜てくれる!',
+          contrastJp: '✕ 友だちに手伝われました -> 〇 友だちに手伝ってもらいました',
+          contrastVi: 'Tôi được người bạn giúp đỡ.',
+        },
+      ],
     },
     quiz: [
       {
@@ -1653,6 +1934,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Nhầm 帰らせる với 帰られる khi xin phép về sớm: xin phép cho mình làm phải có âm S của thể Sai khiến (帰らせて = cho phép tôi về; 休ませて = cho phép tôi nghỉ)!',
         'Dùng 2 trợ từ を trong một mệnh đề sai khiến (*弟を野菜を食べさせる là SAI): bắt buộc đổi người thực hiện sang に!',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. Trợ từ を vs に dành cho Người thực hiện trong câu Sai khiến',
+          ruleVi: 'Nếu động từ gốc là Tự động từ (行く, 走る, 笑う, 泣く - chưa có tân ngữ を) -> người thực hiện đi với を. Nếu động từ gốc là Tha động từ (食べる, 書く, 読む - đã có tân ngữ を) -> người thực hiện bắt buộc đổi sang に để tránh lỗi lặp hai chữ を.',
+          contrastJp: '子どもを買い物に行かせる（tự động từ） ／ 子どもに本を読ませる（tha động từ）',
+          contrastVi: 'Cho con đi mua đồ / Cho con đọc sách.',
+        },
+        {
+          pairTitle: '2. V-させていただけませんか (Xin phép MÌNH làm) vs V-ていただけませんか (Nhờ NGƯỜI NGHE làm)',
+          ruleVi: 'Có させて (Sai khiến) = xin người nghe cho phép chính bản thân mình thực hiện hành động; chỉ có て (thể て thường) = nhờ đích thân người nghe thực hiện hành động giúp mình.',
+          contrastJp: '私に説明させていただけませんか（tôi giải thích） ／ もう一度説明していただけませんか（nhờ anh/chị giải thích）',
+          contrastVi: 'Xin cho phép tôi được trình bày / Xin anh/chị vui lòng giải thích lại giúp tôi.',
+        },
       ],
     },
     quiz: [
@@ -1732,6 +2027,20 @@ export const N4_LESSONS: Lesson[] = [
       commonMistakes: [
         'Dùng Tôn kính ngữ cho chính mình (*私は明日いらっしゃいます là LỖI NGHIÊM TRỌNG): bản thân mình đi/đến phải dùng 参ります hoặc 伺います!',
         'Dùng お〜になります cho động từ gốc 1 phách như 見る, 寝る, いる (*お見になります là SAI): phải dùng từ đặc biệt ご覧になります, お休みになります, いらっしゃいます.',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '1. お + [V bỏ ます] + になります (Tôn kính ngữ) vs お + [V bỏ ます] + します (Khiêm nhường ngữ)',
+          ruleVi: 'Nhìn đuôi cuối cùng: 〜になります luôn dành cho hành động của KHÁCH HÀNG / THẦY CÔ / CẤP TRÊN; 〜します (hoặc 〜いたします) luôn dành cho hành động của BẢN THÂN MÌNH hướng tới người trên.',
+          contrastJp: '先生はもうお読みになりましたか（thầy đọc） ／ 私がかばんをお持ちします（em xách giúp）',
+          contrastVi: 'Thầy đã đọc xong chưa ạ? / Để em xách cặp giúp thầy ạ.',
+        },
+        {
+          pairTitle: '2. Tiền tố お (Đi với từ thuần Nhật Hòa ngữ) vs Tiền tố ご (Đi với từ ghép Hán tự 2 chữ)',
+          ruleVi: 'Động từ đơn thuần Nhật (待つ, 持つ, 帰る, 読む) ghép với お (お待ちください, お持ちします); danh từ Hán tự 2 chữ nhóm 3 (案内, 連絡, 説明, 確認, 紹介) ghép với ご (ご案内します, ご確認ください). Ngoại lệ quen thuộc: お電話, お返事, お食事.',
+          contrastJp: '少々お待ちください（Hòa ngữ） ／ 資料をご確認ください（Hán ngữ）',
+          contrastVi: 'Xin vui lòng chờ một lát / Xin vui lòng kiểm tra tài liệu.',
+        },
       ],
     },
     quiz: [

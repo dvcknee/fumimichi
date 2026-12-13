@@ -3,6 +3,7 @@ import {
   getUnitsForLevel,
   LESSON_OUTLINES,
   LEVEL_BENCHMARKS,
+  LEVEL_CURRICULUM_GUIDES,
   loadAllStudyCardsWithMeta,
   loadAllVolumesBundle,
   loadCourseDictionary,
@@ -145,6 +146,31 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
 
     const indexed = await loadAllStudyCardsWithMeta();
     expect(indexed.filter((c) => c.category === 'thematic')).toHaveLength(240);
+
+    // Verify all 6 levels have complete curriculum blueprints and Kana cards are 100% Kanji-free
+    for (const lvl of ['kana', 'n5', 'n4', 'n3', 'n2', 'n1'] as const) {
+      const guide = LEVEL_CURRICULUM_GUIDES[lvl];
+      expect(guide.vocabTopicClusters.length).toBeGreaterThanOrEqual(5);
+      expect(guide.grammarPillars.length).toBeGreaterThanOrEqual(5);
+      expect(guide.topScorerStrategy.length).toBeGreaterThanOrEqual(3);
+    }
+
+    const bundle = await loadAllVolumesBundle();
+    const kanaCards = bundle.lessons.filter((l) => l.level === 'kana').flatMap((l) => l.cards ?? []);
+    expect(kanaCards.length).toBe(38);
+    for (const c of kanaCards) {
+      expect(/[\u4e00-\u9faf]/.test(c.headword)).toBe(false);
+      expect(/[\u4e00-\u9faf]/.test(c.examplePlain)).toBe(false);
+    }
+
+    // Verify every N5 and N4 grammar chapter has nuanceComparisons populated
+    const n5n4Grammar = bundle.lessons.filter(
+      (l) => (l.level === 'n5' || l.level === 'n4') && l.kind === 'grammar'
+    );
+    expect(n5n4Grammar.length).toBe(17);
+    for (const gl of n5n4Grammar) {
+      expect(gl.grammar?.nuanceComparisons?.length ?? 0).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('catches unsafe HTML tags or unbalanced <ruby> markup in curriculum validation (failure path)', async () => {

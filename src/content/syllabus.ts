@@ -1,4 +1,193 @@
-import type { LevelBenchmark, LevelId, SyllabusUnit } from '../domain/types';
+import type { LevelBenchmark, LevelCurriculumGuide, LevelId, SyllabusUnit } from '../domain/types';
+
+export const LEVEL_CURRICULUM_GUIDES: Readonly<Record<LevelId, LevelCurriculumGuide>> = {
+  kana: {
+    level: 'kana',
+    referenceStandard: 'JF Standard Tiền A1 · Ngữ âm học nhập môn tiếng Nhật chuẩn Tokyo',
+    canDoOutcome:
+      'Đọc và gõ phản xạ toàn bộ 114 tổ hợp âm tiết Hiragana / Katakana, bắt đúng nhịp phách Mora, xử lý thành thạo trường âm / âm ngắt / âm ghép Yoon và giao tiếp trọn vẹn bộ nghi thức mở lời (挨拶).',
+    kanjiAndFuriganaPolicy:
+      '100% thuần chữ Hiragana và Katakana (tuyệt đối chưa xen chữ Hán vào thẻ học hay câu mẫu để người mới tập trung tối đa cho mặt chữ cái và nhịp phách).',
+    vocabTopicClusters: [
+      'Đồ vật bàn học & lớp học đầu tiên (つくえ・いす・とけい・じしょ・えんぴつ)',
+      'Đời sống di chuyển & liên lạc hằng ngày (きっぷ・ちず・かぎ・かばん・でんわ・しんぶん)',
+      'Đồ uống, thiết bị & không gian hiện đại Katakana (コーヒー・パソコン・ノート・ホテル・コンビニ)',
+      'Âm phiên âm ngoại lai thế hệ mới (カフェ・パーティー・チェック・スマートフォン・ウィンドウ)',
+      'Bộ nghi thức chào hỏi, cảm ơn, xin phép & dùng bữa chuẩn văn hóa Nhật (挨拶 7 tình huống)',
+    ],
+    grammarPillars: [
+      'Đơn vị nhịp phách Mora (拍): phân biệt âm ghép 1 phách (しゃ) với 2 phách rời (しや)',
+      'Quy tắc trường âm Hiragana (あ・い・う・え/い・お/う) và dấu gạch trường âm Katakana (ー)',
+      'Cơ chế nhân đôi phụ âm của âm ngắt っ/ッ và 3 cách biến âm mũi ん (m / n / ng)',
+      'Hiện tượng vô thanh hóa nguyên âm i/u trong đuôi lịch sự です・ます',
+      'Làm quen vị trí trợ từ は・を・に・で・へ trong văn bản ngắn thuần Kana',
+    ],
+    topScorerStrategy: [
+      'Đọc theo nhịp vỗ tay từng phách Mora ngay từ bài đầu: tuyệt đối không lướt trường âm (như きょうしつ 4 phách vs きょしつ) vì 40% lỗi nghe sai ở N5-N4 bắt nguồn từ mất trường âm và âm ngắt.',
+      'Khóa chặt 12 cặp chữ dễ nhìn nhầm (シ/ツ, ソ/ン, さ/き, ぬ/め) bằng cách gõ Romaji trực tiếp không nhìn bàn phím gợi ý.',
+      'Chưa vội học chữ Hán khi Katakana còn ngập ngừng: đọc trôi chảy bài bưu thiếp và hội thoại thư viện cuối quyển Kana rồi mới mở Quyển 一 · N5.',
+    ],
+    postRoadmapPractice:
+      'Sau khi đóng ấn 8 chương Kana, chuyển sang mục 稽古 Ôn tập -> Phòng rèn Bảng 50 âm để khảo bài nghe đoán mặt chữ và ôn thẻ SRS Kana.',
+  },
+  n5: {
+    level: 'n5',
+    referenceStandard: 'JF Standard A1 · JEES JLPT N5 Official Guide (tương đương trọn bộ Sơ cấp 1 / Minna I)',
+    canDoOutcome:
+      'Hiểu và tự đặt câu trọn vẹn trong các tình huống sinh hoạt thiết yếu (giới thiệu, mua sắm, hỏi đường, lịch trình, rủ bạn bè, kể trải nghiệm); đọc hiểu văn bản ngắn có Furigana và nghe bắt thông tin chốt tại nhà ga, cửa hàng.',
+    kanjiAndFuriganaPolicy:
+      'Chỉ phân tích ~100 chữ Hán tượng hình & chỉ sự cốt lõi N5 (số đếm, thứ ngày, phương hướng, động từ cơ bản). Các từ vựng có chữ Hán vượt cấp trong câu ví dụ đều được viết bằng Hiragana chuẩn sách giáo khoa sơ cấp Nhật Bản.',
+    vocabTopicClusters: [
+      'Nhân xưng, nghề nghiệp & đồ vật cá nhân quanh mình (これ・それ・あれ)',
+      'Hệ thống số đếm, mệnh giá tiền Yên, mốc giờ giấc & 7 ngày trong tuần (百・千・万・曜日)',
+      'Động từ lịch trình sinh hoạt hằng ngày & phương tiện đi lại',
+      'Phương hướng không gian, vị trí nhà ga & cảnh vật tự nhiên (上・下・右・左・前・後)',
+      'Cặp tính từ đối nghĩa đuôi い / な miêu tả tính chất, giá cả & cảm nhận',
+      'Lượng từ đếm người (ひとり・ふたり・よにん) & đếm đồ vật cơ bản (〜つ・〜枚)',
+      'Hoạt động mua sắm, đọc viết, ăn uống & giải trí cuối tuần',
+      'Gia đình, thời tiết bốn mùa & hỏi thăm sức khỏe cơ bản',
+    ],
+    grammarPillars: [
+      'Khung câu danh từ (は / です / じゃありません), định ngữ sở hữu の & trợ từ thời gian に / から〜まで',
+      'Hệ trợ từ không gian cốt lõi: phân biệt đích đến (へ/に), vị trí tồn tại tĩnh (に) và nơi hành động (で)',
+      'Tính từ い / な (phủ định, quá khứ, nối câu 〜くて / 〜で), tồn tại (あります/います) & so sánh (より / 一番)',
+      'Trục xương sống thể て: nối chuỗi hành động, tiếp diễn/trạng thái (〜ている), xin phép & cấm đoán',
+      'Biểu đạt mong muốn (〜たい), mục đích di chuyển (V-ます + に行く), nghĩa vụ (〜なければならない) & trải nghiệm (〜たことがある)',
+      'Chuyển đổi sang Thể ngắn (普通形) để trích dẫn ý kiến (〜と思う), mệnh đề bổ ngữ danh từ, 〜とき & nhân quả (〜から / 〜ので)',
+    ],
+    topScorerStrategy: [
+      'Học động từ luôn đi kèm cặp [Trợ từ + Động từ] thay vì học từ rời (ví dụ: 電車に乗る, 駅で降りる, 友達に会う) để giải quyết triệt để bài điền trợ từ.',
+      'Thành thạo quy tắc biến âm thể て / た / ない của Động từ Nhóm 1 (đặc biệt bẫy 帰る, 走る, 入る, 切る thuộc Nhóm 1 và 買う -> 買わない).',
+      'Đọc kỹ bảng Phân biệt mẫu dễ nhầm (使い分け) cuối mỗi bài ngữ pháp để nắm chắc ranh giới giữa に vs で và 〜から vs 〜ので ngay từ sơ cấp.',
+    ],
+    postRoadmapPractice:
+      'Sau Chặng 4 - 6 của N5, sang mục 稽古 Ôn tập -> Võ đường chia thể (chọn Tầng Sơ đẳng 初伝 N5) và mở 3 Chuyên đề từ vựng N5 (Gia đình, Lượng từ & Ẩm thực).',
+  },
+  n4: {
+    level: 'n4',
+    referenceStandard: 'JF Standard A2 · JEES JLPT N4 Official Guide (tương đương trọn bộ Sơ cấp 2 / Minna II)',
+    canDoOutcome:
+      'Xử lý linh hoạt giao tiếp xã hội và công sở cơ bản: trình bày kế hoạch, giải thích lý do, nêu điều kiện, nhờ vả lịch sự, đọc hiểu bảng thông báo / email hẹn lịch và nghe phân loại thứ tự công việc cần làm ngay (課題理解).',
+    kanjiAndFuriganaPolicy:
+      'Mở rộng lên ~300 chữ Hán sơ - trung cấp (cặp chữ Hán Tự/Tha động từ, giao thông đô thị, trao đổi công việc, quy tắc xã hội). Mặc định vẫn bật Furigana nhưng khuyến khích bật chế độ "Ẩn chữ đã thuộc" khi đọc hiểu.',
+    vocabTopicClusters: [
+      'Lập kế hoạch, chuẩn bị, duy trì thói quen & vật dụng công sở (準備・予定・習慣・手帳)',
+      'Hệ thống cặp Tự động từ (が) & Tha động từ (を) biến đổi trạng thái (決まる/決める・閉まる/閉める)',
+      'Giao thông đô thị, cấp tàu nhanh/chậm & lộ trình di chuyển (出発・到着・急行・案内)',
+      'Trao đổi công việc, báo cáo sự cố & xác nhận thông tin (連絡・相談・故障・確認・説明)',
+      'Tâm lý, cảm xúc, mức độ cần thiết & định hướng tương lai (安心・心配・必要・複雑・将来)',
+      'Học thuật nền tảng, nội quy tập thể & thái độ xã hội (研究・教育・規則・注意・反対・自由)',
+    ],
+    grammarPillars: [
+      'Động từ thể Khả năng (可能形) và tam giác trạng thái: Tự động từ + ている vs Tha động từ + てある vs Chuẩn bị + ておく',
+      'Phân biệt mục đích chủ ý (〜ために) với mục đích trạng thái phi ý chí (〜ように)',
+      'Thể Ý chí (V-ようと思う), lời khuyên (〜たほうがいい) & ma trận 4 câu điều kiện (と・ば・たら・なら)',
+      'Trục hướng tâm Cho - Nhận ân huệ (〜てあげる・〜てくれる・〜てもらう) & câu hỏi gián tiếp (〜かどうか)',
+      'Phân biệt 4 sắc thái Ngoại quan, Truyền văn & Suy đoán (2 cấu trúc 〜そうだ・〜ようだ・〜らしい)',
+      'Thể Bị động (受身), Sai khiến (使役), Bị động sai khiến & hai trục Kính ngữ (尊敬語 vs 謙譲語)',
+    ],
+    topScorerStrategy: [
+      'Lập sổ đối chiếu cặp Tự động từ (đuôi -aru/-u đi với が) và Tha động từ (đuôi -eru/-su đi với を): đây là chìa khóa mở khóa cả bài Từ vựng lẫn Ngữ pháp 〜ている / 〜てある.',
+      'Phân biệt 2 mẫu 〜そうだ bằng đúng điểm nối: bỏ い/ます là nhìn bằng mắt ("trông có vẻ"); giữ nguyên thể ngắn là nghe kể lại ("nghe nói là").',
+      'Tuyệt đối tách bạch hành động của khách/cấp trên (Tôn kính ngữ お〜になる / いらっしゃる) với hành động của chính mình (Khiêm nhường ngữ お〜する / 伺う・参る・申す).',
+    ],
+    postRoadmapPractice:
+      'Đóng ấn xong N4, chuyển sang mục 稽古 Ôn tập -> Võ đường chia thể (chọn Tầng Trung đẳng 中伝 N4 + 24 câu gỡ bẫy Tự/Tha) và 3 Chuyên đề N4 (Y tế, Đời sống & Nhà ga).',
+  },
+  n3: {
+    level: 'n3',
+    referenceStandard: 'JF Standard B1 · JEES JLPT N3 Bridge to Intermediate (đối chiếu mạch Tobira / Shin Kanzen N3)',
+    canDoOutcome:
+      'Vượt qua ngưỡng "bức tường Trung cấp": đọc trực tiếp văn bản giải thích, thư tín giao dịch và trích đoạn văn học Nhật mà không phụ thuộc Furigana; hiểu hội thoại tốc độ tự nhiên có rút gọn khẩu ngữ.',
+    kanjiAndFuriganaPolicy:
+      'Tích lũy ~650 chữ Hán thông dụng, chuyển trọng tâm sang từ ghép Hán tự 2 chữ (二字熟語). Chế độ Furigana mặc định chuyển sang ẨN để rèn phản xạ mắt đọc chữ Hán thật (có thể bật lại tức thì trên thanh công cụ).',
+    vocabTopicClusters: [
+      'Từ ghép Hán tự 2 chữ chỉ biến đổi, tích lũy & nhận thức khoa học',
+      'Quan hệ xã hội, đánh giá thái độ & khuynh hướng hành vi',
+      'Từ tượng thanh - tượng hình (オノマトペ) & sắc thái tâm trạng đời sống',
+      'Từ vựng phản biện, lập luận hai chiều & ứng biến tình huống',
+      'Văn hóa, dịch vụ thương mại, giao dịch ngân hàng & thủ tục hành chính',
+      'Từ đa nghĩa Hòa ngữ & từ vựng văn chương cận đại (Thanh Không Văn Khố)',
+    ],
+    grammarPillars: [
+      'Biến đổi tỷ lệ thuận (〜につれて / 〜にしたがって) và đa chức năng của 〜によって',
+      'Bộ giới từ phức cốt lõi văn viết: phân biệt 〜に対して・〜に関して・〜にとって・〜について',
+      'Sắc thái thời gian & cơ hội: 〜うちに vs 〜間に, 〜たばかり vs 〜たところ, 〜ついでに',
+      'Giải mã biến âm khẩu ngữ rút gọn (〜ちゃう・〜とく・〜なきゃ) trong phần Nghe hiểu N3',
+      'Liên từ nghịch tiếp & đối lập hai mặt: 〜にもかかわらず・〜一方で・〜反面・〜わりに',
+      'Giả định nhấn mạnh, nguyên nhân hệ quả & trích dẫn trang trọng (〜さえ〜ば・〜おかげで/せいで・〜ということだ)',
+    ],
+    topScorerStrategy: [
+      'Tập thói quen tắt Furigana ở lần đọc đầu tiên: dùng âm Hán Việt để đoán nhanh nghĩa của từ ghép Hán tự 2 chữ mới gặp rồi mới bật Furigana kiểm tra lại trọng âm.',
+      'Trong bài Đọc hiểu trung văn N3, gạch chân ngay các từ nối chuyển ý (しかし, 一方で, つまり) vì đáp án câu hỏi "Ý chính của tác giả" luôn nằm ngay sau trục chuyển ý này.',
+      'Nắm chắc cặp biến đổi khẩu ngữ (〜てしまう -> 〜ちゃう, 〜なければならない -> 〜なきゃ) để không bị hụt thông tin ở phần Nghe phản xạ nhanh (即時応答).',
+    ],
+    postRoadmapPractice:
+      'Sau khi học Lộ trình N3, vào mục 稽古 Ôn tập -> Võ đường Thượng đẳng (奥伝) và luyện 3 Chuyên đề N3 (Công sở 報連相, Cảm xúc オノマトペ & Thủ tục số).',
+  },
+  n2: {
+    level: 'n2',
+    referenceStandard: 'JF Standard B2 · JEES JLPT N2 Business & Media Proficiency (đối chiếu Shin Kanzen Master N2)',
+    canDoOutcome:
+      'Đọc thông hiểu xã luận báo chí, báo cáo kinh tế, thông tư hành chính và đối chiếu thông tin đa văn bản (A/B); sử dụng chuẩn xác kính ngữ thương mại và nghe nắm bắt lập luận trong họp dự án, đàm phán.',
+    kanjiAndFuriganaPolicy:
+      'Làm chủ ~1,000+ chữ Hán báo chí & kinh tế, khai thác mạnh hệ thống Tiếp đầu ngữ / Tiếp vĩ ngữ Hán tự (不・無・未・非 / 〜化・〜性・〜率・〜的) để nhân rộng vốn từ học thuật.',
+    vocabTopicClusters: [
+      'Thuật ngữ kinh tế vĩ mô, cung cầu, tài chính & đàm phán doanh nghiệp',
+      'Hệ thống tiếp đầu ngữ & tiếp vĩ ngữ cấu tạo từ Hán tự học thuật',
+      'Ngôn ngữ báo chí, biến đổi môi trường, năng lượng & chính sách công',
+      'Động từ phức hợp (複合動詞: 〜込む・〜出す・〜直す・〜抜く) & tính từ đánh giá mức độ',
+      'Quán dụng ngữ kính ngữ thư tín thương mại & giao thức khách hàng',
+      'Ngữ vựng nghị luận văn hóa - giáo dục (khai sáng Thực học Fukuzawa Yukichi)',
+    ],
+    grammarPillars: [
+      'Bối cảnh & mốc khởi điểm trang trọng: phân biệt 〜に際して・〜にあたって・〜を契機に・〜をきっかけに',
+      'Phạm vi bao quát & tăng tiến: 〜にわたって・〜を通じて・〜のみならず・〜ばかりか・〜はもちろん',
+      'Tất yếu tâm lý & cưỡng bức logic: 〜ざるを得ない・〜ないわけにはいかない・〜ずにはいられない',
+      'Phủ định bộ phận & nghi vấn phản biện: 〜わけではない・〜とは限らない・〜というものではない',
+      'Hệ quả kéo theo & tương quan: 〜にともなって・〜につけ・〜次第で・〜いかんで',
+      'Kỹ thuật đọc đối chiếu hai văn bản A/B (情報検索・統合理解) và cấu trúc thư thương mại',
+    ],
+    topScorerStrategy: [
+      'Phân nhóm các mẫu ngữ pháp N2 theo "Sắc thái đánh giá của người viết" (tích cực như 〜にあたって vs trung tính/cảnh báo như 〜に際して) thay vì chỉ dịch nghĩa tiếng Việt tương đương.',
+      'Chú ý đặc biệt tới các Phó từ hô ứng đứng đầu câu (決して〜ない, 必ずしも〜とは限らない, 今にも〜そうだ) để chốt đáp án bài đục lỗ ngữ pháp văn bản (文章の文法) trong 15 giây.',
+      'Rèn đọc đối chiếu văn bản A và B bằng cách xác định trước: "Điểm hai tác giả cùng đồng thuận" và "Điểm khác biệt về giải pháp của từng bên".',
+    ],
+    postRoadmapPractice:
+      'Kết hợp ôn thẻ SRS cấp N2, hoàn thành Tầng Thượng đẳng (奥伝) Võ đường chia thể và luyện sâu 2 Chuyên đề N2 (Kinh tế thương mại & Xã luận báo chí) trong khu Ôn tập.',
+  },
+  n1: {
+    level: 'n1',
+    referenceStandard: 'JF Standard C1 · JEES JLPT N1 Academic, Literary & Classical Mastery (Shin Kanzen Master N1)',
+    canDoOutcome:
+      'Đọc thấu thị các bài bình luận triết học, mỹ học, phê bình xã hội trừu tượng và văn chương kinh điển Nhật Bản; phân biệt sắc thái tinh vi của Hòa ngữ bậc cao, Tứ tự thành ngữ và cấu trúc Văn ngôn cổ điển.',
+    kanjiAndFuriganaPolicy:
+      'Bao quát khung ~2,136 chữ Hán thông dụng (常用漢字), bao gồm các cách đọc âm Kun đặc biệt bậc cao (促す・覆す・培う・携わる) và từ ghép học thuật trừu tượng.',
+    vocabTopicClusters: [
+      'Động từ & tính từ Hòa ngữ bậc cao giàu sức gợi trong văn bình luận (促す・覆す・培う・潔い)',
+      'Thuật ngữ tư duy phản biện, nhận thức luận & phê bình học thuật (本質・概念・矛盾・示唆・乖離)',
+      'Tứ tự thành ngữ (四字熟語) & quán dụng ngữ bộ phận cơ thể trong văn viết',
+      'Từ vựng chính trị, pháp chế, đạo đức khoa học & quản trị vĩ mô',
+      'Phó từ hô ứng sắc thái tinh tế & liên từ chuyển luận bậc cao (まして・いわんや・すなわち)',
+      'Từ vựng mỹ học truyền thống & văn chương cận đại (Natsume Soseki · Okakura Tenshin)',
+    ],
+    grammarPillars: [
+      'Tàn dư ngữ pháp Văn ngôn cổ điển trong tiếng Nhật hiện đại: 〜ずんば・〜べからず・〜たりとも・〜んがため',
+      'Nhấn mạnh cực hạn & nhượng bộ tuyệt đối: 〜極まりない・〜の至り・〜といえども・〜であれ〜であれ',
+      'Đối chiếu tư cách & sự bất tương xứng: 〜にして・〜ならではの・〜にもまして・〜はおろか',
+      'Tình thế bất khả kháng & hệ quả tức thì: 〜や否や・〜が早いか・〜そばから・〜ないではすまない',
+      'Phủ định triệt để & giới hạn: 〜べくもない・〜にたえない・〜どころではない・〜といったらない',
+      'Phương pháp mổ xẻ bài Bình luận triết học (評論文): tách 対比構造 (trục đối lập nhị nguyên) và 筆者の主張',
+    ],
+    topScorerStrategy: [
+      'Không học vẹt từng chữ rời ở N1: luôn học từ vựng học thuật trong cụm kết hợp cố định (Collocation, ví dụ: 気運を醸成する, 定説を覆す, 示唆に富む) để giải bài Cách dùng từ (用法) đạt điểm tuyệt đối.',
+      'Khi đọc trường văn triết luận N1 dài 1,000 chữ, hãy khoanh tròn các mệnh đề định nghĩa của chính tác giả (〜とは...である / 〜にほかならない) thay vì suy diễn theo cảm tính cá nhân.',
+      'Nắm gốc Văn ngôn của các trợ động từ cổ (べし, ず, たり, なり, ごとし) sẽ giúp bạn hiểu thấu bản chất của hơn 60 mẫu ngữ pháp N1 mà không bao giờ nhầm công thức nối.',
+    ],
+    postRoadmapPractice:
+      'Sau khi hoàn thành Lộ trình N1, dùng khu 稽古 Ôn tập để nạp Chuyên đề Bình luận học thuật & Tứ tự thành ngữ N1 vào SRS, rồi kiểm chứng năng lực thực chiến bên mục 模擬試験 Thi thử.',
+  },
+};
 
 export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
   kana: {
@@ -8,7 +197,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '5 quy tắc phách & câu chào hỏi',
     equivalentScope: 'Khung nhập môn mặt chữ, nhịp Mora & giao tiếp mở lời (挨拶)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 8 chương qua 3 chặng nhập môn (33 thẻ từ nền tảng, kèm Bảng 50 âm tương tác 114 âm tiết và luyện nghe nhận mặt chữ).',
+      'Ấn bản tinh chọn hiện có: 8 chương qua 3 chặng nhập môn (45 mục từ & thuật ngữ thuần Kana, kèm Bảng 50 âm tương tác 114 âm tiết và luyện nghe nhận mặt chữ).',
   },
   n5: {
     level: 'n5',
@@ -17,7 +206,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~80 - 85 mẫu câu',
     equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 1 (đối chiếu mạch bài Minna I / Genki I)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 20 chương đại diện qua 6 chặng xoắn ốc (59 mục từ & chữ Hán trọng tâm, 7 chuyên đề ngữ pháp cốt lõi, đọc hiểu & nghe hội thoại; kho từ vựng mở rộng theo đợt từ JMdict).',
+      'Ấn bản tinh chọn hiện có: 20 chương qua 6 chặng xoắn ốc (65 thẻ từ & chữ Hán đúng chuẩn N5, 7 chuyên đề ngữ pháp kèm bảng phân biệt mẫu dễ nhầm 使い分け, đọc hiểu, nghe hội thoại & 60 từ chuyên đề mở rộng N5).',
   },
   n4: {
     level: 'n4',
@@ -26,7 +215,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~200 - 220 mẫu (+130 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 2 (đối chiếu mạch bài Minna II / Genki II)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (45 mục từ & chữ Hán cốt lõi, Tự/Tha động từ, 4 dạng câu điều kiện, Bị động/Sai khiến và Kính ngữ công sở).',
+      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (48 thẻ từ & chữ Hán cốt lõi, 9 chuyên đề ngữ pháp kèm ma trận phân biệt Tự/Tha, 4 câu điều kiện, truyền văn & Kính ngữ, cùng 60 từ chuyên đề mở rộng N4).',
   },
   n3: {
     level: 'n3',

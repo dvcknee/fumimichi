@@ -43,11 +43,19 @@ export interface GrammarExample {
   analysis: string;
 }
 
+export interface GrammarNuanceComparison {
+  pairTitle: string;
+  ruleVi: string;
+  contrastJp: string;
+  contrastVi: string;
+}
+
 export interface GrammarTheory {
   coreMeaning: string;
   structure: string[];
   examples: GrammarExample[];
   commonMistakes: string[];
+  nuanceComparisons?: GrammarNuanceComparison[];
 }
 
 export interface ReadingPassage {
@@ -132,6 +140,17 @@ export interface LevelBenchmark {
   targetGrammar: string;
   equivalentScope: string;
   rolloutNote: string;
+}
+
+export interface LevelCurriculumGuide {
+  level: LevelId;
+  referenceStandard: string;
+  canDoOutcome: string;
+  kanjiAndFuriganaPolicy: string;
+  vocabTopicClusters: string[];
+  grammarPillars: string[];
+  topScorerStrategy: string[];
+  postRoadmapPractice: string;
 }
 
 export interface SyllabusUnit {

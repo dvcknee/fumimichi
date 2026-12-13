@@ -8,6 +8,7 @@ export {
 export {
   getUnitsForLevel,
   LEVEL_BENCHMARKS,
+  LEVEL_CURRICULUM_GUIDES,
   SYLLABUS_UNITS,
 } from './syllabus';
 

@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
   LEVEL_BENCHMARKS,
+  LEVEL_CURRICULUM_GUIDES,
   LEVEL_METAS,
   PLACEMENT_TESTS,
 } from '../../content/index';
@@ -78,6 +80,8 @@ export function RoadmapView({
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
   const benchmark = LEVEL_BENCHMARKS[selectedLevel];
+  const guide = LEVEL_CURRICULUM_GUIDES[selectedLevel];
+  const [blueprintOpen, setBlueprintOpen] = useState<boolean>(true);
   const units = getUnitsForLevel(selectedLevel);
   const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort(
     (a, b) => a.order - b.order
@@ -258,6 +262,74 @@ export function RoadmapView({
           </div>
 
           <div className="text-muted text-xs">{benchmark.rolloutNote}</div>
+        </section>
+
+        <section className="paper-sheet stack-md" aria-label="Bản đồ phân bổ kiến thức và chiến lược học thuật của cấp độ">
+          <div className="row-between hairline-bottom">
+            <div className="stack-xs">
+              <span className="kicker">学習設計図 · BẢN ĐỒ PHÂN BỔ CHỦ ĐỀ, NGỮ PHÁP & CHIẾN LƯỢC HỌC THUẬT</span>
+              <div className="text-sm font-semibold">{guide.referenceStandard}</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setBlueprintOpen((v) => !v)}
+            >
+              {blueprintOpen ? 'Thu gọn bản đồ' : 'Xem chi tiết phân bổ kiến thức'}
+            </button>
+          </div>
+
+          <div className="stack-xs">
+            <span className="kicker">CHUẨN ĐẦU RA NĂNG LỰC (CAN-DO)</span>
+            <p className="text-sm prose-wide">{guide.canDoOutcome}</p>
+          </div>
+
+          {blueprintOpen && (
+            <div className="stack-lg hairline-top">
+              <div className="ruled-callout stack-xs">
+                <span className="kicker">漢字・振り仮名方針 · QUY TẮC PHÂN TẦNG CHỮ HÁN & FURIGANA (CHỐNG LỆCH CẤP)</span>
+                <p className="text-sm prose-wide">{guide.kanjiAndFuriganaPolicy}</p>
+              </div>
+
+              <div className="split-2">
+                <div className="stack-sm">
+                  <span className="kicker">
+                    語彙分野 · CÁC NHÓM CHỦ ĐỀ TỪ VỰNG PHÂN BỔ TRONG QUYỂN ({guide.vocabTopicClusters.length} NHÓM)
+                  </span>
+                  <ul className="bullet-list stack-sm text-sm">
+                    {guide.vocabTopicClusters.map((topic) => (
+                      <li key={topic}>{topic}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="stack-sm">
+                  <span className="kicker">
+                    文法体系 · CÁC TRỤC NGỮ PHÁP CỐT LÕI CỦA QUYỂN ({guide.grammarPillars.length} TRỤC)
+                  </span>
+                  <ul className="bullet-list stack-sm text-sm">
+                    {guide.grammarPillars.map((pillar) => (
+                      <li key={pillar}>{pillar}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="stack-sm hairline-top">
+                <span className="kicker">熟達者の学習法 · PHƯƠNG PHÁP HỌC TUẦN TỰ CỦA HỌC VIÊN ĐẠT ĐIỂM CAO</span>
+                <ul className="bullet-list stack-sm text-sm">
+                  {guide.topScorerStrategy.map((tip) => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="ruled-callout stack-xs">
+                <span className="kicker">稽古への接続 · BƯỚC LUYỆN TẬP TIẾP THEO SAU KHI NẮM VỮNG LỘ TRÌNH</span>
+                <p className="text-sm prose-wide">{guide.postRoadmapPractice}</p>
+              </div>
+            </div>
+          )}
         </section>
 
         {selectedLevel === 'kana' && (

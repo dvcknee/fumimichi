@@ -14,7 +14,7 @@ import {
   recomputeLevelUnlocks,
 } from '../domain/progress';
 import { formatAppRoute, parseAppRoute, type AppRoute } from '../domain/router';
-import { createInitialSrsCard, getDueSrsCards, scheduleSrsReview } from '../domain/srs';
+import { createInitialSrsCard, getDueSrsCards, scheduleSrsReview, type SrsReviewGrade } from '../domain/srs';
 import type {
   CustomSrsCard,
   DojoKataRecord,
@@ -380,11 +380,11 @@ export function App() {
     commitProgress((prev) => deleteCardFromProgress(prev, cardId, nowIso));
   }
 
-  function handleReviewCardResult(cardId: string, remembered: boolean) {
+  function handleReviewCardResult(cardId: string, grade: SrsReviewGrade) {
     const nowIso = new Date().toISOString();
     commitProgress((prev) => {
       const existing = prev.srsDeck[cardId] ?? createInitialSrsCard(cardId, nowIso);
-      const updatedCard = scheduleSrsReview(existing, remembered, nowIso);
+      const updatedCard = scheduleSrsReview(existing, grade, nowIso);
       const nextDeleted = { ...(prev.deletedCardIds ?? {}) };
       delete nextDeleted[cardId];
 

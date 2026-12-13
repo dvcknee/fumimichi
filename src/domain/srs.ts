@@ -21,9 +21,11 @@ export function createInitialSrsCard(cardId: string, nowIso: string): SrsCardSta
   };
 }
 
+export type SrsReviewGrade = boolean | 'again' | 'hard' | 'good';
+
 export function scheduleSrsReview(
   current: SrsCardState,
-  remembered: boolean,
+  remembered: SrsReviewGrade,
   nowIso: string
 ): SrsCardState {
   const nowMs = Date.parse(nowIso);
@@ -31,7 +33,10 @@ export function scheduleSrsReview(
     throw new Error(`Invalid ISO timestamp: ${nowIso}`);
   }
 
-  if (!remembered) {
+  const normalizedGrade: 'again' | 'hard' | 'good' =
+    typeof remembered === 'boolean' ? (remembered ? 'good' : 'again') : remembered;
+
+  if (normalizedGrade === 'again') {
     const retryDue = new Date(nowMs + 10 * 60 * 1000).toISOString();
     return {
       cardId: current.cardId,
@@ -39,6 +44,21 @@ export function scheduleSrsReview(
       intervalDays: 0,
       dueAt: retryDue,
       lapses: current.lapses + 1,
+      lastReviewedAt: nowIso,
+    };
+  }
+
+  if (normalizedGrade === 'hard') {
+    const holdBox = Math.max(1, current.box);
+    const currentBase = SRS_BOX_INTERVALS_DAYS[holdBox] ?? 1;
+    const hardDays = holdBox <= 1 ? 1 : Math.max(1, Math.floor(currentBase * 0.5));
+    const dueAt = new Date(nowMs + hardDays * 24 * 60 * 60 * 1000).toISOString();
+    return {
+      cardId: current.cardId,
+      box: holdBox,
+      intervalDays: hardDays,
+      dueAt,
+      lapses: current.lapses,
       lastReviewedAt: nowIso,
     };
   }

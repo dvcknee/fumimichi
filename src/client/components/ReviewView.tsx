@@ -14,7 +14,7 @@ import {
 } from '../../domain/analytics';
 import { isLevelUnlockedForViewer, parseBulkCustomCards } from '../../domain/progress';
 import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
-import { getDueSrsCards, isSrsLeech, scheduleSrsReview } from '../../domain/srs';
+import { getDueSrsCards, isSrsLeech, scheduleSrsReview, type SrsReviewGrade } from '../../domain/srs';
 import { LEVEL_ORDER, type CustomSrsCard, type LevelId, type UserProgressState } from '../../domain/types';
 import { getTodayYmd, speakJapanese } from '../storage';
 import { HankoSeal, IconLock, IconVolume } from './Icons';
@@ -33,7 +33,7 @@ interface ReviewViewProps {
   initialZone?: ReviewZoneId;
   initialTopicId?: string | null;
   onSelectTopicRoute?: (topicId: string | null) => void;
-  onReviewCardResult: (cardId: string, remembered: boolean) => void;
+  onReviewCardResult: (cardId: string, grade: SrsReviewGrade) => void;
   onBookmarkCardsBatch: (cardIds: string[]) => void;
   onAddCustomCards: (cards: CustomSrsCard[]) => void;
   onDeleteCard: (cardId: string) => void;
@@ -98,6 +98,14 @@ function inferCustomCardMeta(c: CustomSrsCard): Pick<CardLookupMeta, 'level' | '
   }
   if (c.id.startsWith('conj-')) {
     return { level: 'custom', category: 'grammar', sourceTitle: 'Võ đường chia thể' };
+  }
+  const matchedOutline = LESSON_OUTLINES.find((l) => c.id.startsWith(`${l.id}-`));
+  if (matchedOutline) {
+    return {
+      level: matchedOutline.level,
+      category: 'vocab',
+      sourceTitle: `Trích từ chương: ${matchedOutline.title}`,
+    };
   }
   return { level: 'custom', category: 'custom', sourceTitle: 'Thẻ tự biên soạn' };
 }
@@ -203,6 +211,8 @@ export function ReviewView({
       });
     }
     for (const c of progress.customCards) {
+      // Never let a legacy customCards snapshot overwrite a built-in curriculum or thematic card
+      if (map.has(c.id)) continue;
       const inferred = inferCustomCardMeta(c);
       map.set(c.id, {
         headword: c.headword,
@@ -269,15 +279,27 @@ export function ReviewView({
     setOutcome(null);
   }, [activeCard?.id]);
 
+  const isPromptStyleCustomCard = activeCard
+    ? activeCard.category === 'grammar' ||
+      activeCard.id.startsWith('exam-miss-') ||
+      activeCard.id.startsWith('quiz-miss-') ||
+      activeCard.id.startsWith('grammar-') ||
+      activeCard.id.startsWith('conj-')
+    : false;
   const isPureKanaReading = activeCard
-    ? /^[\u3040-\u309f\u30a0-\u30ffー・\s]+$/.test(activeCard.reading.trim())
+    ? !isPromptStyleCustomCard &&
+      /^[\u3040-\u309f\u30a0-\u30ffー・\s]+$/.test(activeCard.reading.trim())
     : true;
   const isLongPromptCard = activeCard
-    ? activeCard.headword.length > 10 || activeCard.category === 'grammar'
+    ? activeCard.headword.length > 10 || isPromptStyleCustomCard
     : false;
+  const hardPassPreview = useMemo(() => {
+    if (!activeSrsState) return null;
+    return scheduleSrsReview(activeSrsState, 'hard', new Date().toISOString());
+  }, [activeSrsState]);
   const nextPassPreview = useMemo(() => {
     if (!activeSrsState) return null;
-    return scheduleSrsReview(activeSrsState, true, new Date().toISOString());
+    return scheduleSrsReview(activeSrsState, 'good', new Date().toISOString());
   }, [activeSrsState]);
 
   const allSrsStates = Object.values(progress.srsDeck);
@@ -467,9 +489,9 @@ export function ReviewView({
     }
   }
 
-  function handleGrade(remembered: boolean) {
+  function handleGrade(grade: 'again' | 'hard' | 'good') {
     if (!activeCard) return;
-    onReviewCardResult(activeCard.id, remembered);
+    onReviewCardResult(activeCard.id, grade);
     setRecallInput('');
     setRevealed(false);
     setOutcome(null);
@@ -778,7 +800,8 @@ export function ReviewView({
                     </div>
                     {recallInput.trim() && (
                       <div className="text-muted jp-sans text-xs">
-                        Hiragana: <strong>{romajiToHiragana(recallInput, { finalizeTrailingN: false })}</strong>
+                        Hiragana nhận diện:{' '}
+                        <strong>{romajiToHiragana(recallInput, { finalizeTrailingN: true })}</strong>
                       </div>
                     )}
                   </form>
@@ -806,9 +829,14 @@ export function ReviewView({
                 {revealed && (
                   <div className="stack-md hairline-top" aria-live="polite">
                     {outcome && outcome.status !== 'nudge' && (
-                      <strong className={outcome.correct ? 'text-success' : 'text-danger'}>
-                        {outcome.correct ? 'Gõ chính xác' : `Âm đọc chuẩn: ${activeCard.reading}`}
-                      </strong>
+                      <div
+                        className={`font-semibold ${outcome.correct ? 'text-success' : 'text-danger'}`}
+                        role="status"
+                      >
+                        {outcome.correct
+                          ? `Chính xác · Bạn gõ: "${outcome.normalizedUser}"`
+                          : `Chưa khớp · Bạn vừa gõ: "${outcome.normalizedUser}" · Âm đọc chuẩn: ${activeCard.reading}`}
+                      </div>
                     )}
                     {!isPureKanaReading && (
                       <div className="jp-sans font-semibold text-success">
@@ -825,11 +853,14 @@ export function ReviewView({
                       <div className="ruled-callout jp-serif">{activeCard.examplePlain}</div>
                     )}
                     <div className="row-wrap">
-                      <button type="button" className="btn" onClick={() => handleGrade(false)}>
-                        Chưa thuộc (Về Hộp 0 · Ôn lại sau 10 phút)
+                      <button type="button" className="btn" onClick={() => handleGrade('again')}>
+                        Chưa thuộc (Về Hộp 0 · 10 phút)
                       </button>
-                      <button type="button" className="btn btn-primary" onClick={() => handleGrade(true)}>
-                        Đã thuộc (Lên Hộp {nextPassPreview?.box ?? 1} · +{nextPassPreview?.intervalDays ?? 1} ngày
+                      <button type="button" className="btn btn-soft" onClick={() => handleGrade('hard')}>
+                        Nhớ mang máng (Hộp {hardPassPreview?.box ?? 1} · +{hardPassPreview?.intervalDays ?? 1} ngày)
+                      </button>
+                      <button type="button" className="btn btn-primary" onClick={() => handleGrade('good')}>
+                        Nhớ chắc (Lên Hộp {nextPassPreview?.box ?? 1} · +{nextPassPreview?.intervalDays ?? 1} ngày
                         {activeCard.leech ? ' · nhịp ôn dày' : ''})
                       </button>
                     </div>
@@ -1527,6 +1558,12 @@ export function ReviewView({
                             )}
                           </div>
                         </div>
+                        {topicDrillInput.trim() && (
+                          <div className="text-muted jp-sans text-xs">
+                            Hiragana nhận diện:{' '}
+                            <strong>{romajiToHiragana(topicDrillInput, { finalizeTrailingN: true })}</strong>
+                          </div>
+                        )}
                       </form>
 
                       {topicDrillOutcome?.status === 'nudge' && (
@@ -1538,11 +1575,14 @@ export function ReviewView({
                       {topicDrillRevealed && (
                         <div className="stack-sm hairline-top" data-furigana={topicFurigana ? 'on' : 'off'}>
                           {topicDrillOutcome && topicDrillOutcome.status !== 'nudge' && (
-                            <strong className={topicDrillOutcome.correct ? 'text-success' : 'text-danger'}>
+                            <div
+                              className={`font-semibold ${topicDrillOutcome.correct ? 'text-success' : 'text-danger'}`}
+                              role="status"
+                            >
                               {topicDrillOutcome.correct
-                                ? 'Chính xác!'
-                                : `Cách đọc đúng: ${activeTopicDrillCard.reading}`}
-                            </strong>
+                                ? `Chính xác · Bạn gõ: "${topicDrillOutcome.normalizedUser}"`
+                                : `Chưa khớp · Bạn vừa gõ: "${topicDrillOutcome.normalizedUser}" · Cách đọc đúng: ${activeTopicDrillCard.reading}`}
+                            </div>
                           )}
                           <div className="row-between">
                             <div className="title-item">{activeTopicDrillCard.meaningVi}</div>

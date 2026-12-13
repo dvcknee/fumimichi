@@ -375,13 +375,13 @@ export function ConjugationView({
   const liveHiraganaPreview = useMemo(() => {
     const trimmed = answerInput.trim();
     if (!trimmed) return '';
-    return romajiToHiragana(trimmed, { finalizeTrailingN: false });
+    return romajiToHiragana(trimmed, { finalizeTrailingN: true });
   }, [answerInput]);
 
   const livePairHiraganaPreview = useMemo(() => {
     const trimmed = pairInput.trim();
     if (!trimmed) return '';
-    return romajiToHiragana(trimmed, { finalizeTrailingN: false });
+    return romajiToHiragana(trimmed, { finalizeTrailingN: true });
   }, [pairInput]);
 
   const filteredInspectWords = useMemo(() => {

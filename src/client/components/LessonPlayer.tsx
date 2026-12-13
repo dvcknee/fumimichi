@@ -415,11 +415,11 @@ export function LessonPlayer({
     : [];
 
   const liveHiraganaPreview = recallInput.trim()
-    ? romajiToHiragana(recallInput, { finalizeTrailingN: false })
+    ? romajiToHiragana(recallInput, { finalizeTrailingN: true })
     : '';
 
   const liveClozePreview = clozeInput.trim()
-    ? romajiToHiragana(clozeInput, { finalizeTrailingN: false })
+    ? romajiToHiragana(clozeInput, { finalizeTrailingN: true })
     : '';
 
   const quizQuestionAnswered = isClozeQuestion
@@ -739,14 +739,18 @@ export function LessonPlayer({
                     </form>
 
                     {recallOutcome?.status === 'nudge' && (
-                      <div className="nudge-notice">{recallOutcome.nudgeMessage}</div>
+                      <div className="nudge-notice" role="status">{recallOutcome.nudgeMessage}</div>
                     )}
 
                     {recallOutcome && recallOutcome.status !== 'nudge' && (
-                      <div className={`font-semibold ${recallOutcome.correct ? 'text-success' : 'text-danger'}`}>
+                      <div
+                        className={`font-semibold ${recallOutcome.correct ? 'text-success' : 'text-danger'}`}
+                        role="status"
+                        aria-live="polite"
+                      >
                         {recallOutcome.correct
-                          ? `Chính xác: ${currentCard.reading} (${currentCard.romaji})`
-                          : `Âm đọc chuẩn: ${recallOutcome.normalizedExpected} (${currentCard.romaji})`}
+                          ? `Chính xác · Bạn gõ: "${recallOutcome.normalizedUser}" (${currentCard.romaji})`
+                          : `Chưa khớp · Bạn vừa gõ: "${recallOutcome.normalizedUser}" · Âm đọc chuẩn: ${recallOutcome.normalizedExpected} (${currentCard.romaji})`}
                       </div>
                     )}
                   </>
@@ -1098,7 +1102,7 @@ export function LessonPlayer({
                 Bối cảnh: {lesson.listening.situationVi}
               </p>
               <div className="ruled-callout stack-sm">
-                <span className="kicker">課題 · CÂU HỎI ĐỊNH HƯỚNG TRƯỚC KHI NGHE (CHUẨN ĐỀ THI JLPT)</span>
+                <span className="kicker">課題 · CÂU HỎI ĐỊNH HƯỚNG TRƯỚC KHI NGHE (GIỌNG ĐỌC THIẾT BỊ JA-JP + KỊCH BẢN 台本)</span>
                 <div className="font-semibold">{lesson.listening.questionPromptVi}</div>
               </div>
             </header>

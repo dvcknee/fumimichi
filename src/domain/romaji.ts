@@ -139,12 +139,20 @@ export function romajiToHiragana(rawInput: string, options?: { finalizeTrailingN
         i += 1;
         continue;
       }
-      if (!VOWELS.has(next) && !(next === 'y' && VOWELS.has(input[i + 2] ?? ''))) {
-        if (next === 'n' && i + 1 === input.length - 1 && !finalizeN) {
+      if (next === 'n') {
+        const afterNext = input[i + 2];
+        // Explicit IME double-n ("nihonn", "shinbunn", "konnnichiwa", "honnto") emits a single ん
+        if (!afterNext || (!VOWELS.has(afterNext) && afterNext !== 'y')) {
           out += 'ん';
           i += 2;
           continue;
         }
+        // "annai", "shinnen", "hannya": first n is ん, second n pairs with the following vowel/y
+        out += 'ん';
+        i += 1;
+        continue;
+      }
+      if (!VOWELS.has(next) && !(next === 'y' && VOWELS.has(input[i + 2] ?? ''))) {
         out += 'ん';
         i += 1;
         continue;

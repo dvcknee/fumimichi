@@ -423,14 +423,7 @@ export function NotebookView({
                         <button
                           type="button"
                           className="link-action"
-                          onClick={() =>
-                            onBookmarkCard(item.id, {
-                              headword: item.headword,
-                              reading: item.reading,
-                              meaningVi: item.meaningVi,
-                              examplePlain: item.examplePlain,
-                            })
-                          }
+                          onClick={() => onBookmarkCard(item.id)}
                         >
                           + Kẹp Sổ ôn
                         </button>

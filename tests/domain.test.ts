@@ -35,10 +35,23 @@ describe('Romaji & Active Recall Engine', () => {
     expect(katakanaToHiragana('プログラミング')).toBe('ぷろぐらみんぐ');
   });
 
-  it('keeps trailing single n pending in live typing mode until finalized', () => {
+  it('keeps trailing single n pending in live typing mode until finalized and handles trailing n/nn/nnn cleanly', () => {
     expect(romajiToHiragana('nihon', { finalizeTrailingN: false })).toBe('にほn');
     expect(romajiToHiragana('nihonn', { finalizeTrailingN: false })).toBe('にほん');
     expect(romajiToHiragana('nihon', { finalizeTrailingN: true })).toBe('にほん');
+    expect(romajiToHiragana('nihonn', { finalizeTrailingN: true })).toBe('にほん');
+    expect(romajiToHiragana('shinbun')).toBe('しんぶん');
+    expect(romajiToHiragana('shinbunn')).toBe('しんぶん');
+    expect(romajiToHiragana('hon')).toBe('ほん');
+    expect(romajiToHiragana('honn')).toBe('ほん');
+    expect(romajiToHiragana('an')).toBe('あん');
+    expect(romajiToHiragana('ann')).toBe('あん');
+    expect(romajiToHiragana('toan')).toBe('とあん');
+    expect(romajiToHiragana('konbanwa')).toBe('こんばんわ');
+    expect(romajiToHiragana('konnnichiwa')).toBe('こんにちわ');
+    expect(romajiToHiragana('annai')).toBe('あんない');
+    expect(checkActiveRecallAnswer('shinbun', 'しんぶん').correct).toBe(true);
+    expect(checkActiveRecallAnswer('shinbunn', 'しんぶん').correct).toBe(true);
   });
 
   it('rejects blank or mismatched active-recall answers (failure path)', () => {
@@ -62,6 +75,11 @@ describe('SRS Scheduling Engine', () => {
     const c2 = scheduleSrsReview(c1, true, '2026-12-09T10:00:00.000Z');
     expect(c2.box).toBe(2);
     expect(c2.intervalDays).toBe(3);
+
+    const hardHold = scheduleSrsReview(c2, 'hard', '2026-12-12T10:00:00.000Z');
+    expect(hardHold.box).toBe(2);
+    expect(hardHold.lapses).toBe(0);
+    expect(hardHold.intervalDays).toBe(1);
 
     const forgot = scheduleSrsReview(c2, false, '2026-12-12T10:00:00.000Z');
     expect(forgot.box).toBe(0);

@@ -896,16 +896,22 @@ body::before {
   }
 
   .btn {
-    min-height: 42px;
+    min-height: 44px;
   }
 
   .btn-sm {
-    min-height: 38px;
-    padding: 0.42rem 0.72rem;
+    min-height: 40px;
+    padding: 0.44rem 0.75rem;
+  }
+
+  .link-action {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
   }
 
   .volume-tab {
-    min-height: 42px;
+    min-height: 44px;
   }
 }
 
@@ -1454,6 +1460,24 @@ body::before {
   align-items: flex-end;
   gap: 0.3rem;
   text-align: right;
+}
+
+@media (max-width: 640px) {
+  .toc-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 0.65rem 0.75rem;
+    padding: 0.95rem 0.35rem;
+  }
+
+  .toc-actions-col {
+    grid-column: 2 / 3;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    padding-top: 0.2rem;
+  }
 }
 
 .split-2 {

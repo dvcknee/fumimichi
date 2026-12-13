@@ -202,7 +202,12 @@ export function MockExamView({
               ← Về mục lục quyển {selectedLevel.toUpperCase()}
             </button>
             {stage === 'running' && (
-              <span className={`mono-folio exam-timer ${secondsLeft <= 120 ? 'urgent' : ''}`}>
+              <span
+                role="timer"
+                aria-label="Thời gian làm bài còn lại"
+                aria-live={secondsLeft === 120 ? 'polite' : 'off'}
+                className={`mono-folio exam-timer ${secondsLeft <= 120 ? 'urgent' : ''}`}
+              >
                 残り {formatClock(secondsLeft)}
               </span>
             )}
@@ -411,7 +416,7 @@ export function MockExamView({
                   <div className="row-between">
                     <div className="stack-sm">
                       <span className="kicker">
-                        音声問題 · BĂNG NGHE HIỂU ({currentQ.audioTurns && currentQ.audioTurns.length > 1 ? `${currentQ.audioTurns.length} lượt thoại đối đáp` : 'Kịch bản ẩn trong lúc thi'})
+                        音声問題 · BĂNG NGHE HIỂU (GIỌNG ĐỌC JA-JP TRÊN THIẾT BỊ · {currentQ.audioTurns && currentQ.audioTurns.length > 1 ? `${currentQ.audioTurns.length} lượt thoại` : 'Ẩn kịch bản khi thi'})
                       </span>
                       <div className="text-sm text-muted">
                         Bấm nút phát băng để nghe tình huống tiếng Nhật trước khi chọn đáp án.
@@ -618,27 +623,29 @@ export function MockExamView({
                 </div>
               </div>
 
-              <div className="row-wrap">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => startExamWithMode('random_18')}
-                >
-                  Rút đề ngẫu nhiên 18 câu mới
-                </button>
-                {onAddCustomCards &&
-                  activePaper.questions.some((q) => answers[q.id] !== q.correctIndex) &&
-                  (() => {
-                    const missedQs = activePaper.questions.filter(
-                      (q) => answers[q.id] !== q.correctIndex
-                    );
-                    const allSaved = missedQs.every((q) =>
-                      Boolean(progress.srsDeck[`exam-miss-${q.id}`])
-                    );
-                    return (
+              {onAddCustomCards &&
+                activePaper.questions.some((q) => answers[q.id] !== q.correctIndex) &&
+                (() => {
+                  const missedQs = activePaper.questions.filter(
+                    (q) => answers[q.id] !== q.correctIndex
+                  );
+                  const savedMissedCount = missedQs.filter((q) =>
+                    Boolean(progress.srsDeck[`exam-miss-${q.id}`])
+                  ).length;
+                  const allSaved = savedMissedCount === missedQs.length;
+                  return (
+                    <div className="ruled-callout row-between" role="status" aria-live="polite">
+                      <div className="stack-xs">
+                        <span className="kicker">復習連携 · KHẮC PHỤC LỖ HỔNG TỪ ĐỀ THI VÀO SỔ ÔN SRS</span>
+                        <span className="text-sm">
+                          {allSaved
+                            ? `Đã kẹp trọn bộ ${missedQs.length} câu làm sai / bỏ trống của đề này vào Sổ ôn tập SRS.`
+                            : `Bạn có ${missedQs.length} câu làm sai hoặc bỏ trống (${savedMissedCount}/${missedQs.length} đã kẹp). Lưu vào Sổ ôn SRS để lặp lại đúng điểm yếu hoặc chọn kẹp từng câu ở bảng chữa bài bên dưới.`}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        className="btn btn-soft"
+                        className={`btn ${allSaved ? 'btn-soft' : 'btn-primary'}`}
                         disabled={allSaved}
                         onClick={() => {
                           const nowIso = new Date().toISOString();
@@ -660,11 +667,21 @@ export function MockExamView({
                         }}
                       >
                         {allSaved
-                          ? 'Đã kẹp các câu sai vào Sổ ôn'
-                          : `+ Kẹp ${missedQs.length} câu làm sai vào Sổ ôn SRS`}
+                          ? `Đã kẹp ${missedQs.length} câu sai vào Sổ ôn`
+                          : `+ Kẹp ${missedQs.length} câu sai vào Sổ ôn SRS`}
                       </button>
-                    );
-                  })()}
+                    </div>
+                  );
+                })()}
+
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => startExamWithMode('random_18')}
+                >
+                  Rút đề ngẫu nhiên 18 câu mới
+                </button>
                 <button
                   type="button"
                   className="btn"
@@ -764,6 +781,40 @@ export function MockExamView({
                                       <IconVolume size={13} /> Nghe lại băng
                                     </button>
                                   )}
+                                  {onAddCustomCards &&
+                                    (() => {
+                                      const srsCardId = `exam-miss-${q.id}`.slice(0, 78);
+                                      const isPinned = Boolean(progress.srsDeck[srsCardId]);
+                                      return (
+                                        <button
+                                          type="button"
+                                          className={`btn btn-sm ${isPinned ? 'btn-soft' : ''}`}
+                                          disabled={isPinned}
+                                          onClick={() => {
+                                            const nowIso = new Date().toISOString();
+                                            onAddCustomCards([
+                                              {
+                                                id: srsCardId,
+                                                headword: `[JLPT ${activePaper.level.toUpperCase()}] ${q.prompt}`.slice(
+                                                  0,
+                                                  115
+                                                ),
+                                                reading: (q.options[q.correctIndex] ?? '').slice(0, 150),
+                                                meaningVi: q.explanation.slice(0, 290),
+                                                examplePlain: (
+                                                  q.contextPassageJp ??
+                                                  q.audioScriptJp ??
+                                                  ''
+                                                ).slice(0, 390),
+                                                createdAt: nowIso,
+                                              },
+                                            ]);
+                                          }}
+                                        >
+                                          {isPinned ? 'Đã kẹp Sổ ôn' : '+ Kẹp Sổ ôn'}
+                                        </button>
+                                      );
+                                    })()}
                                   <strong className={isCorrect ? 'text-success text-sm' : 'text-danger text-sm'}>
                                     {isCorrect ? 'Đúng' : userChoice === undefined ? 'Bỏ trống' : 'Sai'}
                                   </strong>

@@ -238,11 +238,11 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n1: {
     level: 'n1',
-    kanjiCount: 19,
-    vocabCount: 71,
-    grammarPatternCount: 18,
-    vocabSetCount: 0,
-    meetsFullBenchmark: false,
+    kanjiCount: 994,
+    vocabCount: 3839,
+    grammarPatternCount: 228,
+    vocabSetCount: 108,
+    meetsFullBenchmark: true,
   },
 };
 
@@ -297,9 +297,9 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~2,000 - 2,136 常用漢字',
     targetVocab: '~10,000 - 12,000+ từ',
     targetGrammar: '~800 - 850+ mẫu học thuật',
-    equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
+    equivalentScope: 'Trọn bộ kiến thức Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu đủ mạch Shin Kanzen Master N1 / JEES JLPT N1)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 71 mục từ, 19 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
+      'Đạt 100% định mức kỳ thi JLPT N1 (Đợt 5 hoàn tất toàn khóa 6/6 quyển): 18 chương dẫn dắt + 108 Bộ từ theo 6 chặng + 1 chuyên đề thực chiến = 3,839 mục từ N1 mới (lũy kế toàn khóa 10,331 từ), 994 chữ Hán N1 mới đủ nét vẽ KanjiVG (khép kín 100% bảng 2,136 常用漢字表 · tổng 2,137 chữ) và 228 mẫu ngữ pháp học thuật & cổ văn N1 (lũy kế 827 mẫu JLPT).',
   },
 };
 

@@ -21,7 +21,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
 
         <section className="okuzuke-frame stack-md">
           <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v5.3 (100 Chương · 6,563 Mục từ · Đủ 100% chuẩn Kana, N5, N4, N3 & N2 · 1,162 Chữ Hán KanjiVG · 180 Câu Đề Mẫu)</div>
+            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v5.4 (100 Chương · 10,331 Mục từ · Đạt 100% chuẩn cả 6 Quyển Kana - JLPT N1 · 2,137 Chữ Hán KanjiVG · 827 Mẫu Ngữ Pháp)</div>
             <span className="brand-seal">文道印</span>
           </div>
 
@@ -29,7 +29,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
             <tbody>
               <tr>
                 <th>Cấu trúc ấn phẩm</th>
-                <td>Hệ thống 6 quyển từ Kana đến JLPT N1 gồm 100 Chương qua 33 Chặng xoắn ốc (trong đó Quyển Kana 91 từ, Quyển N5 813 từ / 130 chữ Hán / 84 mẫu ngữ pháp, Quyển N4 720 từ mới / 220 chữ Hán mới / 135 mẫu ngữ pháp mới, Quyển N3 2,454 từ mới / 378 chữ Hán mới / 182 mẫu ngữ pháp mới và Quyển N2 2,414 từ mới / 415 chữ Hán mới / 198 mẫu ngữ pháp mới đã hoàn tất 100% định mức kỳ thi JLPT qua 197 Bộ từ theo Chặng; Quyển N1 đang chờ nâng cấp ở Đợt 5), 1,162 Chữ Hán tích hợp đồ họa nét viết KanjiVG, bài nghe hội thoại 2 giọng Nam-Nữ MP3, Bảng 50 âm tương tác 114 âm tiết, 50 câu Bài thi nhảy cóc, Phòng thi thử JLPT 180 câu, Võ đường chia 17 thể (96 từ · 1,392 tổ hợp) và Sổ thẻ SRS xuất tệp .tsv.</td>
+                <td>Hệ thống 6 quyển từ Kana đến JLPT N1 hoàn chỉnh 100% định mức quy chuẩn kỳ thi JLPT trên cả 6/6 quyển gồm 100 Chương qua 33 Chặng xoắn ốc kèm 305 Bộ từ theo Chặng và 12 Chuyên đề thực chiến: tổng cộng 10,331 mục từ độc nhất (Kana 91 · N5 813 · N4 720 · N3 2,454 · N2 2,414 · N1 3,839), trọn bộ 2,137 Chữ Hán (bao phủ 100% bảng 2,136 常用漢字表) tích hợp đồ họa thứ tự nét viết KanjiVG và âm Hán Việt, 827 mẫu ngữ pháp từ N5 đến cổ văn N1, bài nghe hội thoại 2 giọng Nam-Nữ MP3, Bảng 50 âm tương tác 114 âm tiết, 50 câu Bài thi nhảy cóc, Phòng thi thử JLPT 180 câu, Võ đường chia 17 thể (96 từ · 1,392 tổ hợp) và Sổ thẻ SRS xuất tệp .tsv.</td>
               </tr>
               <tr>
                 <th>Hệ thống ấn hoàn thành</th>

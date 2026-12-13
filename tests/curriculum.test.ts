@@ -98,11 +98,12 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(grammarIdx.every((g) => g.grammar.structure.length > 0 && g.grammar.examples.length > 0)).toBe(true);
 
     const kanjiIdx = await loadCourseKanjiIndex();
-    expect(kanjiIdx).toHaveLength(1162);
+    expect(kanjiIdx).toHaveLength(2137);
     expect(kanjiIdx.filter((k) => k.firstLevel === 'N5')).toHaveLength(130);
     expect(kanjiIdx.filter((k) => k.firstLevel === 'N4')).toHaveLength(220);
     expect(kanjiIdx.filter((k) => k.firstLevel === 'N3')).toHaveLength(378);
     expect(kanjiIdx.filter((k) => k.firstLevel === 'N2')).toHaveLength(415);
+    expect(kanjiIdx.filter((k) => k.firstLevel === 'N1')).toHaveLength(994);
     expect(kanjiIdx.every((k) => k.compounds.length >= 1 && k.strokes > 0)).toBe(true);
 
     // Verify Kanji index entries and compound lists are strictly ordered from N5 up to N1
@@ -119,7 +120,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
         );
       }
     }
-  }, 25000);
+  }, 45000);
 
   it('validates all 12 thematic vocabulary packs (240 level-calibrated cards across N5-N1) and /topics routing', async () => {
     const packs = await loadThematicVocabPacks();
@@ -221,6 +222,12 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(LEVEL_ACTUAL_STATS.n2.grammarPatternCount).toBeGreaterThanOrEqual(195);
     expect(LEVEL_ACTUAL_STATS.n2.vocabSetCount).toBe(72);
     expect(LEVEL_ACTUAL_STATS.n2.meetsFullBenchmark).toBe(true);
+    expect(LEVEL_ACTUAL_STATS.n1.kanjiCount).toBeGreaterThanOrEqual(990);
+    expect(LEVEL_ACTUAL_STATS.n1.vocabCount).toBeGreaterThanOrEqual(3600);
+    expect(LEVEL_ACTUAL_STATS.n1.grammarPatternCount).toBeGreaterThanOrEqual(220);
+    expect(LEVEL_ACTUAL_STATS.n1.vocabSetCount).toBe(108);
+    expect(LEVEL_ACTUAL_STATS.n1.meetsFullBenchmark).toBe(true);
+    expect(dict.length).toBeGreaterThanOrEqual(10000);
 
     // Verify every JLPT grammar chapter across N5, N4, N3, N2, and N1 has nuanceComparisons populated
     const jlptGrammar = bundle.lessons.filter(
@@ -230,7 +237,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     for (const gl of jlptGrammar) {
       expect(gl.grammar?.nuanceComparisons?.length ?? 0).toBeGreaterThanOrEqual(2);
     }
-  }, 25000);
+  }, 45000);
 
   it('catches unsafe HTML tags or unbalanced <ruby> markup in curriculum validation (failure path)', async () => {
     const bundle = await loadAllVolumesBundle();

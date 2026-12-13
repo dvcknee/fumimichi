@@ -166,8 +166,23 @@ async function fetchVolumeRaw(level: LevelId): Promise<Lesson[]> {
       });
     }
     case 'n1': {
-      const mod = await import('./volumes/n1');
-      return mod.N1_LESSONS;
+      const [mod, gramMod] = await Promise.all([
+        import('./volumes/n1'),
+        import('./lexicon/n1_grammar'),
+      ]);
+      return mod.N1_LESSONS.map((lesson) => {
+        const catalog = gramMod.N1_GRAMMAR_PATTERNS_BY_LESSON[lesson.id];
+        if (lesson.grammar && catalog) {
+          return {
+            ...lesson,
+            grammar: {
+              ...lesson.grammar,
+              patternCatalog: [...catalog],
+            },
+          };
+        }
+        return lesson;
+      });
     }
   }
 }
@@ -234,8 +249,13 @@ async function fetchUnitVocabSetsRaw(level: LevelId): Promise<readonly UnitVocab
       const mod = await import('./lexicon/n2_sets');
       return mod.N2_VOCAB_SETS;
     }
-    case 'n1':
-      return [];
+    case 'n1': {
+      const [modA, modB] = await Promise.all([
+        import('./lexicon/n1_sets_a'),
+        import('./lexicon/n1_sets_b'),
+      ]);
+      return [...modA.N1_VOCAB_SETS_A, ...modB.N1_VOCAB_SETS_B];
+    }
   }
 }
 
@@ -375,7 +395,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v5.3';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v5.4';
     const cache = await window.caches.open(targetCacheName);
 
     const urlsToWarm = new Set<string>([

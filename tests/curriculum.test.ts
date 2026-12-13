@@ -163,12 +163,12 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
       expect(/[\u4e00-\u9faf]/.test(c.examplePlain)).toBe(false);
     }
 
-    // Verify every N5 and N4 grammar chapter has nuanceComparisons populated
-    const n5n4Grammar = bundle.lessons.filter(
-      (l) => (l.level === 'n5' || l.level === 'n4') && l.kind === 'grammar'
+    // Verify every JLPT grammar chapter across N5, N4, N3, N2, and N1 has nuanceComparisons populated
+    const jlptGrammar = bundle.lessons.filter(
+      (l) => l.level !== 'kana' && l.kind === 'grammar'
     );
-    expect(n5n4Grammar.length).toBe(17);
-    for (const gl of n5n4Grammar) {
+    expect(jlptGrammar.length).toBe(36);
+    for (const gl of jlptGrammar) {
       expect(gl.grammar?.nuanceComparisons?.length ?? 0).toBeGreaterThanOrEqual(2);
     }
   });

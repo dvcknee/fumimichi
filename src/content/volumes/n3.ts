@@ -120,6 +120,34 @@ export const N3_LESSONS: Lesson[] = [
         examplePlain: '話し合いによって、問題を解決した。',
         exampleVi: 'Chúng tôi đã giải quyết vấn đề thông qua trao đổi thẳng thắn.',
       },
+      {
+        id: 'n3-c-36',
+        headword: '判断',
+        reading: 'はんだん',
+        romaji: 'handan',
+        meaningVi: 'Sự phán đoán, nhận định quyết định',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'PHÁN ĐOÁN',
+        pitchAccent: 1,
+        note: '状況を見て判断する (nhìn tình hình để phán đoán); 冷静な判断 (phán đoán điềm tĩnh).',
+        exampleRubyHtml: '<ruby>現場<rt>げんば</rt></ruby>の<ruby>状況<rt>じょうきょう</rt></ruby>を<ruby>見<rt>み</rt></ruby>て、すばやく<strong><ruby>判断<rt>はんだん</rt></ruby></strong>する。',
+        examplePlain: '現場の状況を見て、すばやく判断する。',
+        exampleVi: 'Quan sát tình hình thực tế tại chỗ để đưa ra phán đoán nhanh nhạy.',
+      },
+      {
+        id: 'n3-c-37',
+        headword: '整理',
+        reading: 'せいり',
+        romaji: 'seiri',
+        meaningVi: 'Sự sắp xếp, hệ thống hóa gọn gàng',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'CHỈNH LÝ',
+        pitchAccent: 1,
+        note: '情報を整理する (hệ thống hóa thông tin); 机の上を整理する (dọn gọn mặt bàn).',
+        exampleRubyHtml: 'ノートに<ruby>要点<rt>ようてん</rt></ruby>を<strong><ruby>整理<rt>せいり</rt></ruby></strong>して<ruby>書<rt>か</rt></ruby>き<ruby>出<rt>だ</rt></ruby>す。',
+        examplePlain: 'ノートに要点を整理して書き出す。',
+        exampleVi: 'Hệ thống hóa các ý chính rồi viết ra sổ tay.',
+      },
     ],
     quiz: [
       {
@@ -182,6 +210,20 @@ export const N3_LESSONS: Lesson[] = [
       ],
       commonMistakes: [
         'Đặt câu mệnh lệnh hoặc ý chí chủ quan ở vế sau của 〜につれて (*年を取るにつれて、運動しよう -> sai, vế sau phải là sự biến đổi tự nhiên).',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜につれて vs 〜にしたがって',
+          ruleVi: 'Cả hai đều diễn tả hai biến đổi tự nhiên diễn ra song hành theo một chiều; 〜につれて dùng phổ biến cả văn nói lẫn văn viết trung cấp, còn 〜にしたがって trang trọng hơn và vế trước chấp nhận câu phức dài hơn.',
+          contrastJp: '日が暮れるにつれて冷え込む。 ／ 調査が進むにしたがって原因が明らかになった。',
+          contrastVi: 'Trời càng tối thì càng lạnh sâu. / Cuộc điều tra càng tiến triển thì nguyên nhân càng sáng tỏ.',
+        },
+        {
+          pairTitle: 'N + によって (trạng ngữ) vs N1 + による + N2 (định ngữ)',
+          ruleVi: 'Khi bổ nghĩa cho động từ/mệnh đề ở sau thì dùng によって (hoặc văn viết により); khi bổ nghĩa trực tiếp cho một danh từ ngay sau đó thì bắt buộc đổi sang định ngữ による + Danh từ.',
+          contrastJp: '大雨によって電車が遅れた。 ／ 大雨による電車の遅れが発生した。',
+          contrastVi: 'Tàu bị trễ do mưa lớn. / Đã xảy ra tình trạng trễ tàu do mưa lớn.',
+        },
       ],
     },
     quiz: [
@@ -291,7 +333,7 @@ export const N3_LESSONS: Lesson[] = [
     unitId: 'n3-u2',
     kind: 'vocab',
     title: 'Từ vựng Quan hệ xã hội, Trách nhiệm & Đánh giá N3 (責任・協力・態度・批判・信頼・共通)',
-    summary: 'Nắm 12 chữ Hán trung tâm khi thảo luận về thái độ làm việc nhóm, uy tín và nhận xét phản biện.',
+    summary: 'Nắm nhóm từ ghép Hán tự trung tâm khi thảo luận về thái độ làm việc nhóm, uy tín và nhận xét phản biện.',
     xpReward: 80,
     cards: [
       {
@@ -402,6 +444,34 @@ export const N3_LESSONS: Lesson[] = [
         examplePlain: '二人には読書という共通の趣味がある。',
         exampleVi: 'Hai người có chung một sở thích là đọc sách.',
       },
+      {
+        id: 'n3-c-38',
+        headword: '主張',
+        reading: 'しゅちょう',
+        romaji: 'shuchou',
+        meaningVi: 'Luận điểm, sự chủ trương và khẳng định ý kiến',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'CHỦ TRƯƠNG',
+        pitchAccent: 0,
+        note: '筆者の主張 (luận điểm chính của tác giả trong bài Đọc hiểu); 自分の意見を主張する.',
+        exampleRubyHtml: '<ruby>相手<rt>あいて</rt></ruby>の<ruby>話<rt>はな</rt></ruby>も<ruby>聞<rt>き</rt></ruby>いたうえで、<ruby>自分<rt>じぶん</rt></ruby>の<ruby>意見<rt>いけん</rt></ruby>を<strong><ruby>主張<rt>しゅちょう</rt></ruby></strong>する。',
+        examplePlain: '相手の話も聞いたうえで、自分の意見を主張する。',
+        exampleVi: 'Sau khi lắng nghe cả lời đối phương, tôi trình bày rõ quan điểm của mình.',
+      },
+      {
+        id: 'n3-c-39',
+        headword: '尊重',
+        reading: 'そんちょう',
+        romaji: 'sonchou',
+        meaningVi: 'Sự tôn trọng (ý kiến, quyền tự quyết, văn hóa)',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'TÔN TRỌNG',
+        pitchAccent: 0,
+        note: '個人の意志を尊重する (tôn trọng ý chí của cá nhân).',
+        exampleRubyHtml: '<ruby>互<rt>たが</rt></ruby>いの<ruby>立場<rt>たちば</rt></ruby>や<ruby>考<rt>かんが</rt></ruby>え<ruby>方<rt>かた</rt></ruby>を<strong><ruby>尊重<rt>そんちょう</rt></ruby></strong>し<ruby>合<rt>あ</rt></ruby>う。',
+        examplePlain: '互いの立場や考え方を尊重し合う。',
+        exampleVi: 'Tôn trọng lẫn nhau về lập trường cũng như lối suy nghĩ của mỗi bên.',
+      },
     ],
     quiz: [
       {
@@ -479,6 +549,20 @@ export const N3_LESSONS: Lesson[] = [
         'Dùng にとって với động từ hành động (*お客様にとって丁寧な言葉を使う là SAI): khi vế sau là hành động hướng tới ai, bắt buộc dùng に対して!',
         'Dùng おかげで cho kết quả thất bại/tiêu cực (trừ khi nói mỉa mai): kết quả xấu ngoài ý muốn phải dùng せいで (電車の遅れのせいで遅刻した).',
       ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜に対して vs 〜に関して vs 〜にとって',
+          ruleVi: '〜に対して chỉ đối tượng nhận hành động/thái độ (hoặc sự tương phản A trái với B); 〜に関して chỉ chủ đề bàn luận/tài liệu (= について trang trọng); 〜にとって đặt thước đo đánh giá từ lập trường của ai (đi kèm 大切だ, 難しい, 必要だ).',
+          contrastJp: '質問に対して答える。 ／ 歴史に関する本を読む。 ／ 私にとって健康が第一だ。',
+          contrastVi: 'Trả lời hướng vào câu hỏi. / Đọc sách liên quan tới lịch sử. / Xét với tôi thì sức khỏe là số một.',
+        },
+        {
+          pairTitle: '〜おかげで vs 〜せいで vs 〜ために',
+          ruleVi: '〜おかげで hàm chứa lòng biết ơn vì kết quả tốt đẹp; 〜せいで hàm ý đổ lỗi/tiếc nuối vì kết quả tiêu cực; còn 〜ために nêu nguyên nhân khách quan trung tính trong văn viết.',
+          contrastJp: '先生のおかげで合格した。 ／ 渋滞のせいで遅刻した。',
+          contrastVi: 'Nhờ ơn thầy cô mà tôi thi đỗ. / Tại vì kẹt xe nên tôi bị trễ giờ.',
+        },
+      ],
     },
     quiz: [
       {
@@ -551,6 +635,20 @@ export const N3_LESSONS: Lesson[] = [
         'Dùng 〜がち cho điều tốt đẹp tích cực (*成功しがち là SAI): 〜がち chỉ đi với thói quen/trạng thái không mong muốn (như mây mù 曇りがち, nghỉ học 休みがち).',
         'Nhầm 〜向けに với 〜向きに: có động từ sản xuất/viết/thiết kế có chủ đích (作られる, 書かれる, 開発する) thì luôn chọn 〜向けに!',
       ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜がち vs 〜ぎみ vs 〜っぽい',
+          ruleVi: '〜がち chỉ xu hướng xấu lặp đi lặp lại nhiều lần; 〜ぎみ chỉ triệu chứng nhẹ hơi chớm xuất hiện ở thời điểm hiện tại; 〜っぽい chỉ vẻ ngoài/tính cách dễ bộc phát trong khẩu ngữ.',
+          contrastJp: '冬は曇りがちだ。 ／ 今日は少し風邪ぎみだ。 ／ 彼は飽きっぽい性格だ。',
+          contrastVi: 'Mùa đông trời hay âm u. / Hôm nay tôi hơi chớm cảm nhẹ. / Anh ấy có tính cả thèm chóng chán.',
+        },
+        {
+          pairTitle: '〜向け (chủ đích thiết kế) vs 〜向き (tự nhiên phù hợp)',
+          ruleVi: '〜向け nhấn mạnh người tạo ra nhắm thẳng vào đối tượng X (đi với 作る, 書く, 設計する); 〜向き nhận xét bản chất sự vật vốn hợp với X dù không ai cố tình thiết kế riêng.',
+          contrastJp: '子ども向けに作られた番組。 ／ この軽いかばんは旅行向きだ。',
+          contrastVi: 'Chương trình được sản xuất dành riêng cho trẻ em. / Chiếc túi nhẹ này rất hợp để đi du lịch.',
+        },
+      ],
     },
     quiz: [
       {
@@ -590,7 +688,7 @@ export const N3_LESSONS: Lesson[] = [
     unitId: 'n3-u3',
     kind: 'vocab',
     title: 'Từ tượng thanh / tượng hình (オノマトペ) & Phó từ cảm thái trọng tâm N3',
-    summary: 'Làm chủ 6 phó từ và từ láy Nhật Bản xuất hiện liên tục trong cả phần Từ vựng lẫn Nghe hiểu JLPT N3.',
+    summary: 'Làm chủ 8 phó từ và từ láy Nhật Bản xuất hiện liên tục trong cả phần Từ vựng lẫn Nghe hiểu JLPT N3.',
     xpReward: 80,
     cards: [
       {
@@ -671,6 +769,32 @@ export const N3_LESSONS: Lesson[] = [
         examplePlain: 'バスがなかなか来なくて、いらいらした。',
         exampleVi: 'Xe buýt mãi chẳng thấy tới làm tôi phát sốt ruột bực bội.',
       },
+      {
+        id: 'n3-c-40',
+        headword: 'ほっと',
+        reading: 'ほっと',
+        romaji: 'hotto',
+        meaningVi: 'Thở phào nhẹ nhõm, trút được gánh nặng lo âu',
+        pos: 'TỪ TƯỢNG THANH CẢM XÚC (+ SURU) · N3',
+        pitchAccent: 0,
+        note: 'ほっとする / ほっと一息つく (thở phào nghỉ ngơi một nhịp sau khi xong việc khó).',
+        exampleRubyHtml: '<ruby>無事<rt>ぶじ</rt></ruby>に<ruby>試験<rt>しけん</rt></ruby>が<ruby>終<rt>お</rt></ruby>わって、<strong>ほっと</strong>した。',
+        examplePlain: '無事に試験が終わって、ほっとした。',
+        exampleVi: 'Kỳ thi kết thúc suôn sẻ làm tôi thở phào nhẹ nhõm.',
+      },
+      {
+        id: 'n3-c-41',
+        headword: 'そっくり',
+        reading: 'そっくり',
+        romaji: 'sokkuri',
+        meaningVi: 'Giống hệt như đúc; hoặc toàn bộ nguyên vẹn',
+        pos: 'TÍNH TỪ ĐUÔI な / PHÓ TỪ · N3',
+        pitchAccent: 3,
+        note: '母親にそっくりだ (giống mẹ như đúc); そのままそっくり残っている (còn giữ nguyên vẹn toàn bộ).',
+        exampleRubyHtml: '<ruby>彼女<rt>かのじょ</rt></ruby>は<ruby>声<rt>こえ</rt></ruby>までお<ruby>母<rt>かあ</rt></ruby>さんに<strong>そっくり</strong>だ。',
+        examplePlain: '彼女は声までお母さんにそっくりだ。',
+        exampleVi: 'Cô ấy giống mẹ như đúc đến tận giọng nói.',
+      },
     ],
     quiz: [
       {
@@ -747,6 +871,20 @@ export const N3_LESSONS: Lesson[] = [
       commonMistakes: [
         'Dùng 〜たところ với mốc thời gian cách xa như 先月, 去年 (*去年結婚したところだ là SAI): khoảng cách tuần/tháng/năm chỉ đi với 〜たばかり!',
         'Quên biến âm đục của 〜じゃう: động từ thể て tận cùng bằng で (読んで, 飲んで) khi rút gọn với しまう phải thành 読んじゃう, 飲んじゃう!',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜うちに (tranh thủ cơ hội) vs 〜間に (mốc trong khung giờ)',
+          ruleVi: '〜うちに hàm ý "phải tranh thủ làm ngay trước khi trạng thái X đổi khác sẽ lỡ mất" (lúc còn sáng, lúc chưa quên); còn 〜間に chỉ nêu khách quan một sự việc diễn ra nằm gọn trong khoảng thời gian X.',
+          contrastJp: '明るいうちに帰ろう。 ／ 留守の間に宅配便が届いた。',
+          contrastVi: 'Tranh thủ lúc trời còn sáng hãy về thôi. / Trong khoảng thời gian vắng nhà thì bưu phẩm đã tới.',
+        },
+        {
+          pairTitle: '〜たところだ (vừa xong tức thì) vs 〜たばかりだ (cảm nhận mới đây)',
+          ruleVi: '〜たところだ đo bằng đồng hồ thực tế vừa dứt hành động vài giây/phút; 〜たばかりだ đo bằng cảm nhận tâm lý của người nói (nên ghép được với 先月, 去年).',
+          contrastJp: 'たった今駅に着いたところだ。 ／ 先月引っ越したばかりで片付かない。',
+          contrastVi: 'Tôi vừa mới đặt chân tới ga ngay tức thì. / Vì mới chuyển nhà tháng trước nên vẫn chưa dọn xong.',
+        },
       ],
     },
     quiz: [
@@ -973,6 +1111,48 @@ export const N3_LESSONS: Lesson[] = [
         examplePlain: 'トラブルが起きたときこそ、冷静に行動したい。',
         exampleVi: 'Chính những lúc xảy ra sự cố, tôi càng muốn hành động thật điềm tĩnh.',
       },
+      {
+        id: 'n3-c-42',
+        headword: '納得',
+        reading: 'なっとく',
+        romaji: 'nattoku',
+        meaningVi: 'Sự thấu hiểu và tâm phục, đồng tình thỏa đáng',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'NẠP ĐẮC',
+        pitchAccent: 0,
+        note: '納得がいくまで説明する (giải thích đến khi đối phương thực sự thông suốt và đồng tình).',
+        exampleRubyHtml: '<ruby>丁寧<rt>ていねい</rt></ruby>な<ruby>説明<rt>せつめい</rt></ruby>を<ruby>聞<rt>き</rt></ruby>いて、ようやく<strong><ruby>納得<rt>なっとく</rt></ruby></strong>した。',
+        examplePlain: '丁寧な説明を聞いて、ようやく納得した。',
+        exampleVi: 'Sau khi nghe lời giải thích cặn kẽ, cuối cùng tôi đã hoàn toàn thông suốt và đồng tình.',
+      },
+      {
+        id: 'n3-c-43',
+        headword: '優先',
+        reading: 'ゆうせん',
+        romaji: 'yuusen',
+        meaningVi: 'Sự ưu tiên đặt lên trước',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'ƯU TIÊN',
+        pitchAccent: 0,
+        note: '優先席 (ghế ưu tiên trên tàu điện); 安全を最優先する (đặt an toàn lên ưu tiên cao nhất).',
+        exampleRubyHtml: '<ruby>急<rt>いそ</rt></ruby>ぎの<ruby>仕事<rt>しごと</rt></ruby>を<strong><ruby>優先<rt>ゆうせん</rt></ruby></strong>して<ruby>片付<rt>かたづ</rt></ruby>ける。',
+        examplePlain: '急ぎの仕事を優先して片付ける。',
+        exampleVi: 'Ưu tiên giải quyết gọn những công việc gấp trước.',
+      },
+      {
+        id: 'n3-c-44',
+        headword: '慎重',
+        reading: 'しんちょう',
+        romaji: 'shinchou',
+        meaningVi: 'Thận trọng, cẩn trọng kỹ lưỡng',
+        pos: 'TÍNH TỪ ĐUÔI な · N3',
+        sinoViet: 'THẬN TRỌNG',
+        pitchAccent: 0,
+        note: '慎重に選ぶ (lựa chọn thận trọng); 慎重な態度 (thái độ cẩn trọng).',
+        exampleRubyHtml: '<ruby>契約書<rt>けいやくしょ</rt></ruby>は<ruby>隅々<rt>すみずみ</rt></ruby>まで<strong><ruby>慎重<rt>しんちょう</rt></ruby></strong>に<ruby>読<rt>よ</rt></ruby>むべきだ。',
+        examplePlain: '契約書は隅々まで慎重に読むべきだ。',
+        exampleVi: 'Hợp đồng nên được đọc thật thận trọng đến từng chi tiết nhỏ.',
+      },
     ],
     quiz: [
       {
@@ -1042,6 +1222,20 @@ export const N3_LESSONS: Lesson[] = [
       ],
       commonMistakes: [
         'Thêm だ hoặc の sau danh từ trước にもかかわらず (*雨だにもかかわらず -> sai, chuẩn là 雨にもかかわらず).',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜にもかかわらず (văn viết khách quan) vs 〜のに (khẩu ngữ cảm xúc)',
+          ruleVi: 'Cả hai đều nêu kết quả trái ngược kỳ vọng, nhưng 〜にもかかわらず nối thẳng vào Danh từ (雨にもかかわらず) dùng trong báo chí/báo cáo trang trọng; còn 〜のに thêm な sau Danh từ (雨なのに) và mang nặng cảm xúc phàn nàn, tiếc nuối.',
+          contrastJp: '悪天候にもかかわらず試合は続行された。 ／ 約束したのに来なかった。',
+          contrastVi: 'Bất chấp thời tiết xấu, trận đấu vẫn tiếp tục. / Đã hứa rồi thế mà lại chẳng tới.',
+        },
+        {
+          pairTitle: '〜一方で (đối chiếu hai mặt thực tế) vs 〜としたら (giả định suy luận)',
+          ruleVi: '〜一方で đặt hai mặt có thật (ưu điểm và hạn chế, hoặc hai xu hướng song song) lên bàn cân; 〜としたら đặt ra một giả thuyết chưa chắc có thật để suy luận hành động/hệ quả ở vế sau.',
+          contrastJp: '便利な一方で費用が高い。 ／ もし留学するとしたらどこへ行きたいですか。',
+          contrastVi: 'Một mặt tiện lợi nhưng mặt khác chi phí cao. / Giả sử đi du học thì bạn muốn tới đâu?',
+        },
       ],
     },
     quiz: [
@@ -1149,7 +1343,7 @@ export const N3_LESSONS: Lesson[] = [
     unitId: 'n3-u5',
     kind: 'kanji',
     title: 'Chữ Hán Kinh tế, Môi trường & Biến động N3 (節約・環境・維持・増加・減少・提出)',
-    summary: 'Nắm 12 chữ Hán cốt lõi khi đọc bài báo ngắn về xu hướng tiêu dùng, dân số và bảo vệ môi trường.',
+    summary: 'Nắm nhóm từ Hán tự cốt lõi khi đọc bài báo ngắn về xu hướng tiêu dùng, tài nguyên, dân số và bảo vệ môi trường.',
     xpReward: 85,
     cards: [
       {
@@ -1260,6 +1454,34 @@ export const N3_LESSONS: Lesson[] = [
         examplePlain: '金曜日までにレポートを提出してください。',
         exampleVi: 'Vui lòng nộp bài báo cáo trước hạn chót thứ Sáu.',
       },
+      {
+        id: 'n3-c-45',
+        headword: '消費',
+        reading: 'しょうひ',
+        romaji: 'shouhi',
+        meaningVi: 'Sự tiêu thụ, tiêu dùng (năng lượng, hàng hóa, thời gian)',
+        pos: 'DANH TỪ / ĐỘNG TỪ SURU · N3',
+        sinoViet: 'TIÊU PHÍ',
+        pitchAccent: 0,
+        note: '消費税 (thuế tiêu dùng tại Nhật); 電力の消費を抑える (kiềm giảm mức tiêu thụ điện).',
+        exampleRubyHtml: '<ruby>夏場<rt>なつば</rt></ruby>はエアコンによる<ruby>電力<rt>でんりょく</rt></ruby>の<strong><ruby>消費<rt>しょうひ</rt></ruby></strong>が<ruby>増<rt>ふ</rt></ruby>える。',
+        examplePlain: '夏場はエアコンによる電力の消費が増える。',
+        exampleVi: 'Vào mùa hè, lượng tiêu thụ điện năng do máy điều hòa tăng lên.',
+      },
+      {
+        id: 'n3-c-46',
+        headword: '資源',
+        reading: 'しげん',
+        romaji: 'shigen',
+        meaningVi: 'Tài nguyên (thiên nhiên, rác tái chế)',
+        pos: 'DANH TỪ · N3',
+        sinoViet: 'TƯ NGUYÊN',
+        pitchAccent: 1,
+        note: '資源ごみ (rác tài nguyên tái chế được như chai lọ, giấy báo); 限りある資源を大切にする.',
+        exampleRubyHtml: '<ruby>限<rt>かぎ</rt></ruby>りある<strong><ruby>資源<rt>しげん</rt></ruby></strong>を<ruby>大切<rt>たいせつ</rt></ruby>に<ruby>再利用<rt>さいりよう</rt></ruby>する。',
+        examplePlain: '限りある資源を大切に再利用する。',
+        exampleVi: 'Trân trọng và tái sử dụng nguồn tài nguyên hữu hạn.',
+      },
     ],
     quiz: [
       {
@@ -1341,6 +1563,20 @@ export const N3_LESSONS: Lesson[] = [
         'Đặt phủ định sau べき (*謝らないべきだ là SAI): dạng phủ định chuẩn mực luôn đặt ở cuối là [V-る + べきではない] (謝るべきではない / 嘘をつくべきではない)!',
         'Ghép động từ hành động chủ ý với 〜てたまらない (*走ってたまらない là SAI; nếu muốn nói "muốn chạy lắm" phải đổi sang 走りたくてたまらない)!',
       ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜てたまらない (cảm giác tự bùng phát) vs 〜たくてたまらない (khát khao hành động)',
+          ruleVi: '〜てたまらない và 〜てしょうがない chỉ gắn trực tiếp với tính từ cảm xúc/giác quan (うれしい, 暑い, 心配だ); với động từ hành động có ý chí (帰る, 会う), bắt buộc chuyển sang thể たい rồi mới chia 〜たくてたまらない.',
+          contrastJp: '頭が痛くてたまらない。 ／ 故郷へ帰りたくてたまらない。',
+          contrastVi: 'Đau đầu đến mức không chịu thấu. / Muốn về thăm quê đến cồn cào không kìm nổi.',
+        },
+        {
+          pairTitle: '〜べきだ (lẽ phải / bổn phận) vs 〜なければならない (nghĩa vụ bắt buộc)',
+          ruleVi: '〜べきだ nêu lời khuyên đạo lý "đáng lẽ nên làm" (nếu không làm thì sai về chuẩn mực ứng xử); còn 〜なければならない nêu quy định/nghĩa vụ bắt buộc không có quyền lựa chọn khác.',
+          contrastJp: '借りた本は大切に扱うべきだ。 ／ 入館時に身分証を提示しなければならない。',
+          contrastVi: 'Sách mượn thì theo lẽ phải nên giữ gìn cẩn thận. / Khi vào tòa nhà bắt buộc phải xuất trình thẻ định danh.',
+        },
+      ],
     },
     quiz: [
       {
@@ -1416,6 +1652,20 @@ export const N3_LESSONS: Lesson[] = [
       ],
       commonMistakes: [
         'Nhầm 〜ことになっている với 〜ことにしている khi nói về nội quy trường học/pháp luật: nội quy chung bắt buộc dùng 〜ことになっている (この寮では夜十時以降静かにすることになっている)!',
+      ],
+      nuanceComparisons: [
+        {
+          pairTitle: '〜ことにする / ことにしている vs 〜ことになる / ことになっている',
+          ruleVi: 'Nhánh する xuất phát từ ý chí tự quyết của cá nhân (〜ことにしている = thói quen cá nhân tự rèn); nhánh なる xuất phát từ quyết định của tổ chức/hoàn cảnh bên ngoài (〜ことになっている = nội quy, luật lệ hoặc lịch trình đã ấn định).',
+          contrastJp: '毎晩十時に寝ることにしている。 ／ 館内は禁煙ということになっている。',
+          contrastVi: 'Tôi tự duy trì thói quen ngủ lúc 10 giờ tối. / Nội quy tòa nhà quy định cấm hút thuốc.',
+        },
+        {
+          pairTitle: '（必ずしも）〜とは限らない vs 〜わけではない',
+          ruleVi: '〜とは限らない bác bỏ một quy luật vơ đũa cả nắm ("không nhất thiết cứ A là luôn B", hay đi với いつも, 必ずしも); còn 〜わけではない đính chính một suy diễn dễ hiểu lầm trong tình huống cụ thể ("không hẳn có nghĩa là...").',
+          contrastJp: '高価な物が常に丈夫だとは限らない。 ／ 甘い物が嫌いなわけではないが、今は控えている。',
+          contrastVi: 'Đồ đắt tiền chưa chắc lúc nào cũng bền. / Chẳng phải tôi ghét đồ ngọt, chỉ là hiện đang kiêng bớt.',
+        },
       ],
     },
     quiz: [
@@ -1576,6 +1826,34 @@ export const N3_LESSONS: Lesson[] = [
         exampleRubyHtml: '<ruby>次<rt>つぎ</rt></ruby>の<ruby>駅<rt>えき</rt></ruby>で<ruby>地下鉄<rt>ちかてつ</rt></ruby>に<strong><ruby>乗<rt>の</rt></ruby>り<ruby>換<rt>か</rt></ruby>えて</strong>ください。',
         examplePlain: '次の駅で地下鉄に乗り換えてください。',
         exampleVi: 'Ở ga kế tiếp, bạn vui lòng chuyển sang tuyến tàu điện ngầm nhé.',
+      },
+      {
+        id: 'n3-c-47',
+        headword: '振り返る',
+        reading: 'ふりかえる',
+        romaji: 'furikaeru',
+        meaningVi: 'Ngoảnh lại nhìn; hoặc nhìn lại, chiêm nghiệm chặng đường đã qua',
+        pos: 'ĐỘNG TỪ PHỨC NHÓM 1 · N3',
+        sinoViet: 'CHẤN PHẢN',
+        pitchAccent: 3,
+        note: '後ろを振り返る (quay đầu nhìn lại sau); 一年間の学習を振り返る (nhìn lại việc học suốt 1 năm, Nhóm 1 -> 振り返って).',
+        exampleRubyHtml: '<ruby>一週間<rt>いっしゅうかん</rt></ruby>の<ruby>学習<rt>がくしゅう</rt></ruby>を<strong><ruby>振<rt>ふ</rt></ruby>り<ruby>返<rt>かえ</rt></ruby>って</strong>、<ruby>弱点<rt>じゃくてん</rt></ruby>を<ruby>確認<rt>かくにん</rt></ruby>する。',
+        examplePlain: '一週間の学習を振り返って、弱点を確認する。',
+        exampleVi: 'Nhìn lại quá trình học suốt một tuần để xác nhận các điểm còn yếu.',
+      },
+      {
+        id: 'n3-c-48',
+        headword: '話し合う',
+        reading: 'はなしあう',
+        romaji: 'hanashiau',
+        meaningVi: 'Cùng bàn bạc, trao đổi thẳng thắn với nhau',
+        pos: 'ĐỘNG TỪ PHỨC NHÓM 1 · N3',
+        sinoViet: 'THOẠI HỢP',
+        pitchAccent: 4,
+        note: 'Hậu tố [V bỏ ます + 合う] chỉ hành động tương hỗ hai chiều: 助け合う (giúp đỡ lẫn nhau), 話し合う (cùng thảo luận).',
+        exampleRubyHtml: '<ruby>家族<rt>かぞく</rt></ruby>でよく<strong><ruby>話<rt>はな</rt></ruby>し<ruby>合<rt>あ</rt></ruby>って</strong>から、<ruby>進路<rt>しんろ</rt></ruby>を<ruby>決<rt>き</rt></ruby>めた。',
+        examplePlain: '家族でよく話し合ってから、進路を決めた。',
+        exampleVi: 'Sau khi cùng bàn bạc kỹ trong gia đình, tôi mới quyết định hướng đi tiếp theo.',
       },
     ],
     quiz: [

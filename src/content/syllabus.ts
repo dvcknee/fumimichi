@@ -206,7 +206,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~80 - 85 mẫu câu',
     equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 1 (đối chiếu mạch bài Minna I / Genki I)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 20 chương qua 6 chặng xoắn ốc (65 thẻ từ & chữ Hán đúng chuẩn N5, 7 chuyên đề ngữ pháp kèm bảng phân biệt mẫu dễ nhầm 使い分け, đọc hiểu, nghe hội thoại & 60 từ chuyên đề mở rộng N5).',
+      'Ấn bản tinh chọn hiện có: 20 chương qua 6 chặng xoắn ốc (65 thẻ từ & chữ Hán đúng chuẩn N5, 8 chuyên đề ngữ pháp kèm bảng phân biệt mẫu dễ nhầm 使い分け, đọc hiểu, nghe hội thoại & 60 từ chuyên đề mở rộng N5).',
   },
   n4: {
     level: 'n4',
@@ -224,7 +224,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Cầu nối Trung cấp (đối chiếu mạch Tobira / N3)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (51 mục từ & chữ Hán trung cấp, từ tượng thanh, khẩu ngữ rút gọn, đọc tìm tin và trích đoạn văn học Aozora Bunko).',
+      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (48 thẻ từ & chữ Hán trung cấp, 7 chuyên đề ngữ pháp kèm ma trận phân biệt 使い分け, 60 từ chuyên đề mở rộng N3, đọc tìm tin và văn học Aozora Bunko).',
   },
   n2: {
     level: 'n2',
@@ -233,7 +233,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu chuẩn N2)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (44 mục từ học thuật & báo chí, tiếp đầu/tiếp vĩ ngữ Hán tự, kính ngữ thương mại, đọc đối chiếu văn bản A/B và văn học kinh điển).',
+      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (42 thẻ từ học thuật & báo chí, 6 chuyên đề ngữ pháp kèm ma trận phân biệt 使い分け, 40 từ chuyên đề mở rộng N2, kính ngữ thương mại và đọc đối chiếu A/B).',
   },
   n1: {
     level: 'n1',
@@ -242,7 +242,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~800 - 850+ mẫu học thuật',
     equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
     rolloutNote:
-      'Ấn bản tinh chọn hiện có: 18 chương đại diện qua 6 chặng xoắn ốc (45 mục từ Hòa ngữ bậc cao & Tứ tự thành ngữ, ngữ pháp Văn ngôn cổ điển, bài bình luận mỹ học và triết luận ngôn ngữ).',
+      'Ấn bản tinh chọn hiện có: 18 chương qua 6 chặng xoắn ốc (42 thẻ Hòa ngữ bậc cao & Tứ tự thành ngữ, 6 chuyên đề ngữ pháp Văn ngôn kèm ma trận phân biệt 使い分け, 20 từ chuyên đề mở rộng N1 và triết luận ngôn ngữ).',
   },
 };
 

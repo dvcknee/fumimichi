@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
@@ -67,6 +67,32 @@ function formatJapaneseNumeral(num: number): string {
   return `${tensPrefix}${KANJI_DIGITS[ones]}`;
 }
 
+function findCurrentUnitIdForVolume(
+  lessonsInVolume: readonly LessonOutline[],
+  progress: UserProgressState
+): string | null {
+  if (lessonsInVolume.length === 0) return null;
+  if (progress.lastLessonId) {
+    const lastInVol = lessonsInVolume.find((l) => l.id === progress.lastLessonId);
+    if (lastInVol?.unitId && (progress.lessonStars[lastInVol.id]?.stars ?? 0) === 0) {
+      return lastInVol.unitId;
+    }
+  }
+  const firstUnstamped = lessonsInVolume.find(
+    (l) => (progress.lessonStars[l.id]?.stars ?? 0) === 0 && Boolean(l.unitId)
+  );
+  if (firstUnstamped?.unitId) {
+    return firstUnstamped.unitId;
+  }
+  if (progress.lastLessonId) {
+    const lastInVol = lessonsInVolume.find((l) => l.id === progress.lastLessonId);
+    if (lastInVol?.unitId) {
+      return lastInVol.unitId;
+    }
+  }
+  return lessonsInVolume[0]?.unitId ?? null;
+}
+
 export function RoadmapView({
   selectedLevel,
   progress,
@@ -81,12 +107,40 @@ export function RoadmapView({
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
   const benchmark = LEVEL_BENCHMARKS[selectedLevel];
   const guide = LEVEL_CURRICULUM_GUIDES[selectedLevel];
-  const [blueprintOpen, setBlueprintOpen] = useState<boolean>(true);
-  const units = getUnitsForLevel(selectedLevel);
-  const lessons = LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort(
-    (a, b) => a.order - b.order
+
+  const units = useMemo(() => getUnitsForLevel(selectedLevel), [selectedLevel]);
+  const lessons = useMemo(
+    () =>
+      LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort(
+        (a, b) => a.order - b.order
+      ),
+    [selectedLevel]
   );
-  const indexById = new Map<string, number>(lessons.map((l, i) => [l.id, i]));
+
+  const currentFocusUnitId = useMemo(
+    () => findCurrentUnitIdForVolume(lessons, progress),
+    [lessons, progress]
+  );
+
+  const [blueprintOpen, setBlueprintOpen] = useState<boolean>(false);
+  const [openUnitIds, setOpenUnitIds] = useState<Record<string, boolean>>(() =>
+    currentFocusUnitId ? { [currentFocusUnitId]: true } : {}
+  );
+  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const targetUnit = findCurrentUnitIdForVolume(lessons, progress);
+    setBlueprintOpen(false);
+    setOpenUnitIds(targetUnit ? { [targetUnit]: true } : {});
+    setExpandedLessonId(null);
+    // Reset open unit strictly when switching volume tab
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLevel]);
+
+  const indexById = useMemo(
+    () => new Map<string, number>(lessons.map((l, i) => [l.id, i])),
+    [lessons]
+  );
   const stampedInVolume = lessons.filter(
     (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
   ).length;
@@ -110,66 +164,106 @@ export function RoadmapView({
       : PLACEMENT_TESTS.find((t) => t.level === selectedLevel);
   const placementRecord = progress.placementPassed[selectedLevel];
 
-  function renderLessonRow(lesson: LessonOutline) {
+  const allUnitsExpanded =
+    activeUnitGroups.length > 0 &&
+    activeUnitGroups.every(({ unit }) => Boolean(openUnitIds[unit.id]));
+
+  function handleToggleUnit(unitId: string) {
+    setOpenUnitIds((prev) => ({
+      ...prev,
+      [unitId]: !prev[unitId],
+    }));
+  }
+
+  function handleToggleAllUnits() {
+    if (allUnitsExpanded) {
+      setOpenUnitIds(currentFocusUnitId ? { [currentFocusUnitId]: true } : {});
+      setExpandedLessonId(null);
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const { unit } of activeUnitGroups) {
+        next[unit.id] = true;
+      }
+      setOpenUnitIds(next);
+    }
+  }
+
+  function renderCompactLessonItem(lesson: LessonOutline) {
     const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
     const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
     const globalIdx = indexById.get(lesson.id) ?? lesson.order - 1;
     const chapterChar = formatJapaneseNumeral(globalIdx + 1);
+    const isExpanded = expandedLessonId === lesson.id;
 
     return (
-      <article key={lesson.id} className="toc-row">
-        <div className={`toc-numeral ${unlocked ? '' : 'locked'}`}>
-          {unlocked ? chapterChar : <IconLock size={15} />}
-        </div>
-
-        <div className="stack-sm">
-          <div className="row-wrap">
-            <span className="rubric-tag">{RUBRIC_KANJI[lesson.kind]}</span>
-            <span className="mono-folio text-muted text-xs">
-              +{lesson.xpReward} XP
+      <article key={lesson.id} className={`toc-compact-item ${isExpanded ? 'expanded' : ''}`}>
+        <button
+          type="button"
+          className="toc-compact-btn"
+          aria-expanded={isExpanded}
+          onClick={() =>
+            setExpandedLessonId((prev) => (prev === lesson.id ? null : lesson.id))
+          }
+        >
+          <span className={`toc-compact-num ${unlocked ? '' : 'locked'}`}>
+            {unlocked ? chapterChar : <IconLock size={14} />}
+          </span>
+          <span className="rubric-tag">{RUBRIC_KANJI[lesson.kind]}</span>
+          <span className="toc-compact-title">{lesson.title}</span>
+          <span className="toc-compact-meta">
+            {stars >= 1 ? (
+              <HankoSeal stars={stars} />
+            ) : unlocked ? (
+              <span className="toc-status-pill open">Học ngay</span>
+            ) : (
+              <span className="toc-status-pill locked">Khóa</span>
+            )}
+            <span className="toc-chevron" aria-hidden="true">
+              {isExpanded ? '▴' : '▾'}
             </span>
-          </div>
+          </span>
+        </button>
 
-          <h3 className="title-item">{lesson.title}</h3>
-          <p className="text-muted prose-measure text-sm">
-            {lesson.summary}
-          </p>
-
-          <div className="chapter-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!unlocked}
-              onClick={() => onOpenLesson(lesson, 'learn')}
-            >
-              {lesson.cardCount > 0
-                ? `Mở sổ thẻ (${lesson.cardCount} mục)`
-                : lesson.kind === 'listening'
-                  ? 'Mở bài luyện nghe'
-                  : 'Mở trang bài đọc'}
-            </button>
-            <button
-              type="button"
-              className="link-action"
-              disabled={!unlocked}
-              onClick={() => onOpenLesson(lesson, 'quiz', 1)}
-            >
-              Khảo thí đóng ấn (可 · 良 · 極)
-            </button>
-          </div>
-
-          {!unlocked && (
-            <div className="text-muted text-xs">
-              {levelUnlocked
-                ? 'Đạt tối thiểu ấn 可 ở bài đứng trước để đọc tiếp bài này.'
-                : 'Hoàn thành quyển trước hoặc làm bài thi nhảy cóc ở khung phía trên.'}
+        {isExpanded && (
+          <div className="toc-lesson-drawer">
+            <div className="row-between">
+              <p className="text-muted prose-measure text-sm">{lesson.summary}</p>
+              <span className="mono-folio text-muted text-xs">
+                +{lesson.xpReward} XP
+                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} thẻ` : ''}
+              </span>
             </div>
-          )}
-        </div>
 
-        <div className="toc-actions-col">
-          <HankoSeal stars={stars} />
-        </div>
+            {unlocked ? (
+              <div className="chapter-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onOpenLesson(lesson, 'learn')}
+                >
+                  {lesson.cardCount > 0
+                    ? `Mở sổ thẻ (${lesson.cardCount} mục)`
+                    : lesson.kind === 'listening'
+                      ? 'Mở bài luyện nghe'
+                      : 'Mở trang bài đọc'}
+                </button>
+                <button
+                  type="button"
+                  className="link-action"
+                  onClick={() => onOpenLesson(lesson, 'quiz', 1)}
+                >
+                  Khảo thí đóng ấn (可 · 良 · 極)
+                </button>
+              </div>
+            ) : (
+              <div className="text-muted text-xs">
+                {levelUnlocked
+                  ? 'Đạt tối thiểu ấn 可 ở bài đứng trước để mở khóa chương này.'
+                  : 'Hoàn thành quyển trước hoặc làm bài thi nhảy cóc ở khung phía trên để mở quyển này.'}
+              </div>
+            )}
+          </div>
+        )}
       </article>
     );
   }
@@ -264,28 +358,29 @@ export function RoadmapView({
           <div className="text-muted text-xs">{benchmark.rolloutNote}</div>
         </section>
 
-        <section className="paper-sheet stack-md" aria-label="Bản đồ phân bổ kiến thức và chiến lược học thuật của cấp độ">
-          <div className="row-between hairline-bottom">
+        <section className="blueprint-accordion" aria-label="Bản đồ phân bổ kiến thức và chiến lược học thuật của cấp độ">
+          <button
+            type="button"
+            className="blueprint-toggle-btn"
+            aria-expanded={blueprintOpen}
+            onClick={() => setBlueprintOpen((v) => !v)}
+          >
             <div className="stack-xs">
-              <span className="kicker">学習設計図 · BẢN ĐỒ PHÂN BỔ CHỦ ĐỀ, NGỮ PHÁP & CHIẾN LƯỢC HỌC THUẬT</span>
-              <div className="text-sm font-semibold">{guide.referenceStandard}</div>
+              <span className="kicker">学習設計図 · BẢN ĐỒ CHỦ ĐỀ TỪ VỰNG, TRỤC NGỮ PHÁP & CHIẾN LƯỢC HỌC THUẬT</span>
+              <span className="text-sm font-semibold">{guide.referenceStandard}</span>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setBlueprintOpen((v) => !v)}
-            >
-              {blueprintOpen ? 'Thu gọn bản đồ' : 'Xem chi tiết phân bổ kiến thức'}
-            </button>
-          </div>
-
-          <div className="stack-xs">
-            <span className="kicker">CHUẨN ĐẦU RA NĂNG LỰC (CAN-DO)</span>
-            <p className="text-sm prose-wide">{guide.canDoOutcome}</p>
-          </div>
+            <span className="blueprint-toggle-action">
+              {blueprintOpen ? 'Thu gọn ▴' : 'Bấm xem bản đồ ▾'}
+            </span>
+          </button>
 
           {blueprintOpen && (
-            <div className="stack-lg hairline-top">
+            <div className="blueprint-body stack-lg">
+              <div className="stack-xs">
+                <span className="kicker">CHUẨN ĐẦU RA NĂNG LỰC (CAN-DO)</span>
+                <p className="text-sm prose-wide">{guide.canDoOutcome}</p>
+              </div>
+
               <div className="ruled-callout stack-xs">
                 <span className="kicker">漢字・振り仮名方針 · QUY TẮC PHÂN TẦNG CHỮ HÁN & FURIGANA (CHỐNG LỆCH CẤP)</span>
                 <p className="text-sm prose-wide">{guide.kanjiAndFuriganaPolicy}</p>
@@ -376,34 +471,78 @@ export function RoadmapView({
           </div>
         )}
 
-        <div className="stack-xl" aria-label={`Danh mục chặng học ${levelMeta.code}`}>
-          {activeUnitGroups.map(({ unit, unitLessons }) => {
-            const unitStamped = unitLessons.filter(
-              (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
-            ).length;
+        <section className="stack-sm" aria-label={`Danh mục chặng học ${levelMeta.code}`}>
+          <div className="row-between">
+            <span className="kicker">
+              目次 · MỤC LỤC {activeUnitGroups.length} CHẶNG (BẤM CHẶNG ĐỂ XỔ MỤC · BẤM TÊN BÀI ĐỂ XEM CHI TIẾT)
+            </span>
+            <button
+              type="button"
+              className="link-action text-xs"
+              onClick={handleToggleAllUnits}
+            >
+              {allUnitsExpanded ? 'Thu gọn về chặng đang học' : `Mở tất cả ${activeUnitGroups.length} chặng`}
+            </button>
+          </div>
 
-            return (
-              <section key={unit.id} className="unit-block stack-sm">
-                <div className="unit-header">
-                  <div className="row-between">
-                    <span className="sino-tag">
-                      CHẶNG {unit.unitNumber} · 第{formatJapaneseNumeral(unit.unitNumber)}章
-                    </span>
-                    <span className="mono-folio text-muted text-xs">
-                      {unitStamped} / {unitLessons.length} chương hoàn thành
-                    </span>
-                  </div>
-                  <h2 className="title-item">{unit.title}</h2>
-                  <p className="text-muted prose-wide text-sm">{unit.scopeSummary}</p>
-                </div>
+          <div className="unit-accordion-stack">
+            {activeUnitGroups.map(({ unit, unitLessons }) => {
+              const unitStamped = unitLessons.filter(
+                (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+              ).length;
+              const isUnitComplete = unitStamped === unitLessons.length;
+              const isCurrentFocus = unit.id === currentFocusUnitId && !isUnitComplete;
+              const isUnitOpen = Boolean(openUnitIds[unit.id]);
+              const stateClass = isUnitComplete
+                ? 'unit-done'
+                : isCurrentFocus
+                  ? 'unit-current'
+                  : 'unit-pending';
 
-                <div className="toc-list">
-                  {unitLessons.map((lesson) => renderLessonRow(lesson))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+              return (
+                <section key={unit.id} className={`unit-accordion ${stateClass} ${isUnitOpen ? 'open' : ''}`}>
+                  <button
+                    type="button"
+                    className="unit-accordion-btn"
+                    aria-expanded={isUnitOpen}
+                    onClick={() => handleToggleUnit(unit.id)}
+                  >
+                    <div className="unit-accordion-heading">
+                      <span className="sino-tag">
+                        CHẶNG {unit.unitNumber} · 第{formatJapaneseNumeral(unit.unitNumber)}章
+                      </span>
+                      <span className="unit-accordion-title">{unit.title}</span>
+                    </div>
+
+                    <div className="unit-accordion-right">
+                      <span className={`unit-progress-badge ${stateClass}`}>
+                        {isUnitComplete
+                          ? `${unitStamped}/${unitLessons.length} đã đóng ấn`
+                          : isCurrentFocus
+                            ? `Đang học · ${unitStamped}/${unitLessons.length} bài`
+                            : `${unitStamped}/${unitLessons.length} bài`}
+                      </span>
+                      <span className="unit-toggle-label">
+                        {isUnitOpen ? 'Thu gọn ▴' : 'Mở mục ▾'}
+                      </span>
+                    </div>
+                  </button>
+
+                  {isUnitOpen && (
+                    <div className="unit-accordion-panel">
+                      <div className="unit-scope-strip text-muted text-xs">
+                        {unit.scopeSummary}
+                      </div>
+                      <div className="toc-compact-list">
+                        {unitLessons.map((lesson) => renderCompactLessonItem(lesson))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </section>
 
         {plannedUnits.length > 0 && (
           <section className="paper-sheet stack-md" aria-label="Đề cương các chặng cuốn chiếu tiếp theo">

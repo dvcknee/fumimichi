@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fumimichi-offline-v4.4';
+const CACHE_NAME = 'fumimichi-offline-v4.5';
 const CORE_SHELL_URLS = [
   '/',
   '/favicon.svg',

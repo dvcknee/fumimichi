@@ -1151,17 +1151,271 @@ body::before {
   background-color: var(--surface-muted);
 }
 
-.unit-block {
-  padding-top: 0.25rem;
+/* Smart Progressive-Disclosure Roadmap Accordions (巻次目録) */
+.blueprint-accordion {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
 }
 
-.unit-header {
+.blueprint-toggle-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.9rem 1.25rem;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  transition: background-color 130ms ease;
+}
+
+.blueprint-toggle-btn:hover {
   background-color: var(--surface-muted);
-  border-left: 3px solid var(--ink-rule);
-  padding: 0.8rem 1.05rem;
+}
+
+.blueprint-toggle-btn:active {
+  transform: scale(0.996);
+}
+
+.blueprint-toggle-action {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.blueprint-body {
+  padding: 1.15rem 1.25rem 1.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.unit-accordion-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
+  gap: 0.6rem;
+}
+
+.unit-accordion {
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 2px;
+}
+
+.unit-accordion.unit-current {
+  border-left-color: var(--accent);
+}
+
+.unit-accordion.unit-done {
+  border-left-color: var(--success);
+}
+
+.unit-accordion-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.8rem 1.05rem;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  transition: background-color 130ms ease;
+}
+
+.unit-accordion-btn:hover {
+  background-color: var(--surface);
+}
+
+.unit-accordion-btn:active {
+  transform: scale(0.996);
+}
+
+.unit-accordion-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.unit-accordion-title {
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+  font-size: 1.04rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.unit-accordion-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+
+.unit-progress-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.unit-progress-badge.unit-current {
+  color: var(--accent);
+}
+
+.unit-progress-badge.unit-done {
+  color: var(--success);
+}
+
+.unit-toggle-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.unit-accordion-panel {
+  background-color: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.unit-scope-strip {
+  padding: 0.55rem 1.05rem;
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.toc-compact-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.toc-compact-item + .toc-compact-item {
+  border-top: 1px solid var(--border);
+}
+
+.toc-compact-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.72rem 1.05rem;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  transition: background-color 130ms ease;
+}
+
+.toc-compact-btn:hover,
+.toc-compact-item.expanded .toc-compact-btn {
+  background-color: var(--accent-soft);
+}
+
+.toc-compact-btn:active {
+  transform: scale(0.997);
+}
+
+.toc-compact-num {
+  font-family: 'Noto Serif JP', Georgia, serif;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+}
+
+.toc-compact-num.locked {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.toc-compact-title {
+  font-family: 'Newsreader', 'Noto Serif JP', Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.toc-compact-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  white-space: nowrap;
+}
+
+.toc-status-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.toc-status-pill.open {
+  color: var(--accent);
+}
+
+.toc-status-pill.locked {
+  color: var(--text-muted);
+}
+
+.toc-chevron {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.toc-lesson-drawer {
+  padding: 0.78rem 1.05rem 0.95rem 3.25rem;
+  background-color: var(--bg);
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+@media (max-width: 640px) {
+  .blueprint-toggle-btn,
+  .blueprint-body {
+    padding-left: 0.95rem;
+    padding-right: 0.95rem;
+  }
+
+  .toc-compact-btn {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    padding: 0.7rem 0.85rem;
+    gap: 0.5rem;
+  }
+
+  .toc-compact-btn .rubric-tag {
+    grid-column: 2 / 3;
+    justify-self: start;
+  }
+
+  .toc-compact-title {
+    grid-column: 2 / 4;
+  }
+
+  .toc-compact-meta {
+    grid-column: 3 / 4;
+    grid-row: 1 / 2;
+  }
+
+  .toc-lesson-drawer {
+    padding: 0.75rem 0.9rem 0.9rem 1rem;
+  }
 }
 
 .toc-list {

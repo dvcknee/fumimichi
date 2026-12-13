@@ -584,7 +584,7 @@ export function RoadmapView({
                                 語彙・漢字集 · SỔ TỪ VỰNG & CHỮ HÁN ĐẦY ĐỦ CỦA CHẶNG {unit.unitNumber} ({setsForUnit.length} BỘ · {totalWordsInUnitSets} TỪ)
                               </span>
                               <span className="text-xs text-muted">
-                                Luyện theo từng bộ nhỏ 25 từ · Liên thông Sổ ôn SRS
+                                Luyện theo từng bộ nhỏ ~25 - 35 từ · Liên thông Sổ ôn SRS
                               </span>
                             </div>
                             <div className="unit-sets-grid">

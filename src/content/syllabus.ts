@@ -222,15 +222,15 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n3: {
     level: 'n3',
-    kanjiCount: 38,
-    vocabCount: 119,
-    grammarPatternCount: 24,
-    vocabSetCount: 0,
-    meetsFullBenchmark: false,
+    kanjiCount: 378,
+    vocabCount: 2454,
+    grammarPatternCount: 182,
+    vocabSetCount: 72,
+    meetsFullBenchmark: true,
   },
   n2: {
     level: 'n2',
-    kanjiCount: 39,
+    kanjiCount: 31,
     vocabCount: 96,
     grammarPatternCount: 18,
     vocabSetCount: 0,
@@ -238,7 +238,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n1: {
     level: 'n1',
-    kanjiCount: 33,
+    kanjiCount: 29,
     vocabCount: 71,
     grammarPatternCount: 18,
     vocabSetCount: 0,
@@ -279,9 +279,9 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~650 chữ (+340 mới)',
     targetVocab: '~3,750 - 4,000 từ (+2,300 mới)',
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
-    equivalentScope: 'Khung chủ đề trọng tâm Cầu nối Trung cấp (đối chiếu mạch Tobira / N3)',
+    equivalentScope: 'Trọn bộ kiến thức Cầu nối Trung cấp (đối chiếu đủ mạch Tobira / JEES JLPT N3)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 119 mục từ, 38 chữ Hán mới, 24 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 3.',
+      'Đạt 100% định mức kỳ thi JLPT N3 (Đợt 3 hoàn tất): 18 chương dẫn dắt + 72 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 2,454 mục từ N3 mới (lũy kế 4,078 từ), 378 chữ Hán N3 mới đủ nét vẽ KanjiVG (lũy kế 728 chữ) và 182 mẫu ngữ pháp N3 (lũy kế 401 mẫu).',
   },
   n2: {
     level: 'n2',
@@ -290,7 +290,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu chuẩn N2)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 96 mục từ, 39 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 4.',
+      'Đang có bản cốt lõi (18 chương, 96 mục từ, 31 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 4.',
   },
   n1: {
     level: 'n1',
@@ -299,7 +299,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~800 - 850+ mẫu học thuật',
     equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 71 mục từ, 33 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
+      'Đang có bản cốt lõi (18 chương, 71 mục từ, 29 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
   },
 };
 

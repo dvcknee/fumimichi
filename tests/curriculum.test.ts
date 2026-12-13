@@ -98,9 +98,10 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(grammarIdx.every((g) => g.grammar.structure.length > 0 && g.grammar.examples.length > 0)).toBe(true);
 
     const kanjiIdx = await loadCourseKanjiIndex();
-    expect(kanjiIdx).toHaveLength(460);
+    expect(kanjiIdx).toHaveLength(788);
     expect(kanjiIdx.filter((k) => k.firstLevel === 'N5')).toHaveLength(130);
     expect(kanjiIdx.filter((k) => k.firstLevel === 'N4')).toHaveLength(220);
+    expect(kanjiIdx.filter((k) => k.firstLevel === 'N3')).toHaveLength(378);
     expect(kanjiIdx.every((k) => k.compounds.length >= 1 && k.strokes > 0)).toBe(true);
 
     // Verify Kanji index entries and compound lists are strictly ordered from N5 up to N1
@@ -209,6 +210,11 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(LEVEL_ACTUAL_STATS.n4.grammarPatternCount).toBeGreaterThanOrEqual(130);
     expect(LEVEL_ACTUAL_STATS.n4.vocabSetCount).toBe(24);
     expect(LEVEL_ACTUAL_STATS.n4.meetsFullBenchmark).toBe(true);
+    expect(LEVEL_ACTUAL_STATS.n3.kanjiCount).toBeGreaterThanOrEqual(340);
+    expect(LEVEL_ACTUAL_STATS.n3.vocabCount).toBeGreaterThanOrEqual(2300);
+    expect(LEVEL_ACTUAL_STATS.n3.grammarPatternCount).toBeGreaterThanOrEqual(180);
+    expect(LEVEL_ACTUAL_STATS.n3.vocabSetCount).toBe(72);
+    expect(LEVEL_ACTUAL_STATS.n3.meetsFullBenchmark).toBe(true);
 
     // Verify every JLPT grammar chapter across N5, N4, N3, N2, and N1 has nuanceComparisons populated
     const jlptGrammar = bundle.lessons.filter(

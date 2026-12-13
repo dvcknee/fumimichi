@@ -8,7 +8,7 @@ import {
   TREE_STAGES,
 } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
-import type { LessonOutline, LevelId, MockExamLevelId, UserProgressState } from '../../domain/types';
+import type { LessonOutline, LevelId, UserProgressState } from '../../domain/types';
 import { getTodayYmd } from '../storage';
 import { IconLock, SumiBranch } from './Icons';
 
@@ -20,9 +20,6 @@ interface HomeViewProps {
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
-  onOpenKanaChart: () => void;
-  onOpenConjugation: () => void;
-  onOpenMockExam: (level: MockExamLevelId) => void;
 }
 
 const KANJI_VOLUMES: Record<LevelId, string> = {
@@ -57,9 +54,6 @@ export function HomeView({
   onSelectLevel,
   onOpenLesson,
   onOpenReview,
-  onOpenKanaChart,
-  onOpenConjugation,
-  onOpenMockExam,
 }: HomeViewProps) {
   const today = getTodayYmd();
   const totalXp = computeTotalXp(progress, LESSON_OUTLINES);
@@ -151,16 +145,7 @@ export function HomeView({
                 {progress.lastLessonId ? 'Mở tiếp trang đang học' : 'Mở bài nhập môn đầu tiên'}
               </button>
               <button type="button" className="btn" onClick={onOpenReview}>
-                Sổ thẻ ôn tập ({dueCards.length} đến hạn)
-              </button>
-              <button type="button" className="btn" onClick={onOpenKanaChart}>
-                五十音図 · Bảng 50 âm Kana
-              </button>
-              <button type="button" className="btn" onClick={onOpenConjugation}>
-                活用道場 · Luyện chia thể
-              </button>
-              <button type="button" className="btn" onClick={() => onOpenMockExam('n5')}>
-                模擬試験 · Phòng thi thử JLPT
+                Khu Ôn tập & Võ luyện ({dueCards.length} thẻ đến hạn)
               </button>
               <button
                 type="button"

@@ -10,7 +10,6 @@ import type {
   LessonKind,
   LessonOutline,
   LevelId,
-  MockExamLevelId,
   PlacementTest,
   UserProgressState,
 } from '../../domain/types';
@@ -26,8 +25,6 @@ interface RoadmapViewProps {
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
   onOpenKanaChart: () => void;
-  onOpenConjugation: () => void;
-  onOpenMockExam: (level: MockExamLevelId) => void;
 }
 
 const VOLUME_TAB_LABELS: Record<LevelId, string> = {
@@ -78,8 +75,6 @@ export function RoadmapView({
   onOpenLesson,
   onStartPlacement,
   onOpenKanaChart,
-  onOpenConjugation,
-  onOpenMockExam,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
   const benchmark = LEVEL_BENCHMARKS[selectedLevel];
@@ -305,44 +300,6 @@ export function RoadmapView({
               onClick={() => onStartPlacement(placement)}
             >
               {placementRecord ? 'Khảo thí nhảy cóc lại' : 'Làm bài thi nhảy cóc'}
-            </button>
-          </div>
-        )}
-
-        {(selectedLevel === 'n5' || selectedLevel === 'n4' || selectedLevel === 'n3' || selectedLevel === 'n2') && (
-          <div className="ruled-callout row-between">
-            <div className="stack-sm prose-narrow">
-              <div className="title-item">
-                活用道場 · Võ đường luyện phản xạ chia 17 thể Động từ & Tính từ (N5 - N2)
-              </div>
-              <div className="text-muted text-sm">
-                Luyện gõ trực tiếp 96 mục từ (1,392 tổ hợp qua 17 thể từ N5 đến N2), sát hạch bấm giờ 10 / 20 / 30 hiệp và 24 bài thực chiến phân biệt động từ đồng âm và Tự / Tha động từ (が / を).
-              </div>
-            </div>
-            <button type="button" className="btn" onClick={onOpenConjugation}>
-              Vào luyện chia thể →
-            </button>
-          </div>
-        )}
-
-        {selectedLevel !== 'kana' && (
-          <div className="ruled-callout row-between">
-            <div className="stack-sm prose-narrow">
-              <div className="title-item">
-                模擬試験 · Phòng thi thử tổng hợp JLPT {selectedLevel.toUpperCase()} bấm giờ (180 điểm)
-              </div>
-              <div className="text-muted text-sm">
-                {progress.mockExams?.[selectedLevel]
-                  ? `Kỷ lục hiện tại: ${progress.mockExams[selectedLevel].totalScore}/180 điểm (${progress.mockExams[selectedLevel].passed ? '合格 · Đạt chuẩn' : '不合格 · Chưa đạt'}).`
-                  : 'Mô phỏng đủ 3 phần Từ vựng · Đọc ngữ pháp · Nghe hiểu có điểm liệt thành phần (19/60) và xuất Phiếu báo điểm chuẩn JEES.'}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-soft"
-              onClick={() => onOpenMockExam(selectedLevel)}
-            >
-              Vào phòng thi thử {selectedLevel.toUpperCase()} →
             </button>
           </div>
         )}

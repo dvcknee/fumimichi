@@ -10,6 +10,26 @@ import {
   type StudyCard,
 } from '../domain/types';
 import { getLessonOutlineById, LEVEL_METAS, PLACEMENT_TESTS } from './manifest';
+import type { ThematicVocabPack } from './thematic_vocab';
+
+export type IndexedCardCategory = 'kana' | 'vocab' | 'kanji' | 'thematic';
+
+export interface IndexedStudyCard {
+  card: StudyCard;
+  level: LevelId;
+  category: IndexedCardCategory;
+  sourceId: string;
+  sourceTitle: string;
+}
+
+const UPPER_LEVEL_RANK: Readonly<Record<string, number>> = {
+  KANA: 0,
+  N5: 1,
+  N4: 2,
+  N3: 3,
+  N2: 4,
+  N1: 5,
+};
 
 export interface DictionaryEntry {
   id: string;
@@ -54,6 +74,8 @@ const volumeCache = new Map<LevelId, Promise<Lesson[]>>();
 const examBankCache = new Map<MockExamLevelId, Promise<MockExamPaper>>();
 let allLessonsPromise: Promise<Lesson[]> | null = null;
 let allCardsPromise: Promise<StudyCard[]> | null = null;
+let indexedCardsPromise: Promise<IndexedStudyCard[]> | null = null;
+let thematicPacksPromise: Promise<readonly ThematicVocabPack[]> | null = null;
 let dictionaryPromise: Promise<DictionaryEntry[]> | null = null;
 let grammarIndexPromise: Promise<GrammarIndexEntry[]> | null = null;
 let kanjiIndexPromise: Promise<KanjiIndexEntry[]> | null = null;
@@ -120,17 +142,53 @@ export async function loadAllVolumesBundle(): Promise<CurriculumBundle> {
   };
 }
 
+export function loadThematicVocabPacks(): Promise<readonly ThematicVocabPack[]> {
+  if (!thematicPacksPromise) {
+    thematicPacksPromise = import('./thematic_vocab').then((mod) => mod.THEMATIC_VOCAB_PACKS);
+  }
+  return thematicPacksPromise;
+}
+
+export function loadAllStudyCardsWithMeta(): Promise<IndexedStudyCard[]> {
+  if (!indexedCardsPromise) {
+    indexedCardsPromise = Promise.all([loadAllLessons(), loadThematicVocabPacks()]).then(
+      ([lessons, packs]) => {
+        const list: IndexedStudyCard[] = [];
+        for (const lesson of lessons) {
+          if (!lesson.cards) continue;
+          const cat: IndexedCardCategory =
+            lesson.kind === 'kanji' ? 'kanji' : lesson.kind === 'kana' ? 'kana' : 'vocab';
+          for (const card of lesson.cards) {
+            list.push({
+              card,
+              level: lesson.level,
+              category: cat,
+              sourceId: lesson.id,
+              sourceTitle: lesson.title,
+            });
+          }
+        }
+        for (const pack of packs) {
+          for (const card of pack.cards) {
+            list.push({
+              card,
+              level: pack.level,
+              category: 'thematic',
+              sourceId: `topic:${pack.id}`,
+              sourceTitle: `Chuyên đề ${pack.levelBadge}: ${pack.titleVi}`,
+            });
+          }
+        }
+        return list;
+      }
+    );
+  }
+  return indexedCardsPromise;
+}
+
 export function loadAllCourseCards(): Promise<StudyCard[]> {
   if (!allCardsPromise) {
-    allCardsPromise = loadAllLessons().then((lessons) => {
-      const list: StudyCard[] = [];
-      for (const lesson of lessons) {
-        if (lesson.cards) {
-          list.push(...lesson.cards);
-        }
-      }
-      return list;
-    });
+    allCardsPromise = loadAllStudyCardsWithMeta().then((items) => items.map((item) => item.card));
   }
   return allCardsPromise;
 }
@@ -191,7 +249,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v4.0';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v4.1';
     const cache = await window.caches.open(targetCacheName);
 
     const urlsToWarm = new Set<string>(['/', '/favicon.svg', '/site.webmanifest']);
@@ -229,6 +287,7 @@ export async function preloadAllOfflineVolumes(): Promise<number> {
   const examLevels: readonly MockExamLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'];
   const [lessons] = await Promise.all([
     loadAllLessons(),
+    loadThematicVocabPacks(),
     loadKanaChartModule(),
     loadKanjiStrokesModule(),
     Promise.all(examLevels.map((lvl) => loadMockExamBankByLevel(lvl))),
@@ -240,60 +299,78 @@ export async function preloadAllOfflineVolumes(): Promise<number> {
 
 export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
   if (!dictionaryPromise) {
-    dictionaryPromise = loadAllLessons().then((lessons) => {
-      const entries: DictionaryEntry[] = [];
-      for (const lesson of lessons) {
-        if (lesson.cards) {
-          for (const card of lesson.cards) {
+    dictionaryPromise = Promise.all([loadAllLessons(), loadThematicVocabPacks()]).then(
+      ([lessons, packs]) => {
+        const entries: DictionaryEntry[] = [];
+        for (const lesson of lessons) {
+          if (lesson.cards) {
+            for (const card of lesson.cards) {
+              entries.push({
+                id: card.id,
+                lessonId: lesson.id,
+                level: lesson.level.toUpperCase(),
+                headword: card.headword,
+                reading: card.reading,
+                sinoViet: card.sinoViet,
+                pitchAccent: card.pitchAccent,
+                meaningVi: card.meaningVi,
+                examplePlain: card.examplePlain,
+                lessonTitle: lesson.title,
+              });
+            }
+          }
+          if (lesson.reading) {
+            for (const kt of lesson.reading.keyTerms) {
+              entries.push({
+                id: `${lesson.id}-${kt.term}`,
+                lessonId: lesson.id,
+                level: lesson.level.toUpperCase(),
+                headword: kt.term,
+                reading: kt.reading,
+                sinoViet: kt.sinoViet,
+                pitchAccent: kt.pitchAccent,
+                meaningVi: kt.meaningVi,
+                examplePlain: lesson.reading.title,
+                lessonTitle: lesson.title,
+              });
+            }
+          }
+          if (lesson.listening) {
+            for (const kt of lesson.listening.keyTerms) {
+              entries.push({
+                id: `${lesson.id}-${kt.term}`,
+                lessonId: lesson.id,
+                level: lesson.level.toUpperCase(),
+                headword: kt.term,
+                reading: kt.reading,
+                sinoViet: kt.sinoViet,
+                pitchAccent: kt.pitchAccent,
+                meaningVi: kt.meaningVi,
+                examplePlain: lesson.listening.title,
+                lessonTitle: lesson.title,
+              });
+            }
+          }
+        }
+        for (const pack of packs) {
+          for (const card of pack.cards) {
             entries.push({
               id: card.id,
-              lessonId: lesson.id,
-              level: lesson.level.toUpperCase(),
+              lessonId: `topic:${pack.id}`,
+              level: pack.level.toUpperCase(),
               headword: card.headword,
               reading: card.reading,
               sinoViet: card.sinoViet,
               pitchAccent: card.pitchAccent,
               meaningVi: card.meaningVi,
               examplePlain: card.examplePlain,
-              lessonTitle: lesson.title,
+              lessonTitle: `Chuyên đề: ${pack.titleVi}`,
             });
           }
         }
-        if (lesson.reading) {
-          for (const kt of lesson.reading.keyTerms) {
-            entries.push({
-              id: `${lesson.id}-${kt.term}`,
-              lessonId: lesson.id,
-              level: lesson.level.toUpperCase(),
-              headword: kt.term,
-              reading: kt.reading,
-              sinoViet: kt.sinoViet,
-              pitchAccent: kt.pitchAccent,
-              meaningVi: kt.meaningVi,
-              examplePlain: lesson.reading.title,
-              lessonTitle: lesson.title,
-            });
-          }
-        }
-        if (lesson.listening) {
-          for (const kt of lesson.listening.keyTerms) {
-            entries.push({
-              id: `${lesson.id}-${kt.term}`,
-              lessonId: lesson.id,
-              level: lesson.level.toUpperCase(),
-              headword: kt.term,
-              reading: kt.reading,
-              sinoViet: kt.sinoViet,
-              pitchAccent: kt.pitchAccent,
-              meaningVi: kt.meaningVi,
-              examplePlain: lesson.listening.title,
-              lessonTitle: lesson.title,
-            });
-          }
-        }
+        return entries;
       }
-      return entries;
-    });
+    );
   }
   return dictionaryPromise;
 }
@@ -355,15 +432,21 @@ export function loadCourseKanjiIndex(): Promise<KanjiIndexEntry[]> {
 
       const list: KanjiIndexEntry[] = [];
       for (const { base, firstLevel, compounds } of byKanji.values()) {
+        const sortedCompounds = [...compounds].sort(
+          (a, b) => (UPPER_LEVEL_RANK[a.level] ?? 99) - (UPPER_LEVEL_RANK[b.level] ?? 99)
+        );
         list.push({
           kanji: base.kanji,
           sinoViet: base.sinoViet,
           strokes: base.strokes,
           components: base.components,
           firstLevel,
-          compounds,
+          compounds: sortedCompounds,
         });
       }
+      list.sort(
+        (a, b) => (UPPER_LEVEL_RANK[a.firstLevel] ?? 99) - (UPPER_LEVEL_RANK[b.firstLevel] ?? 99)
+      );
       return list;
     });
   }

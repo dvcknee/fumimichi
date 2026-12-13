@@ -3,12 +3,16 @@ import {
   getUnitsForLevel,
   LESSON_OUTLINES,
   LEVEL_BENCHMARKS,
+  loadAllStudyCardsWithMeta,
   loadAllVolumesBundle,
   loadCourseDictionary,
   loadCourseGrammarIndex,
   loadCourseKanjiIndex,
+  loadThematicVocabPacks,
   SYLLABUS_UNITS,
 } from '../src/content/index';
+import { formatAppRoute, parseAppRoute } from '../src/domain/router';
+import { parseSafeRubyMarkup } from '../src/domain/ruby';
 import { validateCurriculumBundle } from '../src/domain/schema';
 
 describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => {
@@ -90,6 +94,57 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     const kanjiIdx = await loadCourseKanjiIndex();
     expect(kanjiIdx).toHaveLength(269);
     expect(kanjiIdx.every((k) => k.compounds.length >= 1 && k.strokes > 0)).toBe(true);
+
+    // Verify Kanji index entries and compound lists are strictly ordered from N5 up to N1
+    const rankMap: Record<string, number> = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+    for (let i = 1; i < kanjiIdx.length; i++) {
+      expect(rankMap[kanjiIdx[i].firstLevel]).toBeGreaterThanOrEqual(
+        rankMap[kanjiIdx[i - 1].firstLevel]
+      );
+    }
+    for (const k of kanjiIdx) {
+      for (let j = 1; j < k.compounds.length; j++) {
+        expect(rankMap[k.compounds[j].level]).toBeGreaterThanOrEqual(
+          rankMap[k.compounds[j - 1].level]
+        );
+      }
+    }
+  });
+
+  it('validates all 12 thematic vocabulary packs (240 level-calibrated cards across N5-N1) and /topics routing', async () => {
+    const packs = await loadThematicVocabPacks();
+    expect(packs).toHaveLength(12);
+
+    const cardIds = new Set<string>();
+    let totalCards = 0;
+    for (const pack of packs) {
+      expect(pack.cards).toHaveLength(20);
+      expect(parseAppRoute(`/topics/${pack.id}`)).toEqual({
+        view: 'topics',
+        topicId: pack.id,
+      });
+      expect(formatAppRoute({ view: 'topics', topicId: pack.id })).toBe(`/topics/${pack.id}`);
+
+      for (const card of pack.cards) {
+        expect(cardIds.has(card.id)).toBe(false);
+        cardIds.add(card.id);
+        expect(card.headword.length).toBeGreaterThan(0);
+        expect(card.reading.length).toBeGreaterThan(0);
+        expect(card.meaningVi.length).toBeGreaterThan(0);
+        expect(card.examplePlain.length).toBeGreaterThan(0);
+        expect(card.exampleVi.length).toBeGreaterThan(0);
+
+        const strippedAllowed = card.exampleRubyHtml.replace(/<\/?(ruby|rt|strong|mark)>/g, '');
+        expect(/[<>]/.test(strippedAllowed)).toBe(false);
+        const parsedSegments = parseSafeRubyMarkup(card.exampleRubyHtml);
+        expect(parsedSegments.length).toBeGreaterThan(0);
+        totalCards++;
+      }
+    }
+    expect(totalCards).toBe(240);
+
+    const indexed = await loadAllStudyCardsWithMeta();
+    expect(indexed.filter((c) => c.category === 'thematic')).toHaveLength(240);
   });
 
   it('catches unsafe HTML tags or unbalanced <ruby> markup in curriculum validation (failure path)', async () => {

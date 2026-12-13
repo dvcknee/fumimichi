@@ -6,6 +6,7 @@ export type AppRoute =
   | { view: 'home' }
   | { view: 'kana_chart' }
   | { view: 'conjugation' }
+  | { view: 'topics'; topicId: string | null }
   | { view: 'mock_exam'; level: PlacementLevelId }
   | { view: 'roadmap'; level: LevelId }
   | { view: 'lesson'; lessonId: string; mode: 'learn' | 'quiz'; tier: 1 | 2 | 3 }
@@ -62,6 +63,16 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { view: 'not_found', rawPath: clean };
   }
 
+  if (parts[0] === 'topics') {
+    if (parts.length === 1) {
+      return { view: 'topics', topicId: null };
+    }
+    if (parts.length === 2 && SAFE_LESSON_SLUG.test(parts[1])) {
+      return { view: 'topics', topicId: parts[1] };
+    }
+    return { view: 'not_found', rawPath: clean };
+  }
+
   if (parts[0] === 'mock-exam') {
     if (parts.length === 1) {
       return { view: 'mock_exam', level: 'n5' };
@@ -111,6 +122,8 @@ export function formatAppRoute(route: AppRoute): string {
       return '/kana-chart';
     case 'conjugation':
       return '/conjugation';
+    case 'topics':
+      return route.topicId ? `/topics/${route.topicId}` : '/topics';
     case 'mock_exam':
       return `/mock-exam/${route.level}`;
     case 'roadmap':

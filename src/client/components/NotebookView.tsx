@@ -16,9 +16,21 @@ import { IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
 
+export type NotebookTab = 'vocab' | 'grammar' | 'kanji' | 'notes';
+
+const KANJI_LEVEL_RANK: Readonly<Record<string, number>> = {
+  KANA: 0,
+  N5: 1,
+  N4: 2,
+  N3: 3,
+  N2: 4,
+  N1: 5,
+};
+
 interface NotebookViewProps {
   progress: UserProgressState;
   adminUnlockAll?: boolean;
+  initialTab?: NotebookTab;
   onBookmarkCard: (
     cardId: string,
     customPayload?: { headword: string; reading: string; meaningVi: string; examplePlain: string }
@@ -27,8 +39,6 @@ interface NotebookViewProps {
   onSaveNote: (noteKey: string, text: string) => void;
   onOpenLessonById?: (lessonId: string) => void;
 }
-
-type NotebookTab = 'vocab' | 'grammar' | 'kanji' | 'notes';
 
 const VOCAB_PAGE_SIZE = 35;
 const KANJI_PAGE_SIZE = 36;
@@ -45,12 +55,17 @@ function stripViAccents(str: string): string {
 export function NotebookView({
   progress,
   adminUnlockAll = false,
+  initialTab = 'vocab',
   onBookmarkCard,
   onDeleteCard,
   onSaveNote,
   onOpenLessonById,
 }: NotebookViewProps) {
-  const [tab, setTab] = useState<NotebookTab>('vocab');
+  const [tab, setTab] = useState<NotebookTab>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [page, setPage] = useState(1);
@@ -96,6 +111,7 @@ export function NotebookView({
   }, []);
 
   function checkChapterUnlocked(lessonId: string): boolean {
+    if (lessonId.startsWith('topic:')) return true;
     const outline = LESSON_OUTLINES.find((l) => l.id === lessonId);
     if (!outline) return false;
     const list = lessonsByLevel.get(outline.level) ?? [];
@@ -375,7 +391,11 @@ export function NotebookView({
                             className="link-action"
                             onClick={() => onOpenLessonById(item.lessonId)}
                           >
-                            ({unlocked ? `Mở chương: ${item.lessonTitle}` : `Xem mục lục ${item.level}`})
+                            ({item.lessonId.startsWith('topic:')
+                              ? `Mở ${item.lessonTitle}`
+                              : unlocked
+                                ? `Mở chương: ${item.lessonTitle}`
+                                : `Xem mục lục ${item.level}`})
                           </button>
                         ) : (
                           <span className="kicker">({item.lessonTitle})</span>
@@ -639,6 +659,20 @@ export function NotebookView({
               <div className="toc-list">
               {visibleKanji.map((item) => {
                 const isSelectedStroke = activeStrokeItem?.kanji === item.kanji;
+                const maxAllowedRank =
+                  levelFilter !== 'ALL'
+                    ? KANJI_LEVEL_RANK[levelFilter] ?? 5
+                    : 5;
+                const alignedCompounds = item.compounds.filter(
+                  (c) => (KANJI_LEVEL_RANK[c.level] ?? 5) <= maxAllowedRank
+                );
+                const displayedCompounds =
+                  alignedCompounds.length > 0 ? alignedCompounds : item.compounds.slice(0, 1);
+                const hiddenHigherCount = Math.max(
+                  0,
+                  item.compounds.length - displayedCompounds.length
+                );
+
                 return (
                   <div key={item.kanji} className="toc-row">
                     <div className="genko-box">
@@ -652,8 +686,8 @@ export function NotebookView({
                         <span className="text-sm text-muted">· Chiết tự: {item.components}</span>
                       </div>
                       <div className="row-wrap text-sm">
-                        <span className="kicker">TỪ GHÉP TRONG SÁCH:</span>
-                        {item.compounds.map((c) => (
+                        <span className="kicker">TỪ GHÉP ĐÚNG BẬC:</span>
+                        {displayedCompounds.map((c) => (
                           <button
                             key={`${item.kanji}-${c.headword}`}
                             type="button"
@@ -662,9 +696,15 @@ export function NotebookView({
                               onOpenLessonById ? onOpenLessonById(c.lessonId) : playAudio(c.headword)
                             }
                           >
-                            {c.headword} ({c.reading} · {c.meaningVi})
+                            {c.headword} ({c.reading} · {c.meaningVi}
+                            {c.level !== item.firstLevel ? ` · ${c.level}` : ''})
                           </button>
                         ))}
+                        {hiddenHigherCount > 0 && (
+                          <span className="text-xs text-muted">
+                            (+{hiddenHigherCount} từ ghép cấp cao hơn được ẩn để giữ đúng bậc {levelFilter})
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="row-wrap">

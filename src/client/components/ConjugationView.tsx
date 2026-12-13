@@ -602,7 +602,7 @@ export function ConjugationView({
                 </span>
               )}
               <button type="button" className="link-action" onClick={onBackHome}>
-                ← Về Trang chủ
+                ← Về khu Ôn tập & Võ luyện
               </button>
             </div>
           </div>

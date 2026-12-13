@@ -14,6 +14,7 @@ export {
 export {
   loadAllCourseCards,
   loadAllLessons,
+  loadAllStudyCardsWithMeta,
   loadAllVolumesBundle,
   loadConjugationBankModule,
   loadCourseDictionary,
@@ -24,10 +25,15 @@ export {
   loadLessonById,
   loadMockExamBankByLevel,
   loadMockExamsModule,
+  loadThematicVocabPacks,
   loadVolumeLessons,
   preloadAllOfflineVolumes,
   type DictionaryEntry,
   type GrammarIndexEntry,
+  type IndexedCardCategory,
+  type IndexedStudyCard,
   type KanjiCompoundRef,
   type KanjiIndexEntry,
 } from './loader';
+
+export type { ThematicVocabPack } from './thematic_vocab';

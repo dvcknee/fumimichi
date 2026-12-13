@@ -36,15 +36,15 @@ import { KanaChartView } from './components/KanaChartView';
 import { MockExamView } from './components/MockExamView';
 import {
   IconBook,
+  IconExam,
   IconHome,
   IconLayers,
   IconMoon,
   IconPath,
   IconSun,
-  IconUser,
 } from './components/Icons';
 import { LessonPlayer } from './components/LessonPlayer';
-import { NotebookView } from './components/NotebookView';
+import { NotebookView, type NotebookTab } from './components/NotebookView';
 import { ReviewView } from './components/ReviewView';
 import { RoadmapView } from './components/RoadmapView';
 import {
@@ -85,6 +85,8 @@ export function App() {
     parseAppRoute(typeof window !== 'undefined' ? window.location.pathname : '/')
   );
   const [lastRoadmapLevel, setLastRoadmapLevel] = useState<LevelId>('kana');
+  const [lastMockExamLevel, setLastMockExamLevel] = useState<MockExamLevelId>('n5');
+  const [notebookTab, setNotebookTab] = useState<NotebookTab>('vocab');
   const [zenMode, setZenMode] = useState<boolean>(false);
   const [loadedLesson, setLoadedLesson] = useState<Lesson | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(() =>
@@ -122,6 +124,12 @@ export function App() {
       }
       if (parsed.view === 'roadmap') {
         setLastRoadmapLevel(parsed.level);
+        if (parsed.level !== 'kana') {
+          setLastMockExamLevel(parsed.level);
+        }
+      }
+      if (parsed.view === 'mock_exam') {
+        setLastMockExamLevel(parsed.level);
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -143,6 +151,12 @@ export function App() {
     }
     if (nextRoute.view === 'roadmap') {
       setLastRoadmapLevel(nextRoute.level);
+      if (nextRoute.level !== 'kana') {
+        setLastMockExamLevel(nextRoute.level);
+      }
+    }
+    if (nextRoute.view === 'mock_exam') {
+      setLastMockExamLevel(nextRoute.level);
     }
     setRoute(nextRoute);
   }
@@ -324,6 +338,34 @@ export function App() {
           [cardId]: createInitialSrsCard(cardId, nowIso),
         },
         customCards: nextCustom,
+        deletedCardIds: nextDeleted,
+        studyDays: recordStudyToday(prev.studyDays),
+        updatedAt: nowIso,
+      };
+    });
+  }
+
+  function handleBookmarkCardsBatch(cardIds: string[]) {
+    if (cardIds.length === 0) return;
+    const nowIso = new Date().toISOString();
+    commitProgress((prev) => {
+      let changed = false;
+      const nextDeck = { ...prev.srsDeck };
+      const nextDeleted = { ...(prev.deletedCardIds ?? {}) };
+      for (const cardId of cardIds) {
+        if (!nextDeck[cardId]) {
+          nextDeck[cardId] = createInitialSrsCard(cardId, nowIso);
+          changed = true;
+        }
+        if (nextDeleted[cardId]) {
+          delete nextDeleted[cardId];
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      return {
+        ...prev,
+        srsDeck: nextDeck,
         deletedCardIds: nextDeleted,
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
@@ -545,6 +587,11 @@ export function App() {
   const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
 
   const isRoadmapActive = route.view === 'roadmap' || inPlayer;
+  const isReviewHubActive =
+    route.view === 'review' ||
+    route.view === 'topics' ||
+    route.view === 'conjugation' ||
+    route.view === 'kana_chart';
 
   return (
     <div className="app-shell">
@@ -578,15 +625,25 @@ export function App() {
               </button>
               <button
                 type="button"
-                className={`nav-tab ${route.view === 'review' ? 'active' : ''}`}
+                className={`nav-tab ${isReviewHubActive ? 'active' : ''}`}
                 onClick={() => navigate({ view: 'review' })}
               >
-                <span className="nav-kanji">単語帳</span> Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}
+                <span className="nav-kanji">稽古</span> Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${route.view === 'mock_exam' ? 'active' : ''}`}
+                onClick={() => navigate({ view: 'mock_exam', level: lastMockExamLevel })}
+              >
+                <span className="nav-kanji">模擬試験</span> Thi thử
               </button>
               <button
                 type="button"
                 className={`nav-tab ${route.view === 'notebook' ? 'active' : ''}`}
-                onClick={() => navigate({ view: 'notebook' })}
+                onClick={() => {
+                  setNotebookTab('vocab');
+                  navigate({ view: 'notebook' });
+                }}
               >
                 <span className="nav-kanji">索引</span> Sổ tay
               </button>
@@ -731,20 +788,17 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
             onOpenReview={() => navigate({ view: 'review' })}
-            onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
-            onOpenConjugation={() => navigate({ view: 'conjugation' })}
-            onOpenMockExam={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
           />
         ) : route.view === 'kana_chart' ? (
           <KanaChartView
             progress={progress}
-            onBackToRoadmap={() => navigate({ view: 'roadmap', level: 'kana' })}
+            onBackToRoadmap={() => navigate({ view: 'review' })}
             onBookmarkCard={handleBookmarkCard}
           />
         ) : route.view === 'conjugation' ? (
           <ConjugationView
             progress={progress}
-            onBackHome={() => navigate({ view: 'home' })}
+            onBackHome={() => navigate({ view: 'review' })}
             onAddCustomCards={handleAddCustomCards}
             onRecordStudyActivity={handleRecordStudyActivity}
             onCompleteDojoKata={handleCompleteDojoKata}
@@ -769,24 +823,45 @@ export function App() {
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
             onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
-            onOpenConjugation={() => navigate({ view: 'conjugation' })}
-            onOpenMockExam={(lvl) => navigate({ view: 'mock_exam', level: lvl })}
           />
-        ) : route.view === 'review' ? (
+        ) : route.view === 'review' || route.view === 'topics' ? (
           <ReviewView
             progress={progress}
+            adminUnlockAll={adminUnlockAll}
+            initialZone={route.view === 'topics' ? 'topics' : 'srs'}
+            initialTopicId={route.view === 'topics' ? route.topicId : null}
+            onSelectTopicRoute={(topicId) => {
+              if (topicId) {
+                navigate({ view: 'topics', topicId }, true);
+              } else if (route.view === 'topics') {
+                navigate({ view: 'review' }, true);
+              }
+            }}
             onReviewCardResult={handleReviewCardResult}
+            onBookmarkCardsBatch={handleBookmarkCardsBatch}
             onAddCustomCards={handleAddCustomCards}
             onDeleteCard={handleDeleteCard}
+            onOpenKanaChart={() => navigate({ view: 'kana_chart' })}
+            onOpenConjugation={() => navigate({ view: 'conjugation' })}
+            onOpenNotebookKanji={() => {
+              setNotebookTab('kanji');
+              navigate({ view: 'notebook' });
+            }}
           />
         ) : route.view === 'notebook' ? (
           <NotebookView
             progress={progress}
             adminUnlockAll={adminUnlockAll}
+            initialTab={notebookTab}
             onBookmarkCard={handleBookmarkCard}
             onDeleteCard={handleDeleteCard}
             onSaveNote={handleSaveNote}
             onOpenLessonById={(lessonId) => {
+              if (lessonId.startsWith('topic:')) {
+                const topicId = lessonId.slice('topic:'.length);
+                navigate({ view: 'topics', topicId });
+                return;
+              }
               const outline = getLessonOutlineById(lessonId);
               if (!outline) return;
               const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === outline.level);
@@ -861,7 +936,7 @@ export function App() {
           </button>
           <button
             type="button"
-            className={`bottom-nav-btn ${route.view === 'review' ? 'active' : ''}`}
+            className={`bottom-nav-btn ${isReviewHubActive ? 'active' : ''}`}
             onClick={() => navigate({ view: 'review' })}
           >
             <IconLayers size={16} />
@@ -869,19 +944,22 @@ export function App() {
           </button>
           <button
             type="button"
-            className={`bottom-nav-btn ${route.view === 'notebook' ? 'active' : ''}`}
-            onClick={() => navigate({ view: 'notebook' })}
+            className={`bottom-nav-btn ${route.view === 'mock_exam' ? 'active' : ''}`}
+            onClick={() => navigate({ view: 'mock_exam', level: lastMockExamLevel })}
           >
-            <IconBook size={16} />
-            <span>Sổ tay</span>
+            <IconExam size={16} />
+            <span>Thi thử</span>
           </button>
           <button
             type="button"
-            className={`bottom-nav-btn ${authModalOpen ? 'active' : ''}`}
-            onClick={() => setAuthModalOpen(true)}
+            className={`bottom-nav-btn ${route.view === 'notebook' ? 'active' : ''}`}
+            onClick={() => {
+              setNotebookTab('vocab');
+              navigate({ view: 'notebook' });
+            }}
           >
-            <IconUser size={16} />
-            <span>{user ? 'Tài khoản' : 'Hồ sơ'}</span>
+            <IconBook size={16} />
+            <span>Sổ tay</span>
           </button>
         </nav>
       )}

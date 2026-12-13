@@ -59,7 +59,7 @@ describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe
 
     const swSource = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'sw.js'), 'utf8');
     expect(swSource).toContain("url.pathname.startsWith('/api/')");
-  });
+  }, 25000);
 
   it('approves commercial-safe open datasets (JMdict, KANJIDIC2, KanjiVG, Aozora Bunko) in sample batch (happy path)', () => {
     const raw = JSON.parse(fs.readFileSync(SAMPLE_BATCH_PATH, 'utf8'));

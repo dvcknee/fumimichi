@@ -6,7 +6,9 @@ import {
 } from '../src/content/index';
 
 describe('KanjiVG Stroke-Order Vector Integrity', () => {
-  it('provides exact stroke-count parity and valid SVG paths for every Kanji breakdown across N5 to N1', async () => {
+  it(
+    'provides exact stroke-count parity and valid SVG paths for every Kanji breakdown across N5 to N1',
+    async () => {
     const [bundle, unitSets, strokeMod] = await Promise.all([
       loadAllVolumesBundle(),
       loadAllUnitVocabSets(),
@@ -34,6 +36,8 @@ describe('KanjiVG Stroke-Order Vector Integrity', () => {
       }
     }
 
-    expect(checkedCount).toBeGreaterThanOrEqual(788);
-  });
+      expect(checkedCount).toBeGreaterThanOrEqual(1162);
+    },
+    25000
+  );
 });

@@ -1,5 +1,6 @@
 // Stroke-order vector data derived from KanjiVG (Copyright Ulrich Apel, CC BY-SA 3.0)
 // https://kanjivg.tagaini.net/ - ViewBox: 0 0 109 109
+import { N2_EXTRA_KANJI_STROKES } from './strokes/n2_extra';
 import { N3_EXTRA_KANJI_STROKES } from './strokes/n3_extra';
 import { N4_EXTRA_KANJI_STROKES } from './strokes/n4_extra';
 import { N5_EXTRA_KANJI_STROKES } from './strokes/n5_extra';
@@ -3086,4 +3087,5 @@ export const KANJI_STROKES: Readonly<Record<string, ReadonlyArray<KanjiStrokeSpe
   ...N5_EXTRA_KANJI_STROKES,
   ...N4_EXTRA_KANJI_STROKES,
   ...N3_EXTRA_KANJI_STROKES,
+  ...N2_EXTRA_KANJI_STROKES,
 };

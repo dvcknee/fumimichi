@@ -230,15 +230,15 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n2: {
     level: 'n2',
-    kanjiCount: 31,
-    vocabCount: 96,
-    grammarPatternCount: 18,
-    vocabSetCount: 0,
-    meetsFullBenchmark: false,
+    kanjiCount: 415,
+    vocabCount: 2414,
+    grammarPatternCount: 198,
+    vocabSetCount: 72,
+    meetsFullBenchmark: true,
   },
   n1: {
     level: 'n1',
-    kanjiCount: 29,
+    kanjiCount: 19,
     vocabCount: 71,
     grammarPatternCount: 18,
     vocabSetCount: 0,
@@ -288,9 +288,9 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~1,000 - 1,050 chữ (+380 mới)',
     targetVocab: '~6,000 từ (+2,100 mới)',
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
-    equivalentScope: 'Khung chủ đề trọng tâm Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu chuẩn N2)',
+    equivalentScope: 'Trọn bộ kiến thức Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu đủ mạch Shin Kanzen Master N2 / JEES JLPT N2)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 96 mục từ, 31 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 4.',
+      'Đạt 100% định mức kỳ thi JLPT N2 (Đợt 4 hoàn tất): 18 chương dẫn dắt + 72 Bộ từ theo 6 chặng + 2 chuyên đề thực chiến = 2,414 mục từ N2 mới (lũy kế 6,492 từ), 415 chữ Hán N2 mới đủ nét vẽ KanjiVG (lũy kế 1,143 chữ) và 198 mẫu ngữ pháp N2 (lũy kế 599 mẫu).',
   },
   n1: {
     level: 'n1',
@@ -299,7 +299,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~800 - 850+ mẫu học thuật',
     equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 71 mục từ, 29 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
+      'Đang có bản cốt lõi (18 chương, 71 mục từ, 19 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
   },
 };
 

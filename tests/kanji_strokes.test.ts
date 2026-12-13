@@ -34,6 +34,6 @@ describe('KanjiVG Stroke-Order Vector Integrity', () => {
       }
     }
 
-    expect(checkedCount).toBeGreaterThanOrEqual(319);
+    expect(checkedCount).toBeGreaterThanOrEqual(460);
   });
 });

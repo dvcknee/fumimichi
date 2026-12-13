@@ -1349,7 +1349,7 @@ export function ReviewView({
                   <div className="stack-xs">
                     <span className="kicker">語彙集・主題別語彙 · KHO BỘ TỪ THEO CHẶNG & CHUYÊN ĐỀ THỰC CHIẾN</span>
                     <div className="text-sm text-muted">
-                      Bao gồm toàn bộ các Bộ 25 từ theo Chặng (đạt đủ 100% định mức từ vựng & chữ Hán Kana, JLPT N5) cùng 12 chuyên đề thực chiến N5 → N1 để bạn học tuần tự và nạp thẳng vào Sổ ôn SRS.
+                      Bao gồm toàn bộ các Bộ ~25 từ theo Chặng (đạt đủ 100% định mức từ vựng & chữ Hán Kana, JLPT N5, JLPT N4) cùng 12 chuyên đề thực chiến N5 → N1 để bạn học tuần tự và nạp thẳng vào Sổ ôn SRS.
                     </div>
                   </div>
 
@@ -1367,7 +1367,7 @@ export function ReviewView({
                       <option value="all">Xem toàn bộ ({allBrowsablePacks.length} bộ từ & chuyên đề)</option>
                       <option value="kana">Quyển 零 · Kana thuần chữ cái (2 bộ · 46 từ)</option>
                       <option value="n5">Quyển 一 · Trọn bộ JLPT N5 (30 bộ · 740 từ mở rộng)</option>
-                      <option value="n4">Quyển 二 · Chuyên đề sơ - trung cấp N4 (3 bộ · 60 từ)</option>
+                      <option value="n4">Quyển 二 · Trọn bộ JLPT N4 (27 bộ · 663 từ mở rộng)</option>
                       <option value="n3">Quyển 三 · Chuyên đề trung cấp N3 (3 bộ · 60 từ)</option>
                       <option value="n2">Quyển 四 · Chuyên đề báo chí & thương mại N2 (2 bộ · 40 từ)</option>
                       <option value="n1">Quyển 五 · Chuyên đề bình luận học thuật N1 (1 bộ · 20 từ)</option>

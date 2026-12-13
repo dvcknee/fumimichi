@@ -214,15 +214,15 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n4: {
     level: 'n4',
-    kanjiCount: 63,
-    vocabCount: 117,
-    grammarPatternCount: 34,
-    vocabSetCount: 0,
-    meetsFullBenchmark: false,
+    kanjiCount: 220,
+    vocabCount: 720,
+    grammarPatternCount: 135,
+    vocabSetCount: 24,
+    meetsFullBenchmark: true,
   },
   n3: {
     level: 'n3',
-    kanjiCount: 48,
+    kanjiCount: 38,
     vocabCount: 119,
     grammarPatternCount: 24,
     vocabSetCount: 0,
@@ -230,7 +230,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n2: {
     level: 'n2',
-    kanjiCount: 41,
+    kanjiCount: 39,
     vocabCount: 96,
     grammarPatternCount: 18,
     vocabSetCount: 0,
@@ -238,7 +238,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   },
   n1: {
     level: 'n1',
-    kanjiCount: 37,
+    kanjiCount: 33,
     vocabCount: 71,
     grammarPatternCount: 18,
     vocabSetCount: 0,
@@ -270,9 +270,9 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetKanji: '~300 - 320 chữ (+200 mới)',
     targetVocab: '~1,500 từ (+700 mới)',
     targetGrammar: '~200 - 220 mẫu (+130 mới)',
-    equivalentScope: 'Khung chủ đề trọng tâm Sơ cấp 2 (đối chiếu mạch bài Minna II / Genki II)',
+    equivalentScope: 'Trọn bộ kiến thức Sơ cấp 2 (đối chiếu đủ mạch Minna II / JEES JLPT N4)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 117 mục từ, 63 chữ Hán mới, 34 cấu trúc ngữ pháp) · Lịch nâng cấp lên đủ +200 chữ Hán, +700 từ và +130 mẫu câu ở Đợt 2.',
+      'Đạt 100% định mức kỳ thi JLPT N4 (Đợt 2 hoàn tất): 18 chương dẫn dắt + 24 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 720 mục từ N4 mới (lũy kế 1,624 từ), 220 chữ Hán N4 mới đủ nét vẽ KanjiVG (lũy kế 350 chữ) và 135 mẫu ngữ pháp N4 (lũy kế 219 mẫu).',
   },
   n3: {
     level: 'n3',
@@ -281,7 +281,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Cầu nối Trung cấp (đối chiếu mạch Tobira / N3)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 119 mục từ, 48 chữ Hán mới, 24 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 3.',
+      'Đang có bản cốt lõi (18 chương, 119 mục từ, 38 chữ Hán mới, 24 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 3.',
   },
   n2: {
     level: 'n2',
@@ -290,7 +290,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
     equivalentScope: 'Khung chủ đề trọng tâm Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu chuẩn N2)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 96 mục từ, 41 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 4.',
+      'Đang có bản cốt lõi (18 chương, 96 mục từ, 39 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 4.',
   },
   n1: {
     level: 'n1',
@@ -299,7 +299,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~800 - 850+ mẫu học thuật',
     equivalentScope: 'Khung chủ đề trọng tâm Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu chuẩn N1)',
     rolloutNote:
-      'Đang có bản cốt lõi (18 chương, 71 mục từ, 37 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
+      'Đang có bản cốt lõi (18 chương, 71 mục từ, 33 chữ Hán mới, 18 cấu trúc ngữ pháp) · Lịch nâng cấp đủ 100% định mức từ điển mở ở Đợt 5.',
   },
 };
 

@@ -25,7 +25,7 @@ import type {
   DojoKataTierId,
   UserProgressState,
 } from '../../domain/types';
-import { speakJapanese } from '../storage';
+import { formatClock, useJapaneseVoice } from '../utils';
 import { IconVolume } from './Icons';
 
 interface ConjugationViewProps {
@@ -64,13 +64,6 @@ const SEAL_CHARS: Record<0 | 1 | 2 | 3, '未' | '可' | '良' | '極'> = {
   2: '良',
   3: '極',
 };
-
-function formatClock(sec: number): string {
-  const safe = Math.max(0, Math.floor(sec));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
 
 function buildCustomCardFromPrompt(prompt: ConjugationPrompt, nowIso: string): CustomSrsCard {
   const safeId = `conj-${prompt.word.id}-${prompt.formMeta.id}`;
@@ -202,10 +195,29 @@ export function ConjugationView({
 
   const [showRuleSheet, setShowRuleSheet] = useState<boolean>(false);
   const [showGroupHint, setShowGroupHint] = useState<boolean>(false);
-  const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
+  const { voiceMissing, playAudio } = useJapaneseVoice();
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pairInputRef = useRef<HTMLInputElement | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+      }
+    };
+  }, []);
+
+  function scheduleInputFocus(targetRef: { current: HTMLInputElement | null }) {
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+    }
+    focusTimerRef.current = window.setTimeout(() => {
+      focusTimerRef.current = null;
+      targetRef.current?.focus();
+    }, 20);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -284,9 +296,7 @@ export function ConjugationView({
     setNudgeText(null);
     setResultState(null);
     setKataStage('running');
-    window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 20);
+    scheduleInputFocus(inputRef);
   }
 
   function finalizeKataRun(finalHistory: KataAttemptRecord[], elapsedSec: number) {
@@ -456,12 +466,6 @@ export function ConjugationView({
     onAddCustomCards([card]);
   }
 
-  function playAudio(text: string) {
-    if (speakJapanese(text) === 'missing_voice') {
-      setVoiceMissing(true);
-    }
-  }
-
   function advanceNextPrompt() {
     if (dojoMode === 'kata') {
       if (kataIdx + 1 >= kataQueue.length) {
@@ -475,9 +479,7 @@ export function ConjugationView({
     setAnswerInput('');
     setNudgeText(null);
     setResultState(null);
-    window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 20);
+    scheduleInputFocus(inputRef);
   }
 
   function handleSubmit(e: FormEvent) {
@@ -531,9 +533,7 @@ export function ConjugationView({
     setPairInput('');
     setPairNudge(null);
     setPairResult(null);
-    window.setTimeout(() => {
-      pairInputRef.current?.focus();
-    }, 20);
+    scheduleInputFocus(pairInputRef);
   }
 
   function handlePairSubmit(e: FormEvent) {
@@ -585,13 +585,7 @@ export function ConjugationView({
     : null;
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・活用道場</span>
-        <span className="book-spine-accent">段位勝負・自他同音</span>
-      </aside>
-
-      <div className="stack-lg">
+    <div className="stack-lg">
         <header className="stack-sm section-divider-bottom">
           <div className="row-between">
             <span className="kicker">活用道場 · VÕ ĐƯỜNG CHIA 17 THỂ, TAM ĐẲNG SÁT HẠCH & TỰ/THA ĐỒNG ÂM</span>
@@ -1436,7 +1430,6 @@ export function ConjugationView({
             </table>
           )}
         </section>
-      </div>
     </div>
   );
 }

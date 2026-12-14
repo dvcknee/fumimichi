@@ -25,6 +25,7 @@ import {
   speakDialogueTurns,
   stopJapaneseSpeech,
 } from '../storage';
+import { formatClock } from '../utils';
 import { IconVolume } from './Icons';
 
 interface MockExamViewProps {
@@ -49,13 +50,6 @@ const SECTION_BADGES: Record<MockExamSectionId, string> = {
   grammar_reading: 'Phần 2 · Ngữ pháp & Đọc hiểu (60đ)',
   listening: 'Phần 3 · Nghe hiểu 聴解 (60đ)',
 };
-
-function formatClock(sec: number): string {
-  const safe = Math.max(0, sec);
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
 
 export function MockExamView({
   selectedLevel,
@@ -318,13 +312,7 @@ export function MockExamView({
   }
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・模擬試験会場</span>
-        <span className="book-spine-accent">JLPT {selectedLevel.toUpperCase()}</span>
-      </aside>
-
-      <div className="stack-xl">
+    <div className="stack-xl">
         <header className={stage === 'running' ? 'stack-sm section-divider-bottom' : 'stack-sm'}>
           {stage === 'running' ? (
             <>
@@ -1298,7 +1286,6 @@ export function MockExamView({
             </section>
           </section>
         )}
-      </div>
     </div>
   );
 }

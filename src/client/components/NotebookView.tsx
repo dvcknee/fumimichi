@@ -25,7 +25,8 @@ import type {
   LevelId,
   UserProgressState,
 } from '../../domain/types';
-import { getTodayYmd, speakJapanese } from '../storage';
+import { getTodayYmd } from '../storage';
+import { useJapaneseVoice } from '../utils';
 import { IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
@@ -87,7 +88,7 @@ export function NotebookView({
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [page, setPage] = useState(1);
-  const [voiceMissing, setVoiceMissing] = useState(false);
+  const { voiceMissing, playAudio } = useJapaneseVoice();
   const [generalNote, setGeneralNote] = useState(progress.notes['general']?.text ?? '');
 
   const [allVocab, setAllVocab] = useState<DictionaryEntry[]>([]);
@@ -266,12 +267,6 @@ export function NotebookView({
         text: val.text,
       };
     });
-
-  function playAudio(text: string) {
-    if (speakJapanese(text) === 'missing_voice') {
-      setVoiceMissing(true);
-    }
-  }
 
   const cardLookup = useMemo(() => {
     const map = new Map<
@@ -469,13 +464,7 @@ export function NotebookView({
   }
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・総合索引</span>
-        <span className="book-spine-accent">語彙・文法・漢字</span>
-      </aside>
-
-      <div className="stack-xl">
+    <div className="stack-xl">
         <header className="notebook-hub-header">
           <h1 className="title-section">Sổ tay toàn khóa</h1>
           <p className="text-sm text-muted">
@@ -1384,7 +1373,6 @@ export function NotebookView({
         )}
           </div>
         </div>
-      </div>
     </div>
   );
 }

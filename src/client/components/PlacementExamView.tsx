@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { loadUnitVocabSetsByLevel, loadVolumeLessons } from '../../content/index';
 import {
   buildAdaptiveStageBatch,
@@ -174,15 +174,19 @@ export function PlacementExamView({
     return () => window.clearInterval(timer);
   }, [phase]);
 
-  // Auto-finalize if timer hits 00:00
-  useEffect(() => {
-    if (phase !== 'running' || secondsLeft > 0) return;
+  const timeoutFinalizeRef = useRef<() => void>(() => {});
+  timeoutFinalizeRef.current = () => {
     if (mode === 'gate' && gatePaper) {
       finalizeGatePaper(gatePaper, responses);
     } else if (mode === 'adaptive' && adaptiveQuestions.length > 0) {
       finalizeAdaptiveRun(adaptiveQuestions, responses);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  };
+
+  // Auto-finalize if timer hits 00:00
+  useEffect(() => {
+    if (phase !== 'running' || secondsLeft > 0) return;
+    timeoutFinalizeRef.current();
   }, [secondsLeft, phase]);
 
   async function launchGateExam() {

@@ -1,11 +1,5 @@
+import { stripRubyToPlain } from './ruby';
 import type { QuizQuestion, StudyCard, UnitVocabSet } from './types';
-
-function stripRubyToPlain(rubyHtml: string): string {
-  return rubyHtml
-    .replace(/<rt>[\s\S]*?<\/rt>/g, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
-}
 
 function maskTargetInExample(card: StudyCard): string {
   // 1. Prefer masking explicit <strong>...</strong> target span in exampleRubyHtml

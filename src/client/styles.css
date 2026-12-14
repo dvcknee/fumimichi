@@ -225,8 +225,7 @@ body::before {
   font-family: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Be Vietnam Pro', sans-serif;
 }
 
-.jp-serif,
-.editorial-serif {
+.jp-serif {
   font-family: 'Noto Serif JP', 'BIZ UDPMincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
 }
 
@@ -620,68 +619,11 @@ body::before {
   cursor: default;
 }
 
-/* JLPT Choukai (聴解) Multi-Turn Dialogue Rows */
-.dialogue-row {
-  display: grid;
-  grid-template-columns: 124px minmax(0, 1fr);
-  gap: 1.1rem;
-  align-items: baseline;
-  padding: 0.95rem 0.6rem;
-  border-bottom: 1px solid var(--border);
-  transition: background-color 140ms ease;
-}
-
-.dialogue-row.speaking {
-  background-color: var(--accent-soft);
-  border-left: 3px solid var(--accent);
-}
-
-@media (max-width: 600px) {
-  .dialogue-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.45rem;
-  }
-}
-
-.dialogue-speaker-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.3rem;
-}
-
-.speaker-badge {
-  font-family: 'Noto Serif JP', 'BIZ UDPMincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  padding: 0.08rem 0.48rem;
-  border-radius: 1px;
-}
-
-.speaker-badge.role-b {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
+/* JLPT Choukai (聴解) Blind Mask & 3-Tier Kanji Orthography Grid */
 .dialogue-blind-mask {
   padding: 0.35rem 0.65rem;
   border: 1px dashed var(--border);
   background-color: var(--bg);
-}
-
-/* Adaptive Micro-Session Meter & 3-Tier Kanji Orthography Grid */
-.session-meter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  background-color: var(--surface-muted);
 }
 
 .kanji-choice-grid {
@@ -1205,12 +1147,6 @@ body::before {
   letter-spacing: -0.01em;
 }
 
-.brand-sub {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
 .desktop-nav {
   display: flex;
   align-items: center;
@@ -1246,12 +1182,6 @@ body::before {
   font-weight: 600;
 }
 
-.nav-kanji {
-  font-family: 'Noto Serif JP', 'BIZ UDPMincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
-  font-size: 0.78rem;
-  opacity: 0.85;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
@@ -1268,43 +1198,11 @@ body::before {
   padding: 1.6rem 1.5rem 2.75rem;
 }
 
-.book-footer {
-  width: 100%;
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: 1.1rem 1.5rem 2.25rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.book-spread {
-  display: block;
-}
-
-.book-spine {
-  display: none;
-}
-
-.book-spine-accent {
-  color: var(--accent);
-  font-weight: 700;
-}
-
 .bottom-nav {
   display: none;
 }
 
 @media (max-width: 1040px) {
-  .brand-sub {
-    display: none;
-  }
-
   .desktop-nav {
     gap: 0.72rem;
   }
@@ -1312,16 +1210,6 @@ body::before {
   .top-header-inner {
     gap: 0.65rem;
     padding: 0.78rem 1.05rem 0.7rem;
-  }
-}
-
-@media (max-width: 768px) {
-  .book-spread {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .book-spine {
-    display: none;
   }
 }
 
@@ -1336,10 +1224,6 @@ body::before {
 
   .app-main {
     padding: 1.25rem 1rem 3.5rem;
-  }
-
-  .book-footer {
-    padding: 1rem 1rem 6rem;
   }
 
   .bottom-nav {
@@ -1378,10 +1262,6 @@ body::before {
     font-weight: 700;
   }
 
-  .frontispiece-hero {
-    padding-bottom: 1.15rem;
-  }
-
   .btn {
     min-height: 44px;
   }
@@ -1400,11 +1280,6 @@ body::before {
   .volume-tab {
     min-height: 44px;
   }
-}
-
-.frontispiece-hero {
-  padding-bottom: 1.85rem;
-  border-bottom: 1px solid var(--border);
 }
 
 .prose-wide {
@@ -1436,23 +1311,6 @@ body::before {
   flex-direction: column;
   justify-content: space-between;
   gap: 1rem;
-}
-
-.progress-mini-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-}
-
-.progress-mini-cell {
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  background-color: var(--surface);
-  padding: 0.48rem 0.55rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
 }
 
 @keyframes bonsai-sway {
@@ -1569,16 +1427,6 @@ body::before {
   color: var(--danger);
 }
 
-@media (max-width: 920px) {
-  .exam-cockpit-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .exam-slip-card {
-    position: static;
-  }
-}
-
 @media (max-width: 860px) {
   .progress-band {
     grid-template-columns: minmax(0, 1fr);
@@ -1663,73 +1511,10 @@ body::before {
 }
 
 /* Smart Progressive-Disclosure Roadmap Accordions (巻次目録) */
-.blueprint-accordion {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-}
-
-.blueprint-toggle-btn {
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 0.95rem 1.25rem;
-  cursor: pointer;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem 1.25rem;
-  text-align: left;
-  color: var(--text);
-  font-family: inherit;
-  transition: background-color 130ms ease;
-}
-
-.blueprint-toggle-btn > .stack-xs {
-  flex: 1 1 320px;
-  min-width: 0;
-}
-
-.blueprint-toggle-btn:hover {
-  background-color: var(--surface-muted);
-}
-
-.blueprint-toggle-btn:active {
-  transform: scale(0.996);
-}
-
-.blueprint-toggle-action {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.blueprint-body {
-  padding: 1.15rem 1.25rem 1.35rem;
-  border-top: 1px solid var(--border);
-}
-
 .unit-accordion-stack {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-}
-
-.unit-accordion {
-  background-color: var(--surface-muted);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--border);
-  border-radius: 2px;
-}
-
-.unit-accordion.unit-current {
-  border-left-color: var(--accent);
-}
-
-.unit-accordion.unit-done {
-  border-left-color: var(--success);
 }
 
 .unit-accordion-btn {
@@ -1785,21 +1570,6 @@ body::before {
   white-space: nowrap;
 }
 
-.unit-progress-badge {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.unit-progress-badge.unit-current {
-  color: var(--accent);
-}
-
-.unit-progress-badge.unit-done {
-  color: var(--success);
-}
-
 .unit-toggle-label {
   font-size: 0.76rem;
   color: var(--text-muted);
@@ -1808,171 +1578,6 @@ body::before {
 .unit-accordion-panel {
   background-color: var(--surface);
   border-top: 1px solid var(--border);
-}
-
-.unit-scope-strip {
-  padding: 0.55rem 1.05rem;
-  background-color: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.toc-compact-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.toc-compact-item + .toc-compact-item {
-  border-top: 1px solid var(--border);
-}
-
-.toc-compact-btn {
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 0.72rem 1.05rem;
-  cursor: pointer;
-  display: grid;
-  grid-template-columns: 28px auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  text-align: left;
-  color: var(--text);
-  font-family: inherit;
-  transition: background-color 130ms ease;
-}
-
-.toc-compact-btn:hover,
-.toc-compact-item.expanded .toc-compact-btn {
-  background-color: var(--accent-soft);
-}
-
-.toc-compact-btn:active {
-  transform: scale(0.997);
-}
-
-.toc-compact-num {
-  font-family: 'Noto Serif JP', 'BIZ UDPMincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
-  font-size: 1.02rem;
-  font-weight: 700;
-  color: var(--accent);
-  display: inline-flex;
-  align-items: center;
-}
-
-.toc-compact-num.locked {
-  color: var(--text-muted);
-  opacity: 0.65;
-}
-
-.toc-compact-title {
-  font-family: inherit;
-  font-size: 0.98rem;
-  font-weight: 600;
-  color: var(--text);
-  line-height: 1.35;
-}
-
-.toc-compact-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  white-space: nowrap;
-}
-
-.toc-status-pill {
-  font-size: 0.74rem;
-  font-weight: 600;
-}
-
-.toc-status-pill.open {
-  color: var(--accent);
-}
-
-.toc-status-pill.locked {
-  color: var(--text-muted);
-}
-
-.toc-chevron {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.toc-lesson-drawer {
-  padding: 0.78rem 1.05rem 0.95rem 3.25rem;
-  background-color: var(--bg);
-  border-top: 1px dashed var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.unit-sets-drawer {
-  padding: 0.95rem 1.05rem 1.1rem;
-  background-color: var(--surface-muted);
-  border-top: 1.5px solid var(--border);
-}
-
-.unit-sets-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-  gap: 0.65rem;
-}
-
-.unit-set-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 0.72rem 0.88rem;
-  text-align: left;
-  font-family: inherit;
-  color: var(--text);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.45rem;
-  transition: border-color 130ms ease, background-color 130ms ease;
-}
-
-.unit-set-card:hover {
-  border-color: var(--accent);
-  background-color: var(--accent-soft);
-}
-
-.unit-set-card:active {
-  transform: scale(0.995);
-}
-
-@media (max-width: 640px) {
-  .blueprint-toggle-btn,
-  .blueprint-body {
-    padding-left: 0.95rem;
-    padding-right: 0.95rem;
-  }
-
-  .toc-compact-btn {
-    grid-template-columns: 24px minmax(0, 1fr) auto;
-    padding: 0.7rem 0.85rem;
-    gap: 0.5rem;
-  }
-
-  .toc-compact-btn .rubric-tag {
-    grid-column: 2 / 3;
-    justify-self: start;
-  }
-
-  .toc-compact-title {
-    grid-column: 2 / 4;
-  }
-
-  .toc-compact-meta {
-    grid-column: 3 / 4;
-    grid-row: 1 / 2;
-  }
-
-  .toc-lesson-drawer {
-    padding: 0.75rem 0.9rem 0.9rem 1rem;
-  }
 }
 
 .toc-list {
@@ -1998,11 +1603,6 @@ body::before {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--accent);
-}
-
-.toc-numeral.locked {
-  color: var(--text-muted);
-  opacity: 0.65;
 }
 
 .toc-actions-col {
@@ -2104,13 +1704,6 @@ body::before {
 .flex-fill {
   flex: 1 1 200px;
   min-width: 0;
-}
-
-.sumi-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.35rem 0;
 }
 
 .inline-icon-note {
@@ -2722,21 +2315,6 @@ kbd {
   font-weight: 700;
 }
 
-.lesson-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 15;
-  background-color: var(--bg);
-  border-top: 1px solid var(--ink-rule);
-  border-bottom: 1px solid var(--border);
-  padding: 0.55rem 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-}
-
 .tango-headword {
   font-family: 'Noto Serif JP', 'BIZ UDPMincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
   font-size: 3.35rem;
@@ -2910,16 +2488,6 @@ kbd {
   min-height: 66px;
   display: flex;
   align-items: center;
-}
-
-@media (max-width: 920px) {
-  .exam-cockpit-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .exam-slip-card {
-    position: static;
-  }
 }
 
 @media (max-width: 860px) {
@@ -4079,87 +3647,6 @@ kbd {
 
 .unit-region-core .unit-accordion-panel {
   padding: 1.15rem 1.25rem 1.3rem;
-}
-
-.adventure-tiles-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-}
-
-.adventure-lesson-tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.7rem;
-  padding: 1rem 1.1rem;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background-color: var(--surface-muted);
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.adventure-lesson-tile:hover {
-  border-color: var(--accent);
-  background-color: var(--surface);
-}
-
-.adventure-lesson-tile.is-current {
-  border-color: var(--accent);
-  background-color: var(--accent-soft);
-}
-
-.adventure-lesson-tile.is-locked {
-  opacity: 0.64;
-}
-
-.adventure-tile-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.65rem;
-}
-
-.adventure-tile-badge-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.adventure-tile-title {
-  margin: 0.1rem 0 0;
-  font-size: 0.96rem;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.adventure-tile-seal {
-  flex-shrink: 0;
-}
-
-.adventure-tile-summary {
-  margin: 0;
-  font-size: 0.81rem;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.adventure-tile-footer {
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.55rem;
-}
-
-.unit-sets-compact-box {
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  border: 1px dashed var(--border);
-  background-color: var(--surface-muted);
 }
 
 /* Proposal 3: Color-Coded Skill Stations + Unit Progress Meter inside each Unit */
@@ -5666,7 +5153,6 @@ kbd {
   .island-archipelago-grid,
   .quick-tools-grid,
   .stepping-tiles-grid,
-  .adventure-tiles-grid,
   .auth-gateway-split {
     grid-template-columns: minmax(0, 1fr);
   }

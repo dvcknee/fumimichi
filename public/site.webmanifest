@@ -1,11 +1,11 @@
 {
   "name": "文道 Fumimichi · Độc tập tiếng Nhật",
   "short_name": "Fumimichi",
-  "description": "Độc tập tiếng Nhật hệ thống từ bảng chữ Kana đến đọc hiểu JLPT N1 theo phong cách sách bỏ túi Bunkobon.",
+  "description": "Lộ trình tự học tiếng Nhật hệ thống từ Kana đến JLPT N1 kèm SRS SM-2, chiết tự chữ Hán và 50 đề thi thử Mini-JLPT.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f4ec",
-  "theme_color": "#ac2c2c",
+  "background_color": "#0b0f1d",
+  "theme_color": "#e03e56",
   "icons": [
     {
       "src": "/favicon.svg",

@@ -3,7 +3,7 @@ import { loadKanaChartModule } from '../../content/index';
 import type { ConfusableKanaPair, KanaCell, KanaRow } from '../../content/kana_chart';
 import { evaluateActiveRecallAttempt } from '../../domain/romaji';
 import type { UserProgressState } from '../../domain/types';
-import { speakJapanese } from '../storage';
+import { useJapaneseVoice } from '../utils';
 import { IconVolume } from './Icons';
 
 type KanaTab = 'seion' | 'dakuten' | 'yoon' | 'gairaigo' | 'pairs';
@@ -63,7 +63,7 @@ export function KanaChartView({
   const [tab, setTab] = useState<KanaTab>('seion');
   const [scriptDisplay, setScriptDisplay] = useState<ScriptDisplay>('both');
   const [selectedCell, setSelectedCell] = useState<KanaCell | null>(null);
-  const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
+  const { voiceMissing, playAudio } = useJapaneseVoice();
 
   const [drillSize, setDrillSize] = useState<5 | 10 | 15>(5);
   const [drillMode, setDrillMode] = useState<KanaDrillMode>('visual');
@@ -86,12 +86,6 @@ export function KanaChartView({
       cancelled = true;
     };
   }, []);
-
-  function playAudio(text: string) {
-    if (speakJapanese(text) === 'missing_voice') {
-      setVoiceMissing(true);
-    }
-  }
 
   const activeRows: KanaRow[] = useMemo(() => {
     if (!data) return [];
@@ -227,13 +221,7 @@ export function KanaChartView({
   const sampleSaved = sampleBookmarkId ? Boolean(progress.srsDeck[sampleBookmarkId]) : false;
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・五十音図総覧</span>
-        <span className="book-spine-accent">平仮名・片仮名・外来音</span>
-      </aside>
-
-      <div className="stack-xl">
+    <div className="stack-xl">
         <header className="stack-sm section-divider-bottom">
           <div className="row-between">
             <button type="button" className="link-action" onClick={onBackToRoadmap}>
@@ -758,7 +746,6 @@ export function KanaChartView({
             </div>
           </section>
         )}
-      </div>
     </div>
   );
 }

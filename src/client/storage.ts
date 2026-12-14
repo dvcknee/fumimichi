@@ -73,7 +73,7 @@ export function clearLegacySharedProgress(): void {
   }
 }
 
-export function loadActiveStorageOwner(): string {
+function loadActiveStorageOwner(): string {
   try {
     const owner = window.localStorage.getItem(ACTIVE_OWNER_STORAGE_KEY);
     return owner && owner.trim() ? owner.trim() : 'guest';

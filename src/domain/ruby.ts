@@ -39,6 +39,13 @@ function stripAnyRawAngles(raw: string): string {
   return raw.replace(/<\/?[a-zA-Z][^>]*>/g, '');
 }
 
+export function stripRubyToPlain(rubyHtml: string): string {
+  return rubyHtml
+    .replace(/<rt>[\s\S]*?<\/rt>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .trim();
+}
+
 export function parseSafeRubyMarkup(markup: string): RubySegment[] {
   const segments: RubySegment[] = [];
   const strongPattern = /<strong>([\s\S]*?)<\/strong>/g;

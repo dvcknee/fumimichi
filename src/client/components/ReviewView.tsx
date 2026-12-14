@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
@@ -40,13 +40,13 @@ import {
   type UnitVocabSet,
   type UserProgressState,
 } from '../../domain/types';
-import { speakJapanese } from '../storage';
+import { useJapaneseVoice } from '../utils';
 import { HankoSeal, IconLock, IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
 import { RubyText } from './RubyText';
 
-export type ReviewZoneId = 'srs' | 'focused' | 'dojo' | 'topics';
+type ReviewZoneId = 'srs' | 'focused' | 'dojo' | 'topics';
 
 type SrsLevelScope = 'unlocked' | 'all' | LevelId;
 type SrsCategoryScope = 'all' | 'vocab' | 'kanji' | 'grammar';
@@ -207,7 +207,7 @@ export function ReviewView({
   const [selectedKanjiIdx, setSelectedKanjiIdx] = useState<number | null>(null);
   const [activeStrokeViewer, setActiveStrokeViewer] = useState<KanjiBreakdownItem | null>(null);
   const [srsFuriganaOverride, setSrsFuriganaOverride] = useState<boolean | null>(null);
-  const [voiceMissing, setVoiceMissing] = useState(false);
+  const { voiceMissing, playAudio } = useJapaneseVoice();
 
   // Zone 2: Focused Pillar Practice (Vocab Context / Kanji 3-Tier / Grammar Cloze)
   const [focusedPillar, setFocusedPillar] = useState<FocusedPillar>('kanji');
@@ -499,21 +499,24 @@ export function ReviewView({
     return map;
   }, [indexedCards, grammarPool, progress.customCards, outlineMap, outlineUnitMap]);
 
-  function matchesSrsScope(meta: CardLookupMeta): boolean {
-    if (srsCategoryScope !== 'all') {
-      if (srsCategoryScope === 'grammar') {
-        if (meta.category !== 'grammar' && meta.category !== 'custom') return false;
-      } else if (meta.category !== srsCategoryScope) {
-        return false;
+  const matchesSrsScope = useCallback(
+    (meta: CardLookupMeta): boolean => {
+      if (srsCategoryScope !== 'all') {
+        if (srsCategoryScope === 'grammar') {
+          if (meta.category !== 'grammar' && meta.category !== 'custom') return false;
+        } else if (meta.category !== srsCategoryScope) {
+          return false;
+        }
       }
-    }
-    if (srsLevelScope === 'all') return true;
-    if (srsLevelScope === 'unlocked') {
-      if (meta.level === 'custom') return true;
-      return PRACTICE_LEVEL_RANK[meta.level] <= highestUnlockedRank;
-    }
-    return meta.level === srsLevelScope;
-  }
+      if (srsLevelScope === 'all') return true;
+      if (srsLevelScope === 'unlocked') {
+        if (meta.level === 'custom') return true;
+        return PRACTICE_LEVEL_RANK[meta.level] <= highestUnlockedRank;
+      }
+      return meta.level === srsLevelScope;
+    },
+    [srsCategoryScope, srsLevelScope, highestUnlockedRank]
+  );
 
   const allDueQueue = useMemo<UnifiedReviewCard[]>(() => {
     const dueStates = getDueSrsCards(progress.srsDeck, new Date().toISOString());
@@ -540,8 +543,7 @@ export function ReviewView({
 
   const filteredDueQueue = useMemo(
     () => allDueQueue.filter((card) => matchesSrsScope(card)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allDueQueue, srsLevelScope, srsCategoryScope, highestUnlockedRank]
+    [allDueQueue, matchesSrsScope]
   );
 
   // Reset active SRS micro-session whenever scope filters or sessionSize change (unless inside Cram)
@@ -791,12 +793,6 @@ export function ReviewView({
     setIsCramRound(true);
     setInFocusTheatre(true);
     resetCardInteractionState();
-  }
-
-  function playAudio(text: string) {
-    if (speakJapanese(text) === 'missing_voice') {
-      setVoiceMissing(true);
-    }
   }
 
   function handleSrsCheckReading(e: FormEvent) {
@@ -1238,13 +1234,7 @@ export function ReviewView({
   // If learner opened a Roadmap Unit Set (set-n5-u1-1, etc.) from RoadmapView, render dedicated Roadmap Set Reader directly!
   if (activeRoadmapUnitSet) {
     return (
-      <div className="book-spread">
-        <aside className="book-spine" aria-hidden="true">
-          <span>文道・章別語彙集</span>
-          <span className="book-spine-accent">{activeRoadmapUnitSet.level.toUpperCase()}</span>
-        </aside>
-
-        <div className="stack-lg">
+      <div className="stack-lg">
           <div className="paper-sheet stack-md">
             <div className="row-between">
               <div className="row-wrap">
@@ -1491,7 +1481,6 @@ export function ReviewView({
               </div>
             )
           )}
-        </div>
       </div>
     );
   }

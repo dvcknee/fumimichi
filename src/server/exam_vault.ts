@@ -78,7 +78,7 @@ export function assembleServerExamPaper(level: MockExamLevelId, mode: MockExamMo
   return assembleMockExamPaper(bank, mode, cryptoRandomFloat);
 }
 
-export function stripQuestionForClient(question: MockExamQuestion): ClientMockExamQuestion {
+function stripQuestionForClient(question: MockExamQuestion): ClientMockExamQuestion {
   const { correctIndex: _c, explanation: _e, ...safeFields } = question;
   return safeFields;
 }

@@ -21,7 +21,8 @@ import type {
   StudyCard,
   UserProgressState,
 } from '../../domain/types';
-import { speakDialogueTurns, speakJapanese, stopJapaneseSpeech } from '../storage';
+import { speakDialogueTurns, stopJapaneseSpeech } from '../storage';
+import { useJapaneseVoice } from '../utils';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
@@ -114,7 +115,7 @@ export function LessonPlayer({
   const [revealedViKeys, setRevealedViKeys] = useState<Record<string, boolean>>({});
   const [notebookOpen, setNotebookOpen] = useState<boolean>(false);
   const [dictQuery, setDictQuery] = useState<string>('');
-  const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
+  const { voiceMissing, setVoiceMissing, playAudio } = useJapaneseVoice();
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -217,13 +218,6 @@ export function LessonPlayer({
     }
     return set;
   }, [lazyCourseCards, lesson?.cards, progress.srsDeck, progress.customCards]);
-
-  function playAudio(text: string) {
-    const res = speakJapanese(text);
-    if (res === 'missing_voice') {
-      setVoiceMissing(true);
-    }
-  }
 
   function cycleFuriganaMode() {
     setFuriganaMode((prev) =>

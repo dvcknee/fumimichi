@@ -1,4 +1,4 @@
-const SHELL_CACHE_NAME = 'fumimichi-shell-v7.1';
+const SHELL_CACHE_NAME = 'fumimichi-shell-v7.2';
 const MEDIA_CACHE_NAME = 'fumimichi-media-v1';
 
 const CORE_SHELL_URLS = [

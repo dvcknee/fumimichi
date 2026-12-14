@@ -333,49 +333,36 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
 
   if (!user || !isAdmin) {
     return (
-      <div className="book-spread">
-        <aside className="book-spine" aria-hidden="true">
-          <span>文道・管理台帳</span>
-          <span className="book-spine-accent">権限確認</span>
-        </aside>
-
-        <section className="paper-sheet stack-md">
-          <span className="kicker">管理台帳 · KHU VỰC QUẢN TRỊ ẤN PHẨM</span>
-          <h1 className="title-section">
-            {user
-              ? 'Tài khoản đang đăng nhập không có quyền mở Sổ bộ Quản trị.'
-              : 'Vui lòng đăng nhập tài khoản Quản trị viên chủ sở hữu.'}
-          </h1>
-          <p className="text-muted prose-measure text-sm">
-            Sổ bộ Quản trị chỉ mở cho tài khoản chủ sở hữu đã khai báo trong Secret máy chủ để theo dõi thống kê đóng ấn 6 quyển và hỗ trợ cấp lại mật khẩu cho độc giả.
-          </p>
-          <div className="row-wrap">
-            {!user && (
-              <button type="button" className="btn btn-primary" onClick={onOpenAuth}>
-                Đăng nhập tài khoản Quản trị
-              </button>
-            )}
-            <button type="button" className="btn" onClick={onReturnHome}>
-              Về trang Tổng mục lục
+      <section className="paper-sheet stack-md">
+        <span className="kicker">管理台帳 · KHU VỰC QUẢN TRỊ ẤN PHẨM</span>
+        <h1 className="title-section">
+          {user
+            ? 'Tài khoản đang đăng nhập không có quyền mở Sổ bộ Quản trị.'
+            : 'Vui lòng đăng nhập tài khoản Quản trị viên chủ sở hữu.'}
+        </h1>
+        <p className="text-muted prose-measure text-sm">
+          Sổ bộ Quản trị chỉ mở cho tài khoản chủ sở hữu đã khai báo trong Secret máy chủ để theo dõi thống kê đóng ấn 6 quyển và hỗ trợ cấp lại mật khẩu cho độc giả.
+        </p>
+        <div className="row-wrap">
+          {!user && (
+            <button type="button" className="btn btn-primary" onClick={onOpenAuth}>
+              Đăng nhập tài khoản Quản trị
             </button>
-          </div>
-        </section>
-      </div>
+          )}
+          <button type="button" className="btn" onClick={onReturnHome}>
+            Về trang Tổng mục lục
+          </button>
+        </div>
+      </section>
     );
   }
 
   if (pinChecking || pinConfigured === null) {
     return (
-      <div className="book-spread">
-        <aside className="book-spine" aria-hidden="true">
-          <span>文道・管理暗証</span>
-          <span className="book-spine-accent">二段階認証</span>
-        </aside>
-        <section className="paper-sheet stack-sm">
-          <span className="kicker">管理暗証 · KIỂM TRA KHÓA ẤN QUẢN TRỊ</span>
-          <h1 className="title-section">Đang xác minh trạng thái bảo mật lớp 2...</h1>
-        </section>
-      </div>
+      <section className="paper-sheet stack-sm">
+        <span className="kicker">管理暗証 · KIỂM TRA KHÓA ẤN QUẢN TRỊ</span>
+        <h1 className="title-section">Đang xác minh trạng thái bảo mật lớp 2...</h1>
+      </section>
     );
   }
 

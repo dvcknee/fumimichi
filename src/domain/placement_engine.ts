@@ -1,4 +1,5 @@
 import { checkActiveRecallAnswer } from './romaji';
+import { stripRubyToPlain } from './ruby';
 import type {
   GrammarPatternEntry,
   Lesson,
@@ -125,13 +126,6 @@ function parseUnitNum(unitId: string | undefined, fallback: number = 1): 1 | 2 |
   }
   const clamped = Math.max(1, Math.min(6, Math.round(fallback)));
   return clamped as 1 | 2 | 3 | 4 | 5 | 6;
-}
-
-function stripRubyToPlain(rubyHtml: string): string {
-  return rubyHtml
-    .replace(/<rt>[\s\S]*?<\/rt>/g, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
 }
 
 function normalizePureKana(reading: string): string | null {

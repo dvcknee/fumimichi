@@ -53,7 +53,7 @@ export interface ClozeMaskResult {
   hasContextMask: boolean;
 }
 
-export function maskRubyHtmlCloze(
+function maskRubyHtmlCloze(
   rubyHtml: string | undefined,
   fallbackPlain: string,
   targetSurface: string,

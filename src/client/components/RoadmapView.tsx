@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CORE_LESSON_SPECIMENS,
   CURRICULUM_OUTLINES,
@@ -192,11 +192,14 @@ export function RoadmapView({
     currentFocusUnitId ? { [currentFocusUnitId]: true } : {}
   );
 
+  const latestRoadmapRef = useRef({ lessons, progress });
+  latestRoadmapRef.current = { lessons, progress };
+
   useEffect(() => {
-    const targetUnit = findCurrentUnitIdForVolume(lessons, progress);
+    const { lessons: currentLessons, progress: currentProgress } = latestRoadmapRef.current;
+    const targetUnit = findCurrentUnitIdForVolume(currentLessons, currentProgress);
     setSpecsOpen(false);
     setOpenUnitIds(targetUnit ? { [targetUnit]: true } : {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLevel]);
 
   const stampedInVolume = lessons.filter(

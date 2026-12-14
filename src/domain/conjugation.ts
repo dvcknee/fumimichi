@@ -362,7 +362,7 @@ const GODAN_TABLE: Record<string, GodanShiftRow> = {
   },
 };
 
-export function isAdjectiveKind(kind: ConjugatableKind): boolean {
+function isAdjectiveKind(kind: ConjugatableKind): boolean {
   return kind === 'i_adj' || kind === 'na_adj';
 }
 

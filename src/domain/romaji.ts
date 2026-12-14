@@ -73,7 +73,7 @@ export function katakanaToHiragana(text: string): string {
   return out;
 }
 
-export function expandChoonpuEquivalents(hiragana: string): string[] {
+function expandChoonpuEquivalents(hiragana: string): string[] {
   if (!hiragana.includes('ー')) {
     return [hiragana];
   }

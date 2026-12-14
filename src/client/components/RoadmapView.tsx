@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CORE_LESSON_SPECIMENS,
   CURRICULUM_OUTLINES,
   getUnitsForLevel,
   LEVEL_ACTUAL_STATS,
   LEVEL_BENCHMARKS,
   LEVEL_CURRICULUM_GUIDES,
   LEVEL_METAS,
+  UNIT_SET_OUTLINES,
+  type UnitVocabSetOutline,
 } from '../../content/index';
 import {
   GATE_PREREQUISITE_LEVEL,
@@ -45,15 +48,27 @@ const ISLAND_TAB_LABELS: Readonly<Record<LevelId, string>> = {
 };
 
 const SKILL_TILE_META: Readonly<
-  Record<LessonKind, { glyph: string; label: string; toneClass: string }>
+  Record<LessonKind, { glyph: string; label: string; toneClass: string; railClass: string }>
 > = {
-  kana: { glyph: 'あ', label: 'Kana', toneClass: 'tone-indigo' },
-  vocab: { glyph: '語', label: 'Từ vựng nền', toneClass: 'tone-indigo' },
-  kanji: { glyph: '漢', label: 'Chữ Hán', toneClass: 'tone-coral' },
-  grammar: { glyph: '文', label: 'Ngữ pháp', toneClass: 'tone-emerald' },
-  reading: { glyph: '読', label: 'Đọc hiểu', toneClass: 'tone-amber' },
-  listening: { glyph: '聴', label: 'Nghe hiểu', toneClass: 'tone-amber' },
+  kana: { glyph: 'あ', label: 'Kana', toneClass: 'tone-indigo', railClass: 'rail-indigo' },
+  vocab: { glyph: '語', label: 'Từ vựng nền', toneClass: 'tone-indigo', railClass: 'rail-indigo' },
+  kanji: { glyph: '漢', label: 'Chữ Hán', toneClass: 'tone-coral', railClass: 'rail-coral' },
+  grammar: { glyph: '文', label: 'Ngữ pháp', toneClass: 'tone-emerald', railClass: 'rail-emerald' },
+  reading: { glyph: '読', label: 'Đọc hiểu', toneClass: 'tone-amber', railClass: 'rail-amber' },
+  listening: { glyph: '聴', label: 'Nghe hiểu', toneClass: 'tone-amber', railClass: 'rail-amber' },
 };
+
+const UNIT_SET_META_MAP = new Map<string, UnitVocabSetOutline>(
+  UNIT_SET_OUTLINES.map((item) => [item.id, item])
+);
+
+function cleanUnitSetJpTag(rawTitleJp: string | undefined): string {
+  if (!rawTitleJp) return '';
+  return rawTitleJp
+    .replace(/\s*·\s*\d+\s*từ\s*$/i, '')
+    .replace(/[（(][^）)]+[）)]\s*$/, '')
+    .trim();
+}
 
 const HAS_JP_SCRIPT_RE = /[\u3040-\u30ff\u4e00-\u9faf〜ー]/;
 const HAS_VI_DIACRITIC_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
@@ -176,20 +191,13 @@ export function RoadmapView({
   const [openUnitIds, setOpenUnitIds] = useState<Record<string, boolean>>(() =>
     currentFocusUnitId ? { [currentFocusUnitId]: true } : {}
   );
-  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(() => currentNextId);
 
   useEffect(() => {
     const targetUnit = findCurrentUnitIdForVolume(lessons, progress);
     setSpecsOpen(false);
     setOpenUnitIds(targetUnit ? { [targetUnit]: true } : {});
-    setExpandedLessonId(currentNextId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLevel]);
-
-  const indexById = useMemo(
-    () => new Map<string, number>(lessons.map((l, i) => [l.id, i])),
-    [lessons]
-  );
 
   const stampedInVolume = lessons.filter(
     (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
@@ -240,113 +248,180 @@ export function RoadmapView({
     }
   }
 
-  function renderTimelineStepRow(lesson: LessonOutline, stepNumberLabel: string) {
+  function renderCorePillarCard(lesson: LessonOutline, stepNumberLabel: string) {
     const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
     const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
     const skill = SKILL_TILE_META[lesson.kind];
     const isCurrentNext = unlocked && stars === 0 && currentNextId === lesson.id;
-    const isExpanded = expandedLessonId === lesson.id;
 
-    const isVocabSet = Boolean(lesson.isUnitVocabSet);
-    const coreParsed = isVocabSet ? null : parseCoreTopicDisplay(lesson.title);
-    const displayTitle = isVocabSet
-      ? cleanUnitSetTopicTitle(lesson.title)
-      : coreParsed!.cleanTitle;
-    const jpChips = coreParsed?.jpChips ?? [];
-    const glyphChar = isVocabSet ? '集' : skill.glyph;
+    const coreParsed = parseCoreTopicDisplay(lesson.title);
+    const fallbackSpecimens = CORE_LESSON_SPECIMENS[lesson.id] ?? [];
+    const jpChips =
+      coreParsed.jpChips.length > 0 ? coreParsed.jpChips : fallbackSpecimens.slice(0, 3);
 
     return (
       <article
         key={lesson.id}
-        className={`stepping-timeline-item ${isCurrentNext ? 'is-current' : ''} ${
-          isExpanded ? 'is-expanded' : ''
+        className={`station-pillar-card ${skill.railClass} ${
+          isCurrentNext ? 'is-current' : ''
         } ${!unlocked ? 'is-locked' : ''}`}
       >
-        <button
-          type="button"
-          className="stepping-timeline-bar"
-          aria-expanded={isExpanded}
-          onClick={() =>
-            setExpandedLessonId((prev) => (prev === lesson.id ? null : lesson.id))
-          }
-        >
-          <span className="stepping-timeline-num mono-folio">{stepNumberLabel}</span>
-
-          <span className={`skill-glyph-badge ${skill.toneClass}`}>
-            {unlocked ? glyphChar : <IconLock size={13} />}
+        <div className="station-pillar-left">
+          <span className={`station-glyph-box jp-sans ${skill.toneClass}`}>
+            {unlocked ? skill.glyph : <IconLock size={14} />}
           </span>
 
-          <span className="stepping-timeline-main">
-            <span className="stepping-timeline-topic">{displayTitle}</span>
-            {jpChips.map((chip) => (
-              <span key={chip} className="jp-sample-chip jp-sans">
-                {chip}
+          <div className="station-pillar-copy">
+            <div className="station-kicker-row">
+              <span className="mono-folio text-xs text-muted">BÀI {stepNumberLabel}</span>
+              <span className={`station-skill-chip ${skill.toneClass}`}>{skill.label}</span>
+              <span className="mono-folio text-xs text-muted">
+                +{lesson.xpReward} XP
+                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} mục từ` : ''}
               </span>
-            ))}
-          </span>
+              {stars >= 1 ? (
+                <HankoSeal stars={stars} />
+              ) : isCurrentNext ? (
+                <span className="tile-pill-active">Đang học</span>
+              ) : null}
+            </div>
 
-          <span className="stepping-timeline-right">
-            {isVocabSet && lesson.cardCount > 0 && (
-              <span className="timeline-count-chip mono-folio">
-                {lesson.cardCount} từ
-              </span>
-            )}
-            {!isVocabSet && (
-              <span className="timeline-count-chip">{skill.label}</span>
-            )}
+            <div className="station-title-row">
+              <h4 className="station-card-title">{coreParsed.cleanTitle}</h4>
+              {jpChips.map((chip) => (
+                <span key={chip} className="jp-sample-chip jp-sans">
+                  {chip}
+                </span>
+              ))}
+            </div>
+
+            <p className="station-card-summary">{lesson.summary}</p>
+          </div>
+        </div>
+
+        <div className="station-pillar-actions">
+          {!unlocked ? (
+            <span className="mono-folio text-xs text-muted">Đóng ấn mục trước</span>
+          ) : isCurrentNext ? (
+            <>
+              <button
+                type="button"
+                className="pill-ghost-btn text-xs"
+                onClick={() => onOpenLesson(lesson, 'quiz', 1)}
+              >
+                Khảo thí ấn
+              </button>
+              <button
+                type="button"
+                className="cta-pill-btn"
+                onClick={() => onOpenLesson(lesson, 'learn')}
+              >
+                <span>Vào học ngay</span>
+                <span className="cta-arrow-orb" aria-hidden="true">
+                  ↗
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="pill-ghost-btn text-xs"
+                onClick={() => onOpenLesson(lesson, 'quiz', 1)}
+              >
+                {stars >= 1 ? 'Thi lại' : 'Khảo thí'}
+              </button>
+              <button
+                type="button"
+                className="station-soft-cta"
+                onClick={() => onOpenLesson(lesson, 'learn')}
+              >
+                {stars >= 1 ? 'Ôn lại →' : 'Vào học →'}
+              </button>
+            </>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  function renderVocabDeckCard(vset: LessonOutline, fallbackIndex: number) {
+    const unlocked = isLessonUnlocked(vset, lessons, progress, { adminUnlockAll });
+    const stars = progress.lessonStars[vset.id]?.stars ?? 0;
+    const isCurrentNext = unlocked && stars === 0 && currentNextId === vset.id;
+    const setMeta = UNIT_SET_META_MAP.get(vset.id);
+    const setCode = `BỘ ${String(vset.unitSetOrder ?? fallbackIndex + 1).padStart(2, '0')}`;
+    const jpTag = cleanUnitSetJpTag(setMeta?.titleJp);
+    const specimens = setMeta?.specimenWords ?? [];
+    const remainingWords = Math.max(0, vset.cardCount - specimens.length);
+
+    return (
+      <article
+        key={vset.id}
+        className={`station-deck-card ${isCurrentNext ? 'is-current' : ''} ${
+          !unlocked ? 'is-locked' : ''
+        }`}
+      >
+        <div className="station-deck-body">
+          <div className="station-deck-top">
+            <div className="station-deck-top-left">
+              <span className="station-deck-num mono-folio">{setCode}</span>
+              {jpTag && <span className="station-deck-jptag jp-sans">{jpTag}</span>}
+            </div>
 
             {stars >= 1 ? (
               <HankoSeal stars={stars} />
             ) : isCurrentNext ? (
               <span className="tile-pill-active">Đang học</span>
-            ) : unlocked ? (
-              <span className="tile-pill-open">Mở</span>
-            ) : null}
-
-            <span className="toc-chevron" aria-hidden="true">
-              {isExpanded ? '▴' : '▾'}
-            </span>
-          </span>
-        </button>
-
-        {isExpanded && (
-          <div className="stepping-timeline-drawer">
-            <div className="stepping-drawer-copy">
-              <p className="stepping-drawer-summary">{lesson.summary}</p>
-              <span className="mono-folio text-xs text-muted">
-                +{lesson.xpReward} XP
-                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} mục từ` : ''}
-                {isVocabSet ? ' · Khảo thí đóng ấn 10 câu (≥80%)' : ''}
-              </span>
-            </div>
-
-            {unlocked ? (
-              <div className="row-wrap">
-                <button
-                  type="button"
-                  className="pill-ghost-btn text-xs"
-                  onClick={() => onOpenLesson(lesson, 'quiz', 1)}
-                >
-                  {stars >= 1 ? 'Khảo thí lại' : 'Khảo thí ấn'}
-                </button>
-                <button
-                  type="button"
-                  className="cta-pill-btn"
-                  onClick={() => onOpenLesson(lesson, 'learn')}
-                >
-                  <span>{stars >= 1 ? 'Xem lại bài học' : 'Vào học ngay'}</span>
-                  <span className="cta-arrow-orb" aria-hidden="true">
-                    ↗
-                  </span>
-                </button>
-              </div>
             ) : (
-              <span className="text-xs text-muted">
-                Đóng ấn hoàn thành mục đứng ngay trước để mở khóa
+              <span className="mono-folio text-xs text-muted">
+                {vset.cardCount} từ · +{vset.xpReward} XP
               </span>
             )}
           </div>
-        )}
+
+          <h4 className="station-deck-title">{cleanUnitSetTopicTitle(vset.title)}</h4>
+
+          {specimens.length > 0 && (
+            <div className="station-specimen-strip">
+              {specimens.map((word) => (
+                <span key={word} className="station-kanji-tile jp-sans">
+                  {word}
+                </span>
+              ))}
+              {remainingWords > 0 && (
+                <span className="station-kanji-more mono-folio">+{remainingWords}</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="station-deck-footer">
+          <span className="text-xs text-muted">Thi đóng ấn 10 câu (≥80%)</span>
+
+          {!unlocked ? (
+            <span className="mono-folio text-xs text-muted">Chờ mục trước</span>
+          ) : isCurrentNext ? (
+            <button
+              type="button"
+              className="cta-pill-btn"
+              onClick={() => onOpenLesson(vset, 'learn')}
+            >
+              <span>Luyện ngay</span>
+              <span className="cta-arrow-orb" aria-hidden="true">
+                ↗
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="station-soft-cta"
+              onClick={() => onOpenLesson(vset, 'learn')}
+            >
+              {stars >= 1 ? 'Ôn bộ từ →' : 'Luyện ngay →'}
+            </button>
+          )}
+        </div>
       </article>
     );
   }
@@ -625,51 +700,91 @@ export function RoadmapView({
                       </div>
                     )}
 
-                    {/* Group 1: Core Pillar Lessons */}
+                    {/* Unit Progress Meter Banner */}
+                    <div className="unit-progress-banner">
+                      <div className="unit-progress-top">
+                        <strong>
+                          Tiến độ chinh phục Chặng {unit.unitNumber}{' '}
+                          {uIdx + 1 < activeUnitGroups.length
+                            ? `(Bắt buộc đủ ${unitLessons.length}/${unitLessons.length} mục để mở Chặng ${unit.unitNumber + 1})`
+                            : `(Hoàn tất ${unitLessons.length}/${unitLessons.length} mục để khép lại Đảo ${selectedLevel.toUpperCase()})`}
+                        </strong>
+                        <span className="mono-folio unit-progress-readout">
+                          {unitStamped}/{unitLessons.length} đã đóng ấn ({unitPercent}%)
+                        </span>
+                      </div>
+
+                      <div className="unit-meter-track" aria-hidden="true">
+                        {unitLessons.map((mod) => {
+                          const mStars = progress.lessonStars[mod.id]?.stars ?? 0;
+                          const segClass =
+                            mStars >= 1
+                              ? 'is-done'
+                              : mod.id === currentNextId
+                                ? 'is-current'
+                                : '';
+                          return (
+                            <span
+                              key={mod.id}
+                              className={`unit-meter-seg ${segClass}`}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Station 01: Core Pillar Lessons */}
                     {corePillars.length > 0 && (
-                      <div className="timeline-group-block">
-                        <div className="timeline-group-header">
-                          <span className="timeline-group-label">
-                            NHÓM 1 · {corePillars.length} BÀI HỌC TRỤ CỘT CỦA CHẶNG (CHỮ HÁN · NGỮ PHÁP · ĐỌC / NGHE)
-                          </span>
+                      <section className="station-box is-core">
+                        <div className="station-box-header">
+                          <div className="station-box-heading-left">
+                            <span className="station-tag tone-indigo mono-folio">TRẠM 01</span>
+                            <h3 className="station-box-title">
+                              Kiến thức Trụ cột (
+                              {Array.from(
+                                new Set(corePillars.map((c) => SKILL_TILE_META[c.kind].label))
+                              ).join(' · ')}
+                              )
+                            </h3>
+                          </div>
                           <span className="mono-folio text-xs text-muted">
                             {stampedCore}/{corePillars.length} hoàn thành
                           </span>
                         </div>
 
-                        <div className="stepping-timeline-list">
-                          {corePillars.map((lesson) => {
-                            const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
-                            return renderTimelineStepRow(
-                              lesson,
-                              String(globalIdx).padStart(2, '0')
-                            );
-                          })}
+                        <div className="station-pillar-stack">
+                          {corePillars.map((lesson, coreIdx) =>
+                            renderCorePillarCard(lesson, String(coreIdx + 1).padStart(2, '0'))
+                          )}
                         </div>
-                      </div>
+                      </section>
                     )}
 
-                    {/* Group 2: Mandatory Thematic Vocab & Kanji Sets */}
+                    {/* Station 02: Mandatory Thematic Vocab & Kanji Decks */}
                     {vocabSets.length > 0 && (
-                      <div className="timeline-group-block timeline-group-vocab">
-                        <div className="timeline-group-header">
-                          <span className="timeline-group-label">
-                            NHÓM 2 · {vocabSets.length} BỘ TỪ VỰNG & CHỮ HÁN CHỦ ĐỀ BẮT BUỘC ({totalSetWords} TỪ · THI 10 CÂU/BỘ)
-                          </span>
+                      <section className="station-box is-lex">
+                        <div className="station-box-header">
+                          <div className="station-box-heading-left">
+                            <span className="station-tag tone-amber mono-folio">TRẠM 02</span>
+                            <h3 className="station-box-title">
+                              {selectedLevel === 'kana'
+                                ? `Kho Từ Vựng Thuần Kana (${totalSetWords} từ · ${vocabSets.length} bộ khảo thí)`
+                                : `Kho Từ Vựng & Chữ Hán Chủ Đề (${totalSetWords} từ · ${vocabSets.length} bộ khảo thí)`}
+                            </h3>
+                          </div>
                           <span className="mono-folio text-xs text-muted">
                             {stampedSets}/{vocabSets.length} bộ đã đóng ấn
                           </span>
                         </div>
 
-                        <div className="stepping-timeline-list">
-                          {vocabSets.map((vset, sIdx) =>
-                            renderTimelineStepRow(
-                              vset,
-                              `Bộ ${String(vset.unitSetOrder ?? sIdx + 1).padStart(2, '0')}`
-                            )
-                          )}
+                        <div
+                          className={`station-deck-grid ${
+                            vocabSets.length === 1 ? 'is-single' : ''
+                          }`}
+                        >
+                          {vocabSets.map((vset, sIdx) => renderVocabDeckCard(vset, sIdx))}
                         </div>
-                      </div>
+                      </section>
                     )}
                   </div>
                 )}

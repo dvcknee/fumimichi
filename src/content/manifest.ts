@@ -1,9 +1,13 @@
 import { LEVEL_ORDER, type LessonOutline, type LevelMeta } from '../domain/types';
 import { PLACEMENT_TESTS } from './placements';
 import { SYLLABUS_UNITS } from './syllabus';
-import { UNIT_SET_OUTLINES, type UnitVocabSetOutline } from './unit_set_manifest';
+import {
+  CORE_LESSON_SPECIMENS,
+  UNIT_SET_OUTLINES,
+  type UnitVocabSetOutline,
+} from './unit_set_manifest';
 
-export { PLACEMENT_TESTS, UNIT_SET_OUTLINES, type UnitVocabSetOutline };
+export { CORE_LESSON_SPECIMENS, PLACEMENT_TESTS, UNIT_SET_OUTLINES, type UnitVocabSetOutline };
 
 export const LEVEL_METAS: LevelMeta[] = [
   {

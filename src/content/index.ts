@@ -1,4 +1,5 @@
 export {
+  CORE_LESSON_SPECIMENS,
   CURRICULUM_OUTLINES,
   getCurriculumOutlineById,
   getLessonOutlineById,

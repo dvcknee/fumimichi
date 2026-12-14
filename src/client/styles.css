@@ -3197,20 +3197,11 @@ kbd {
   color: var(--text-muted);
 }
 
-@keyframes floatSlow {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 .landing-island-showcase {
   position: relative;
   aspect-ratio: 16 / 9.2;
   background-color: #0b0f1d;
+  overflow: hidden;
 }
 
 .landing-hero-island-img {
@@ -3218,7 +3209,6 @@ kbd {
   height: 100%;
   object-fit: cover;
   display: block;
-  animation: floatSlow 6.5s ease-in-out infinite;
 }
 
 .landing-island-badge-top,

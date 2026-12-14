@@ -46,6 +46,8 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
   const [setupCurrentPin, setSetupCurrentPin] = useState<string>('');
   const [setupNewPin, setSetupNewPin] = useState<string>('');
   const [showPinRotateForm, setShowPinRotateForm] = useState<boolean>(false);
+  const [showPinText, setShowPinText] = useState<boolean>(false);
+  const [adminSection, setAdminSection] = useState<'overview' | 'readers' | 'cloud' | 'security'>('overview');
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinBusy, setPinBusy] = useState<boolean>(false);
 
@@ -379,72 +381,85 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
 
   if (!pinConfigured) {
     return (
-      <div className="book-spread">
-        <aside className="book-spine" aria-hidden="true">
-          <span>文道・管理暗証</span>
-          <span className="book-spine-accent">初回設定</span>
-        </aside>
+      <div className="admin-gate-wrap">
+        <section className="admin-gate-card" aria-label="Khởi tạo mã khóa ấn Quản trị lớp 2">
+          <div className="admin-gate-body">
+            <div className="admin-gate-top">
+              <span className="admin-gate-seal">二重印 · Khởi tạo bảo mật lớp 2</span>
+              <span className="text-xs text-muted">{user.email}</span>
+            </div>
 
-        <section className="paper-sheet stack-md">
-          <div className="row-between hairline-bottom">
             <div>
-              <span className="kicker">管理暗証 · KHỞI TẠO XÁC THỰC LỚP 2 LẦN ĐẦU</span>
-              <h1 className="title-section mt-xs">Thiết lập Mã khóa ấn Quản trị (Step-Up PIN)</h1>
-            </div>
-            <span className="brand-seal">二重印</span>
-          </div>
-          <p className="text-muted prose-measure text-sm">
-            Mã khóa ấn này là lớp bảo vệ thứ hai độc lập với mật khẩu đăng nhập email, được băm PBKDF2 100,000 vòng trên cơ sở dữ liệu. Sau khi kích hoạt, mọi truy cập vào danh bạ độc giả hoặc thao tác đặt lại mật khẩu đều bắt buộc có mã này.
-          </p>
-
-          <form className="stack-md" onSubmit={handleInitialOrRotatePin}>
-            <div className="field">
-              <label htmlFor="admin-setup-account-password">
-                Nhập lại mật khẩu đăng nhập hiện tại của {user.email}
-              </label>
-              <input
-                id="admin-setup-account-password"
-                className="input"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={setupAcctPass}
-                onChange={(e) => setSetupAcctPass(e.target.value)}
-              />
+              <h1 className="title-section">Thiết lập Mã khóa ấn Quản trị</h1>
+              <p className="text-muted text-sm mt-xs">
+                Mã PIN lớp 2 được băm PBKDF2 100.000 vòng, độc lập với mật khẩu đăng nhập email.
+              </p>
             </div>
 
-            <div className="field">
-              <label htmlFor="admin-setup-new-pin">
-                Tạo Mã khóa ấn Quản trị lớp 2 mới (từ 6 đến 64 ký tự, khác mật khẩu email)
-              </label>
-              <input
-                id="admin-setup-new-pin"
-                className="input"
-                type="password"
-                required
-                minLength={6}
-                maxLength={64}
-                autoComplete="new-password"
-                value={setupNewPin}
-                onChange={(e) => setSetupNewPin(e.target.value)}
-              />
-            </div>
+            <form className="stack-md" onSubmit={handleInitialOrRotatePin}>
+              <div className="field">
+                <label htmlFor="admin-setup-account-password">
+                  Nhập lại mật khẩu đăng nhập hiện tại của {user.email}
+                </label>
+                <input
+                  id="admin-setup-account-password"
+                  className="input"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={setupAcctPass}
+                  onChange={(e) => setSetupAcctPass(e.target.value)}
+                />
+              </div>
 
-            {pinError && <div className="text-danger text-sm">{pinError}</div>}
+              <div className="field">
+                <label htmlFor="admin-setup-new-pin">
+                  Tạo Mã khóa ấn lớp 2 mới (6 đến 64 ký tự, khác mật khẩu email)
+                </label>
+                <div className="admin-pin-row">
+                  <input
+                    id="admin-setup-new-pin"
+                    className="input"
+                    type={showPinText ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    maxLength={64}
+                    autoComplete="new-password"
+                    value={setupNewPin}
+                    onChange={(e) => setSetupNewPin(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="admin-pin-eye"
+                    onClick={() => setShowPinText((v) => !v)}
+                  >
+                    {showPinText ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </div>
 
-            <div className="row-wrap">
+              {pinError && <div className="text-danger text-sm">{pinError}</div>}
+
               <button
                 type="submit"
-                className="btn btn-primary"
+                className="cta-pill-btn admin-gate-cta"
                 disabled={pinBusy || setupNewPin.trim().length < 6}
               >
-                {pinBusy ? 'Đang băm & lưu khóa...' : 'Kích hoạt Khóa ấn lớp 2 & Mở Sổ bộ'}
+                <span>{pinBusy ? 'Đang băm & lưu khóa...' : 'Kích hoạt Khóa ấn & Mở Sổ bộ'}</span>
+                <span className="cta-arrow-orb" aria-hidden="true">
+                  ↗
+                </span>
               </button>
-              <button type="button" className="btn" onClick={onReturnHome}>
-                Về trang Tổng mục lục
+
+              <button type="button" className="admin-gate-back" onClick={onReturnHome}>
+                ← Về Home khóa học
               </button>
-            </div>
-          </form>
+            </form>
+          </div>
+
+          <div className="admin-gate-footer">
+            Bắt buộc có mã PIN này mỗi khi mở danh bạ học viên hoặc cấp lại mật khẩu.
+          </div>
         </section>
       </div>
     );
@@ -452,317 +467,256 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
 
   if (!pinVerified) {
     return (
-      <div className="book-spread">
-        <aside className="book-spine" aria-hidden="true">
-          <span>文道・管理暗証</span>
-          <span className="book-spine-accent">解錠確認</span>
-        </aside>
+      <div className="admin-gate-wrap">
+        <section className="admin-gate-card" aria-label="Xác thực mở niêm phong Quản trị">
+          <div className="admin-gate-body">
+            <div className="admin-gate-top">
+              <span className="admin-gate-seal">管理印 · Xác thực lớp 2</span>
+              <span className="text-xs text-muted">{user.email}</span>
+            </div>
 
-        <section className="paper-sheet stack-md">
-          <div className="row-between hairline-bottom">
             <div>
-              <span className="kicker">管理暗証 · XÁC THỰC QUẢN TRỊ LỚP 2</span>
-              <h1 className="title-section mt-xs">Mở niêm phong Sổ bộ Quản trị</h1>
+              <h1 className="title-section">Mở niêm phong Sổ bộ Quản trị</h1>
+              <p className="text-muted text-sm mt-xs">
+                Nhập Mã khóa ấn lớp 2 để truy cập thống kê, danh bạ và hỗ trợ tài khoản học viên.
+              </p>
             </div>
-            <span className="brand-seal">管理印</span>
+
+            <form className="stack-md" onSubmit={handleUnlockWithPin}>
+              <div className="field">
+                <label htmlFor="admin-unlock-pin-input">Mã khóa ấn Quản trị lớp 2</label>
+                <div className="admin-pin-row">
+                  <input
+                    id="admin-unlock-pin-input"
+                    className="input"
+                    type={showPinText ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    maxLength={64}
+                    autoComplete="off"
+                    value={unlockPinInput}
+                    onChange={(e) => setUnlockPinInput(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="admin-pin-eye"
+                    onClick={() => setShowPinText((v) => !v)}
+                  >
+                    {showPinText ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </div>
+
+              {pinError && <div className="text-danger text-sm">{pinError}</div>}
+
+              <button type="submit" className="cta-pill-btn admin-gate-cta" disabled={pinBusy}>
+                <span>{pinBusy ? 'Đang đối chiếu...' : 'Mở Sổ bộ Quản trị'}</span>
+                <span className="cta-arrow-orb" aria-hidden="true">
+                  ↗
+                </span>
+              </button>
+
+              <button type="button" className="admin-gate-back" onClick={onReturnHome}>
+                ← Về Home khóa học
+              </button>
+            </form>
           </div>
-          <p className="text-muted prose-measure text-sm">
-            Nhập Mã khóa ấn lớp 2 cho phiên làm việc hiện tại. Mã chỉ giữ trong tab trình duyệt đang mở và tự động xóa ngay khi bạn đóng tab.
-          </p>
 
-          <form className="stack-md" onSubmit={handleUnlockWithPin}>
-            <div className="field">
-              <label htmlFor="admin-unlock-pin-input">Mã khóa ấn Quản trị lớp 2</label>
-              <input
-                id="admin-unlock-pin-input"
-                className="input"
-                type="password"
-                required
-                minLength={6}
-                maxLength={64}
-                autoComplete="off"
-                value={unlockPinInput}
-                onChange={(e) => setUnlockPinInput(e.target.value)}
-              />
-            </div>
-
-            {pinError && <div className="text-danger text-sm">{pinError}</div>}
-
-            <div className="row-wrap">
-              <button type="submit" className="btn btn-primary" disabled={pinBusy}>
-                {pinBusy ? 'Đang đối chiếu...' : 'Mở Sổ bộ Quản trị'}
-              </button>
-              <button type="button" className="btn" onClick={onReturnHome}>
-                Về Tổng mục lục
-              </button>
-            </div>
-          </form>
+          <div className="admin-gate-footer">
+            Mã chỉ giữ trong phiên hiện tại · Tự khóa 15 phút nếu nhập sai 5 lần.
+          </div>
         </section>
       </div>
     );
   }
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・管理台帳</span>
-        <span className="book-spine-accent">読者統計・印章率</span>
-      </aside>
-
-      <div className="stack-xl">
-        <header className="section-divider-bottom row-between">
-          <div className="stack-xs">
-            <span className="kicker">管理台帳 · SỔ BỘ QUẢN TRỊ ĐỘC GIẢ (ĐÃ MỞ KHÓA LỚP 2)</span>
-            <h1 className="title-section">Thống kê phát hành, Tỷ lệ đóng ấn & Quản lý tài khoản</h1>
-            <p className="text-muted prose-measure text-sm">
-              Chủ sở hữu đang mở sổ: <strong>{user.email}</strong>
-              {report ? ` · Cập nhật lúc ${formatDateVi(report.generatedAt)}` : ''}
-            </p>
-          </div>
-          <div className="row-wrap">
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              disabled={healthBusy}
-              onClick={() => void handleCheckCloudHealth()}
-            >
-              {healthBusy ? 'Đang dò D1...' : 'Kiểm tra Đám mây D1'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={loading}
-              onClick={() => void reloadDashboard()}
-            >
-              {loading ? 'Đang tải sổ...' : 'Làm mới số liệu'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              onClick={() => {
-                setShowPinRotateForm((v) => !v);
-                setPinError(null);
-              }}
-            >
-              {showPinRotateForm ? 'Ẩn đổi mã PIN' : 'Đổi mã PIN lớp 2'}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={handleLockLedgerSession}>
-              Khóa sổ ngay
-            </button>
-          </div>
-        </header>
-
-        {healthError && (
-          <div className="ruled-callout text-danger text-sm" role="alert">
-            {healthError}
-          </div>
-        )}
-
-        {healthReport && (
-          <section className="ruled-callout stack-sm" aria-label="Kết quả chẩn đoán Đám mây D1 và Đồng bộ">
-            <div className="row-between">
-              <span className="kicker">クラウド診断 · TRẠNG THÁI ĐÁM MÂY D1 SQLITE & ĐỒNG BỘ TIẾN ĐỘ</span>
-              <button
-                type="button"
-                className="link-action text-xs"
-                onClick={() => setHealthReport(null)}
-              >
-                Đóng bảng chẩn đoán
-              </button>
-            </div>
-            <div className="row-wrap text-sm">
-              <strong className={healthReport.d1ReadWriteOk ? 'text-success' : 'text-danger'}>
-                {healthReport.d1ReadWriteOk
-                  ? 'Đọc / Ghi D1 SQLite: Thông suốt (2 chiều)'
-                  : 'Đọc / Ghi D1 SQLite: Có lỗi đối chiếu'}
-              </strong>
-              <span className="mono-folio text-muted">
-                · Độ trễ vòng lặp: {healthReport.latencyMs} ms
-              </span>
-              <span className="text-muted">
-                · Kiểm tra lúc {formatDateVi(healthReport.checkedAt)}
-              </span>
-            </div>
-            <div className="row-wrap text-xs text-muted">
-              <span>Tổng hồ sơ lưu trữ: <strong>{healthReport.counts.totalUsers}</strong></span>
-              <span>· Bản ghi tiến độ đồng bộ: <strong>{healthReport.counts.progressRecords}</strong></span>
-              <span>· Phiên đăng nhập còn hạn: <strong>{healthReport.counts.activeSessions}</strong></span>
-              <span>· Lần đồng bộ gần nhất: <strong>{formatDateVi(healthReport.latestSyncAt)}</strong></span>
-              <span>
-                · Khiên chống bot Turnstile:{' '}
-                <strong className={healthReport.turnstileConfigured ? 'text-success' : 'text-muted'}>
-                  {healthReport.turnstileConfigured ? 'Đang kích hoạt' : 'Chế độ cục bộ'}
-                </strong>
-              </span>
-            </div>
-          </section>
-        )}
-
-        {showPinRotateForm && (
-          <form className="ruled-callout stack-md" onSubmit={handleInitialOrRotatePin}>
-            <div className="kicker">ĐỔI MÃ KHÓA ẤN QUẢN TRỊ LỚP 2</div>
-            <div className="split-2">
-              <div className="field">
-                <label htmlFor="admin-rotate-account-password">
-                  Mật khẩu đăng nhập tài khoản hiện tại
-                </label>
-                <input
-                  id="admin-rotate-account-password"
-                  className="input"
-                  type="password"
-                  required
-                  value={setupAcctPass}
-                  onChange={(e) => setSetupAcctPass(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="admin-rotate-current-pin">Mã khóa ấn lớp 2 hiện tại</label>
-                <input
-                  id="admin-rotate-current-pin"
-                  className="input"
-                  type="password"
-                  required
-                  value={setupCurrentPin}
-                  onChange={(e) => setSetupCurrentPin(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="field">
-              <label htmlFor="admin-rotate-new-pin">Mã khóa ấn lớp 2 mới (từ 6 ký tự)</label>
-              <input
-                id="admin-rotate-new-pin"
-                className="input"
-                type="password"
-                required
-                minLength={6}
-                maxLength={64}
-                value={setupNewPin}
-                onChange={(e) => setSetupNewPin(e.target.value)}
-              />
-            </div>
-            {pinError && <div className="text-danger text-sm">{pinError}</div>}
-            <div className="row-wrap">
-              <button type="submit" className="btn btn-primary btn-sm" disabled={pinBusy}>
-                {pinBusy ? 'Đang lưu...' : 'Cập nhật Mã khóa ấn mới'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {loadError && <div className="ruled-callout text-danger text-sm">{loadError}</div>}
-
-        {actionFeedback && !selectedReader && (
-          <div
-            className={`ruled-callout text-sm ${
-              actionFeedback.kind === 'ok' ? 'text-success' : 'text-danger'
-            }`}
+    <div className="stack-xl">
+      <header className="admin-console-header">
+        <div>
+          <h1 className="title-section">Sổ bộ Quản trị hệ thống</h1>
+          <p className="text-muted text-sm mt-xs">
+            Chủ sở hữu: <strong>{user.email}</strong>
+            {report ? ` · Cập nhật lúc ${formatDateVi(report.generatedAt)}` : ''}
+          </p>
+        </div>
+        <div className="row-wrap">
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            disabled={loading}
+            onClick={() => void reloadDashboard()}
           >
-            {actionFeedback.text}
-          </div>
-        )}
+            {loading ? 'Đang tải sổ...' : 'Làm mới số liệu'}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={handleLockLedgerSession}>
+            Khóa sổ ngay
+          </button>
+        </div>
+      </header>
 
-        {report && (
-          <>
-            <section className="stack-sm" aria-label="Tổng quan độc giả">
-              <div className="kicker">発行概況 · TỔNG QUAN ĐỘC GIẢ TOÀN HỆ THỐNG</div>
-              <div className="admin-kpi-grid">
-                <div className="admin-kpi-cell">
-                  <span className="kicker">TỔNG ĐỘC GIẢ</span>
-                  <span className="admin-kpi-value mono-folio">{report.overview.totalUsers}</span>
-                  <span className="text-muted text-xs">
-                    Gồm {report.overview.adminCount} tài khoản quản trị
-                  </span>
-                </div>
-                <div className="admin-kpi-cell">
-                  <span className="kicker">HOẠT ĐỘNG 7 / 30 NGÀY</span>
-                  <span className="admin-kpi-value mono-folio">
-                    {report.overview.active7dUsers} / {report.overview.active30dUsers}
-                  </span>
-                  <span className="text-muted text-xs">Độc giả có đồng bộ hoặc điểm danh</span>
-                </div>
-                <div className="admin-kpi-cell">
-                  <span className="kicker">ẤN CHƯƠNG ĐÃ ĐÓNG</span>
-                  <span className="admin-kpi-value mono-folio">
-                    {report.overview.totalStampedChapters}
-                  </span>
-                  <span className="text-muted text-xs">
-                    {report.overview.totalThreeStarChapters} ấn 極 (100%) ·{' '}
-                    {report.overview.totalSrsCards} thẻ SRS
-                  </span>
-                </div>
-                <div className="admin-kpi-cell">
-                  <span className="kicker">ĐỖ THI THỬ JLPT</span>
-                  <span className="admin-kpi-value mono-folio">
-                    {report.overview.totalMockExamsPassed}
-                  </span>
-                  <span className="text-muted text-xs">Tổng lượt đạt ấn 合格 từ N5 đến N1</span>
-                </div>
-              </div>
-            </section>
+      <div className="admin-workspace-grid">
+        <nav
+          className="admin-rail-card"
+          role="tablist"
+          aria-label="Điều hướng các mục trong Sổ bộ Quản trị"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminSection === 'overview'}
+            className={`admin-rail-btn ${adminSection === 'overview' ? 'active' : ''}`}
+            onClick={() => setAdminSection('overview')}
+          >
+            Tổng quan &amp; Phễu
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminSection === 'readers'}
+            className={`admin-rail-btn ${adminSection === 'readers' ? 'active' : ''}`}
+            onClick={() => setAdminSection('readers')}
+          >
+            Danh bạ học viên
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminSection === 'cloud'}
+            className={`admin-rail-btn ${adminSection === 'cloud' ? 'active' : ''}`}
+            onClick={() => setAdminSection('cloud')}
+          >
+            Đám mây D1 &amp; Turnstile
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminSection === 'security'}
+            className={`admin-rail-btn ${adminSection === 'security' ? 'active' : ''}`}
+            onClick={() => setAdminSection('security')}
+          >
+            Bảo mật &amp; Nhật ký
+          </button>
+        </nav>
 
-            <section className="okuzuke-frame stack-md">
-              <div className="row-between hairline-bottom">
-                <div>
-                  <div className="kicker">巻別進捗 · PHỄU ĐÓNG ẤN THEO 6 QUYỂN (KANA ĐẾN JLPT N1)</div>
-                  <h2 className="title-item mt-xs">Tỷ lệ mở khóa và hoàn thành từng quyển</h2>
+        <div className="admin-workspace-main">
+          {loadError && <div className="ruled-callout text-danger text-sm">{loadError}</div>}
+
+          {actionFeedback && !selectedReader && (
+            <div
+              className={`ruled-callout text-sm ${
+                actionFeedback.kind === 'ok' ? 'text-success' : 'text-danger'
+              }`}
+            >
+              {actionFeedback.text}
+            </div>
+          )}
+
+          {adminSection === 'overview' && report && (
+            <>
+              <section className="stack-sm" aria-label="Tổng quan độc giả">
+                <div className="kicker">発行概況 · TỔNG QUAN ĐỘC GIẢ TOÀN HỆ THỐNG</div>
+                <div className="admin-kpi-grid">
+                  <div className="admin-kpi-cell">
+                    <span className="kicker">TỔNG ĐỘC GIẢ</span>
+                    <span className="admin-kpi-value mono-folio">{report.overview.totalUsers}</span>
+                    <span className="text-muted text-xs">
+                      Gồm {report.overview.adminCount} tài khoản quản trị
+                    </span>
+                  </div>
+                  <div className="admin-kpi-cell">
+                    <span className="kicker">HOẠT ĐỘNG 7 / 30 NGÀY</span>
+                    <span className="admin-kpi-value mono-folio">
+                      {report.overview.active7dUsers} / {report.overview.active30dUsers}
+                    </span>
+                    <span className="text-muted text-xs">Độc giả có đồng bộ hoặc điểm danh</span>
+                  </div>
+                  <div className="admin-kpi-cell">
+                    <span className="kicker">ẤN CHƯƠNG ĐÃ ĐÓNG</span>
+                    <span className="admin-kpi-value mono-folio">
+                      {report.overview.totalStampedChapters}
+                    </span>
+                    <span className="text-muted text-xs">
+                      {report.overview.totalThreeStarChapters} ấn 極 (100%) ·{' '}
+                      {report.overview.totalSrsCards} thẻ SRS
+                    </span>
+                  </div>
+                  <div className="admin-kpi-cell">
+                    <span className="kicker">ĐỖ THI THỬ JLPT</span>
+                    <span className="admin-kpi-value mono-folio">
+                      {report.overview.totalMockExamsPassed}
+                    </span>
+                    <span className="text-muted text-xs">Tổng lượt đạt ấn 合格 từ N5 đến N1</span>
+                  </div>
                 </div>
-                <span className="brand-seal">印章統計</span>
-              </div>
+              </section>
 
-              <div className="kana-table-scroll">
-                <table className="okuzuke-table">
-                  <thead>
-                    <tr>
-                      <th>Quyển</th>
-                      <th>Đã mở khóa</th>
-                      <th>Đã đóng &gt;= 1 ấn</th>
-                      <th>Xong trọn quyển</th>
-                      <th>Trọn ấn 極</th>
-                      <th>Tiến độ TB</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.overview.volumeFunnel.map((vol) => {
-                      const meta = LEVEL_METAS.find((m) => m.id === vol.level);
-                      return (
-                        <tr key={vol.level}>
-                          <th>
-                            {meta
-                              ? `${meta.code} (${vol.totalChapters} chương)`
-                              : vol.level.toUpperCase()}
-                          </th>
-                          <td className="mono-folio">
-                            {vol.unlockedCount} ({vol.unlockedPct}%)
-                          </td>
-                          <td className="mono-folio">
-                            {vol.startedCount} ({vol.startedPct}%)
-                          </td>
-                          <td className="mono-folio">
-                            {vol.completedCount} ({vol.completedPct}%)
-                          </td>
-                          <td className="mono-folio">{vol.masteredCount} độc giả</td>
-                          <td className="mono-folio">
-                            <div className="admin-meter-wrap">
-                              <progress
-                                className="admin-meter"
-                                value={vol.avgCompletionPct}
-                                max={100}
-                              />
-                              <span>{vol.avgCompletionPct}%</span>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+              <section className="okuzuke-frame stack-md">
+                <div className="row-between hairline-bottom">
+                  <div>
+                    <div className="kicker">巻別進捗 · PHỄU ĐÓNG ẤN THEO 6 QUYỂN (KANA ĐẾN JLPT N1)</div>
+                    <h2 className="title-item mt-xs">Tỷ lệ mở khóa và hoàn thành từng quyển</h2>
+                  </div>
+                  <span className="brand-seal">印章統計</span>
+                </div>
 
+                <div className="kana-table-scroll">
+                  <table className="okuzuke-table">
+                    <thead>
+                      <tr>
+                        <th>Quyển</th>
+                        <th>Đã mở khóa</th>
+                        <th>Đã đóng &gt;= 1 ấn</th>
+                        <th>Xong trọn quyển</th>
+                        <th>Trọn ấn 極</th>
+                        <th>Tiến độ TB</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.overview.volumeFunnel.map((vol) => {
+                        const meta = LEVEL_METAS.find((m) => m.id === vol.level);
+                        return (
+                          <tr key={vol.level}>
+                            <th>
+                              {meta
+                                ? `${meta.code} (${vol.totalChapters} chương)`
+                                : vol.level.toUpperCase()}
+                            </th>
+                            <td className="mono-folio">
+                              {vol.unlockedCount} ({vol.unlockedPct}%)
+                            </td>
+                            <td className="mono-folio">
+                              {vol.startedCount} ({vol.startedPct}%)
+                            </td>
+                            <td className="mono-folio">
+                              {vol.completedCount} ({vol.completedPct}%)
+                            </td>
+                            <td className="mono-folio">{vol.masteredCount} độc giả</td>
+                            <td className="mono-folio">
+                              <div className="admin-meter-wrap">
+                                <progress
+                                  className="admin-meter"
+                                  value={vol.avgCompletionPct}
+                                  max={100}
+                                />
+                                <span>{vol.avgCompletionPct}%</span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
+
+          {adminSection === 'readers' && report && (
             <section className="paper-sheet stack-md">
               <div className="row-between section-divider-bottom">
                 <div>
-                  <div className="kicker">読者名簿 · DANH BẠ ĐỘC GIẢ & HỖ TRỢ TÀI KHOẢN</div>
+                  <div className="kicker">読者名簿 · DANH BẠ ĐỘC GIẢ &amp; HỖ TRỢ TÀI KHOẢN</div>
                   <h2 className="title-item mt-xs">
                     Tra cứu hồ sơ, đặt lại mật khẩu và quản lý phiên (
                     {report.pagination.totalMatchedReaders} kết quả · Trang {report.pagination.page}
@@ -1022,49 +976,183 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                 </div>
               )}
             </section>
+          )}
 
-            <section className="okuzuke-frame stack-md">
+          {adminSection === 'cloud' && (
+            <section className="paper-sheet stack-md" aria-label="Chẩn đoán Đám mây D1 và Turnstile">
               <div className="row-between hairline-bottom">
                 <div>
-                  <div className="kicker">監査記録 · NHẬT KÝ AN NINH QUẢN TRỊ (25 SỰ KIỆN MỚI NHẤT)</div>
-                  <h2 className="title-item mt-xs">Truy vết mở khóa PIN, đặt lại mật khẩu và xóa tài khoản</h2>
+                  <div className="kicker">クラウド診断 · TRẠNG THÁI ĐÁM MÂY D1 SQLITE &amp; ĐỒNG BỘ</div>
+                  <h2 className="title-item mt-xs">Kiểm tra đọc ghi dữ liệu và Turnstile</h2>
                 </div>
-                <span className="brand-seal">監査印</span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={healthBusy}
+                  onClick={() => void handleCheckCloudHealth()}
+                >
+                  {healthBusy ? 'Đang dò D1...' : 'Kiểm tra Đám mây D1'}
+                </button>
               </div>
 
-              <div className="kana-table-scroll">
-                <table className="okuzuke-table">
-                  <thead>
-                    <tr>
-                      <th>Thời điểm</th>
-                      <th>Mã sự kiện</th>
-                      <th>IP nguồn</th>
-                      <th>Nội dung chi tiết</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {!report.auditLogs || report.auditLogs.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="text-muted text-sm">
-                          Chưa có sự kiện quản trị nào được ghi nhận.
-                        </td>
-                      </tr>
-                    ) : (
-                      report.auditLogs.map((entry) => (
-                        <tr key={entry.id}>
-                          <td className="mono-folio text-xs">{formatDateVi(entry.createdAt)}</td>
-                          <td className="mono-folio text-xs">{entry.action}</td>
-                          <td className="mono-folio text-xs">{entry.clientIp}</td>
-                          <td className="text-xs">{entry.targetInfo}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {healthError && (
+                <div className="ruled-callout text-danger text-sm" role="alert">
+                  {healthError}
+                </div>
+              )}
+
+              {healthReport ? (
+                <div className="ruled-callout stack-sm">
+                  <div className="row-wrap text-sm">
+                    <strong className={healthReport.d1ReadWriteOk ? 'text-success' : 'text-danger'}>
+                      {healthReport.d1ReadWriteOk
+                        ? 'Đọc / Ghi D1 SQLite: Thông suốt (2 chiều)'
+                        : 'Đọc / Ghi D1 SQLite: Có lỗi đối chiếu'}
+                    </strong>
+                    <span className="mono-folio text-muted">
+                      · Độ trễ vòng lặp: {healthReport.latencyMs} ms
+                    </span>
+                    <span className="text-muted">
+                      · Kiểm tra lúc {formatDateVi(healthReport.checkedAt)}
+                    </span>
+                  </div>
+                  <div className="row-wrap text-xs text-muted">
+                    <span>Tổng hồ sơ lưu trữ: <strong>{healthReport.counts.totalUsers}</strong></span>
+                    <span>· Bản ghi tiến độ đồng bộ: <strong>{healthReport.counts.progressRecords}</strong></span>
+                    <span>· Phiên đăng nhập còn hạn: <strong>{healthReport.counts.activeSessions}</strong></span>
+                    <span>· Lần đồng bộ gần nhất: <strong>{formatDateVi(healthReport.latestSyncAt)}</strong></span>
+                    <span>
+                      · Khiên chống bot Turnstile:{' '}
+                      <strong className={healthReport.turnstileConfigured ? 'text-success' : 'text-muted'}>
+                        {healthReport.turnstileConfigured ? 'Đang kích hoạt' : 'Chế độ cục bộ'}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-muted text-sm">
+                  Bấm nút "Kiểm tra Đám mây D1" ở trên để đo độ trễ đọc/ghi SQLite trực tiếp và xác nhận trạng thái bảo vệ Turnstile.
+                </p>
+              )}
             </section>
-          </>
-        )}
+          )}
+
+          {adminSection === 'security' && (
+            <div className="stack-lg">
+              <section className="paper-sheet stack-md">
+                <div className="row-between">
+                  <div>
+                    <div className="kicker">二重印 · QUẢN LÝ MÃ KHÓA ẤN QUẢN TRỊ LỚP 2</div>
+                    <h2 className="title-item mt-xs">Đổi mã PIN bảo vệ hoặc khóa phiên quản trị</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => {
+                      setShowPinRotateForm((v) => !v);
+                      setPinError(null);
+                    }}
+                  >
+                    {showPinRotateForm ? 'Ẩn đổi mã PIN' : 'Đổi mã PIN lớp 2'}
+                  </button>
+                </div>
+
+                {showPinRotateForm && (
+                  <form className="ruled-callout stack-md" onSubmit={handleInitialOrRotatePin}>
+                    <div className="split-2">
+                      <div className="field">
+                        <label htmlFor="admin-rotate-account-password">
+                          Mật khẩu đăng nhập tài khoản hiện tại
+                        </label>
+                        <input
+                          id="admin-rotate-account-password"
+                          className="input"
+                          type="password"
+                          required
+                          value={setupAcctPass}
+                          onChange={(e) => setSetupAcctPass(e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="admin-rotate-current-pin">Mã khóa ấn lớp 2 hiện tại</label>
+                        <input
+                          id="admin-rotate-current-pin"
+                          className="input"
+                          type="password"
+                          required
+                          value={setupCurrentPin}
+                          onChange={(e) => setSetupCurrentPin(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="admin-rotate-new-pin">Mã khóa ấn lớp 2 mới (từ 6 ký tự)</label>
+                      <input
+                        id="admin-rotate-new-pin"
+                        className="input"
+                        type="password"
+                        required
+                        minLength={6}
+                        maxLength={64}
+                        value={setupNewPin}
+                        onChange={(e) => setSetupNewPin(e.target.value)}
+                      />
+                    </div>
+                    {pinError && <div className="text-danger text-sm">{pinError}</div>}
+                    <div className="row-wrap">
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={pinBusy}>
+                        {pinBusy ? 'Đang lưu...' : 'Cập nhật Mã khóa ấn mới'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </section>
+
+              {report && (
+                <section className="okuzuke-frame stack-md">
+                  <div className="row-between hairline-bottom">
+                    <div>
+                      <div className="kicker">監査記録 · NHẬT KÝ AN NINH QUẢN TRỊ (25 SỰ KIỆN MỚI NHẤT)</div>
+                      <h2 className="title-item mt-xs">Truy vết mở khóa PIN, đặt lại mật khẩu và xóa tài khoản</h2>
+                    </div>
+                    <span className="brand-seal">監査印</span>
+                  </div>
+
+                  <div className="kana-table-scroll">
+                    <table className="okuzuke-table">
+                      <thead>
+                        <tr>
+                          <th>Thời điểm</th>
+                          <th>Mã sự kiện</th>
+                          <th>IP nguồn</th>
+                          <th>Nội dung chi tiết</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {!report.auditLogs || report.auditLogs.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="text-muted text-sm">
+                              Chưa có sự kiện quản trị nào được ghi nhận.
+                            </td>
+                          </tr>
+                        ) : (
+                          report.auditLogs.map((entry) => (
+                            <tr key={entry.id}>
+                              <td className="mono-folio text-xs">{formatDateVi(entry.createdAt)}</td>
+                              <td className="mono-folio text-xs">{entry.action}</td>
+                              <td className="mono-folio text-xs">{entry.clientIp}</td>
+                              <td className="text-xs">{entry.targetInfo}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

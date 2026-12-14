@@ -5433,6 +5433,185 @@ kbd {
   background-color: var(--surface);
 }
 
+/* Admin Security Gate & 2-Column Workspace */
+.admin-gate-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 1.25rem 0 2rem;
+}
+
+.admin-gate-card {
+  width: 100%;
+  max-width: 464px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.admin-gate-body {
+  padding: 1.6rem 1.65rem 1.4rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-gate-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.admin-gate-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.admin-pin-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-pin-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-pin-eye {
+  padding: 0.56rem 0.82rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.admin-pin-eye:hover {
+  color: var(--text);
+  border-color: var(--ink-rule);
+}
+
+.admin-pin-eye:active {
+  transform: scale(0.98);
+}
+
+.cta-pill-btn.admin-gate-cta {
+  width: 100%;
+  justify-content: center;
+  padding: 0.56rem 0.75rem 0.56rem 1.15rem;
+}
+
+.admin-gate-back {
+  width: 100%;
+  padding: 0.56rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.admin-gate-back:hover {
+  color: var(--text);
+  background-color: var(--surface-muted);
+}
+
+.admin-gate-back:active {
+  transform: scale(0.985);
+}
+
+.admin-gate-footer {
+  padding: 0.75rem 1.65rem;
+  border-top: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.admin-console-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.admin-workspace-grid {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.admin-workspace-main {
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-rail-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0.5rem 0.45rem;
+  box-shadow: var(--card-shadow);
+  display: grid;
+  gap: 0.22rem;
+  position: sticky;
+  top: 5.2rem;
+}
+
+.admin-rail-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.78rem;
+  border: 0;
+  border-left: 2.5px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.admin-rail-btn:hover {
+  background-color: var(--surface-muted);
+}
+
+.admin-rail-btn:active {
+  transform: scale(0.985);
+}
+
+.admin-rail-btn.active {
+  background-color: var(--surface-muted);
+  border-left-color: var(--accent);
+  font-weight: 700;
+}
+
 /* Responsive Studio Collapse */
 @media (max-width: 960px) {
   .landing-hero-grid,
@@ -5504,12 +5683,14 @@ kbd {
 
 @media (max-width: 860px) {
   .review-workspace-grid,
-  .notebook-workspace-grid {
+  .notebook-workspace-grid,
+  .admin-workspace-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .review-rail-card,
-  .notebook-rail-card {
+  .notebook-rail-card,
+  .admin-rail-card {
     position: static;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5526,7 +5707,8 @@ kbd {
 
 @media (max-width: 520px) {
   .review-rail-card,
-  .notebook-rail-card {
+  .notebook-rail-card,
+  .admin-rail-card {
     grid-template-columns: minmax(0, 1fr);
   }
 }

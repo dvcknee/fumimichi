@@ -126,6 +126,8 @@ export interface LessonOutline {
   summary: string;
   xpReward: number;
   cardCount: number;
+  isUnitVocabSet?: boolean;
+  unitSetOrder?: number;
 }
 
 export interface Lesson {

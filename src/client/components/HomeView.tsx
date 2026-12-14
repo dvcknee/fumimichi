@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getUnitsForLevel, LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
+import { CURRICULUM_OUTLINES, getUnitsForLevel, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
 import {
   computeStreakDays,
   computeTotalXp,
@@ -90,7 +90,7 @@ export function HomeView({
   onCheckInToday,
 }: HomeViewProps) {
   const today = getTodayYmd();
-  const totalXp = computeTotalXp(progress, LESSON_OUTLINES);
+  const totalXp = computeTotalXp(progress, CURRICULUM_OUTLINES);
   const tree = getTreeStage(totalXp);
   const streak = computeStreakDays(progress.studyDays, today);
   const dueCards = getDueSrsCards(progress.srsDeck, new Date().toISOString());
@@ -98,14 +98,21 @@ export function HomeView({
   const activeDaySet = new Set(progress.studyDays);
 
   const resumeLesson =
-    LESSON_OUTLINES.find((l) => l.id === progress.lastLessonId) ??
-    LESSON_OUTLINES.find((l) => (progress.lessonStars[l.id]?.stars ?? 0) === 0) ??
-    LESSON_OUTLINES[0];
+    CURRICULUM_OUTLINES.find(
+      (l) => l.id === progress.lastLessonId && (progress.lessonStars[l.id]?.stars ?? 0) === 0
+    ) ??
+    CURRICULUM_OUTLINES.find(
+      (l) =>
+        Boolean(progress.unlockedLevels[l.level]) &&
+        (progress.lessonStars[l.id]?.stars ?? 0) === 0
+    ) ??
+    CURRICULUM_OUTLINES.find((l) => l.id === progress.lastLessonId) ??
+    CURRICULUM_OUTLINES[0];
 
   const activeIsland = ISLAND_THEMES[resumeLesson.level];
   const activeLevelLessons = useMemo(
     () =>
-      LESSON_OUTLINES.filter((l) => l.level === resumeLesson.level).sort(
+      CURRICULUM_OUTLINES.filter((l) => l.level === resumeLesson.level).sort(
         (a, b) => a.order - b.order
       ),
     [resumeLesson.level]
@@ -226,7 +233,7 @@ export function HomeView({
             Chuỗi {streak} ngày
           </span>
           <span className="stat-pill tone-emerald">
-            {totalXp} XP · {stampedLessonsCount}/100 bài
+            {totalXp} XP · {stampedLessonsCount}/{CURRICULUM_OUTLINES.length} học phần
           </span>
           <button
             type="button"
@@ -704,7 +711,7 @@ export function HomeView({
         <div className="island-archipelago-grid">
           {LEVEL_METAS.map((lvl) => {
             const isl = ISLAND_THEMES[lvl.id];
-            const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === lvl.id);
+            const lessonsInLvl = CURRICULUM_OUTLINES.filter((l) => l.level === lvl.id);
             const stampedInLvl = lessonsInLvl.filter(
               (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
             ).length;
@@ -733,7 +740,7 @@ export function HomeView({
                     <p className="text-xs text-muted">{isl.tagline}</p>
                     <div className="row-between pt-xs">
                       <span className="mono-folio text-xs text-muted">
-                        {stampedInLvl}/{lessonsInLvl.length} chương đã đóng ấn
+                        {stampedInLvl}/{lessonsInLvl.length} học phần đã đóng ấn
                       </span>
                       <button
                         type="button"

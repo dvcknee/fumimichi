@@ -13,7 +13,9 @@ import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcom
 import { isSrsLeech } from '../../domain/srs';
 import type {
   CustomSrsCard,
+  KanjiBreakdownItem,
   Lesson,
+  LessonOutline,
   PlacementTest,
   QuizQuestion,
   StudyCard,
@@ -27,7 +29,7 @@ import { RubyText, type GlossaryTerm } from './RubyText';
 
 type FuriganaMode = 'on' | 'hover' | 'adaptive' | 'off';
 type ReaderFontScale = 'sm' | 'md' | 'lg';
-type CardStudyPhase = 'study' | 'recall';
+type CardStudyPhase = 'table' | 'study' | 'recall';
 
 interface QuizHistoryItem {
   question: QuizQuestion;
@@ -50,11 +52,14 @@ interface LessonPlayerProps {
     cardId: string,
     customPayload?: { headword: string; reading: string; meaningVi: string; examplePlain: string }
   ) => void;
+  onBookmarkCardsBatch?: (cardIds: string[]) => void;
   onAddCustomCards?: (cards: CustomSrsCard[]) => void;
   onReviewCardResult: (cardId: string, remembered: boolean) => void;
   onSaveNote: (noteKey: string, text: string) => void;
   onCompleteLessonQuiz: (lesson: Lesson, earnedStars: 0 | 1 | 2 | 3, scorePercent: number) => void;
   onCompletePlacement: (test: PlacementTest, passed: boolean, scorePercent: number) => void;
+  nextOutline?: LessonOutline | null;
+  onOpenNextOutline?: (next: LessonOutline) => void;
 }
 
 const SEAL_GRADE_SUMMARY: Record<0 | 1 | 2 | 3, string> = {
@@ -80,11 +85,14 @@ export function LessonPlayer({
   onModeChange,
   onExit,
   onBookmarkCard,
+  onBookmarkCardsBatch,
   onAddCustomCards,
   onReviewCardResult,
   onSaveNote,
   onCompleteLessonQuiz,
   onCompletePlacement,
+  nextOutline = null,
+  onOpenNextOutline,
 }: LessonPlayerProps) {
   const activeLevelId = lesson ? lesson.level : placementTest ? placementTest.level : 'n5';
   const levelMeta = LEVEL_METAS.find((m) => m.id === activeLevelId) ?? LEVEL_METAS[0];
@@ -122,14 +130,16 @@ export function LessonPlayer({
   }, []);
   const [activeGloss, setActiveGloss] = useState<GlossaryTerm | null>(null);
   const [activeStrokeKanji, setActiveStrokeKanji] = useState<string | null>(null);
+  const [tableStrokeItem, setTableStrokeItem] = useState<KanjiBreakdownItem | null>(null);
   const [listenRate, setListenRate] = useState<0.8 | 1.0>(1.0);
   const [transcriptVisible, setTranscriptVisible] = useState<boolean>(false);
   const [playingTurnIdx, setPlayingTurnIdx] = useState<number | null>(null);
 
   const [cardIndex, setCardIndex] = useState<number>(0);
-  const [cardStudyPhase, setCardStudyPhase] = useState<CardStudyPhase>(() =>
-    lesson && (progress.lessonStars[lesson.id]?.stars ?? 0) > 0 ? 'recall' : 'study'
-  );
+  const [cardStudyPhase, setCardStudyPhase] = useState<CardStudyPhase>(() => {
+    if (lesson && (lesson.cards?.length ?? 0) >= 15) return 'table';
+    return lesson && (progress.lessonStars[lesson.id]?.stars ?? 0) > 0 ? 'recall' : 'study';
+  });
   const [flipped, setFlipped] = useState<boolean>(false);
   const [recallInput, setRecallInput] = useState<string>('');
   const [recallOutcome, setRecallOutcome] = useState<RecallAttemptOutcome | null>(null);
@@ -250,9 +260,14 @@ export function LessonPlayer({
     setTranscriptVisible(false);
     setActiveGloss(null);
     setActiveStrokeKanji(null);
+    setTableStrokeItem(null);
     setCardIndex(0);
     setCardStudyPhase(
-      lesson && (progress.lessonStars[lesson.id]?.stars ?? 0) > 0 ? 'recall' : 'study'
+      lesson && (lesson.cards?.length ?? 0) >= 15
+        ? 'table'
+        : lesson && (progress.lessonStars[lesson.id]?.stars ?? 0) > 0
+          ? 'recall'
+          : 'study'
     );
     setFlipped(false);
     setRecallInput('');
@@ -642,29 +657,40 @@ export function LessonPlayer({
 
         {mode === 'learn' && lesson && currentCard && (
           <section className="paper-sheet stack-lg">
-            <div className="row-between hairline-bottom">
-              <div className="row-wrap">
-                <span className="rubric-tag">{currentCard.pos}</span>
-                {currentCard.sinoViet && (
-                  <span className="sino-tag">HÁN VIỆT: {currentCard.sinoViet}</span>
-                )}
-                {currentCardSrs && isSrsLeech(currentCardSrs) && (
-                  <span className="leech-tag">Hay nhầm · Quên {currentCardSrs.lapses} lần</span>
+            <div className="stack-xs hairline-bottom">
+              <div className="row-between">
+                <span className="kicker">
+                  {cards.length >= 15
+                    ? `HỌC PHẦN TỪ VỰNG & CHỮ HÁN BẮT BUỘC (${cards.length} MỤC)`
+                    : 'SỔ THẺ TỪ VỰNG & CHỮ HÁN'}
+                </span>
+                {cardStudyPhase !== 'table' && (
+                  <span className="mono-folio kicker">
+                    THẺ {String(cardIndex + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
+                  </span>
                 )}
               </div>
-              <span className="mono-folio kicker">
-                THẺ {String(cardIndex + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
-              </span>
+              <h1 className="title-section">{lesson.title}</h1>
+              <p className="text-xs text-muted">{lesson.summary}</p>
             </div>
 
             <div className="row-between hairline-bottom">
               <div className="row-wrap">
+                {cards.length >= 15 && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${cardStudyPhase === 'table' ? 'btn-soft' : ''}`}
+                    onClick={() => setCardStudyPhase('table')}
+                  >
+                    Bảng tổng quan ({cards.length} từ)
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`btn btn-sm ${cardStudyPhase === 'study' ? 'btn-soft' : ''}`}
                   onClick={() => setCardStudyPhase('study')}
                 >
-                  1. Đọc mặt chữ & nghĩa
+                  1. Đọc từng thẻ
                 </button>
                 <button
                   type="button"
@@ -679,14 +705,158 @@ export function LessonPlayer({
                   2. Tự gõ nhẩm (Active Recall)
                 </button>
               </div>
-              <span className="text-muted text-xs">
-                {cardStudyPhase === 'study'
-                  ? 'Đọc kỹ âm đọc, trọng âm và câu mẫu trước khi sang bước tự nhẩm'
-                  : 'Ẩn nghĩa để tự nhẩm lại âm đọc trước khi lật mặt sau'}
-              </span>
+
+              <div className="row-wrap">
+                {onBookmarkCardsBatch && cards.length >= 15 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onBookmarkCardsBatch(cards.map((c) => c.id))}
+                  >
+                    + Kẹp cả {cards.length} từ vào SRS
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => startQuizDirectly(1)}
+                >
+                  Khảo thí đóng ấn ({questions.length} câu) →
+                </button>
+              </div>
             </div>
 
-            <div className="row-between pad-y-sm">
+            {cardStudyPhase === 'table' ? (
+              <div className="stack-md">
+                {tableStrokeItem && (
+                  <KanjiStrokeViewer
+                    item={tableStrokeItem}
+                    onClose={() => setTableStrokeItem(null)}
+                  />
+                )}
+
+                <div className="toc-list">
+                  {cards.map((card, idx) => {
+                    const saved = Boolean(progress.srsDeck[card.id]);
+                    const rowKey = `tbl-${card.id}`;
+                    return (
+                      <article key={card.id} className="toc-row">
+                        <div className="mono-folio kicker pt-xs">
+                          {String(idx + 1).padStart(2, '0')}
+                        </div>
+                        <div className="stack-xs">
+                          <div className="row-wrap">
+                            <strong className="jp-serif dict-headword">{card.headword}</strong>
+                            <PitchDiagram reading={card.reading} downstep={card.pitchAccent} />
+                            {card.sinoViet && <span className="sino-tag">[{card.sinoViet}]</span>}
+                            {card.pos && <span className="kicker">{card.pos}</span>}
+                          </div>
+                          <div className="font-semibold text-sm">{card.meaningVi}</div>
+                          {card.kanjiBreakdown && card.kanjiBreakdown.length > 0 && (
+                            <div className="row-wrap">
+                              {card.kanjiBreakdown.map((kb) => (
+                                <button
+                                  key={`${card.id}-kb-${kb.kanji}`}
+                                  type="button"
+                                  className="link-action text-xs"
+                                  onClick={() =>
+                                    setTableStrokeItem((prev) =>
+                                      prev?.kanji === kb.kanji ? null : kb
+                                    )
+                                  }
+                                >
+                                  筆順 {kb.kanji} [{kb.sinoViet} · {kb.strokes} nét]
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          <div className="jp-serif jp-ruby example-ruby-line">
+                            <RubyText markup={card.exampleRubyHtml} knownBases={knownBases} />
+                          </div>
+                          <button
+                            type="button"
+                            className={`vi-meaning-toggle text-xs ${
+                              blurVi && !revealedViKeys[rowKey] ? 'is-blurred-vi' : ''
+                            }`}
+                            onClick={() => blurVi && toggleRevealViKey(rowKey)}
+                          >
+                            {card.exampleVi}
+                          </button>
+                        </div>
+
+                        <div className="row-wrap">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            aria-label={`Nghe ${card.headword}`}
+                            onClick={() => playAudio(card.headword)}
+                          >
+                            <IconVolume size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${saved ? 'btn-soft' : ''}`}
+                            onClick={() => onBookmarkCard(card.id)}
+                          >
+                            {saved ? 'Đã kẹp' : '+ SRS'}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <div className="row-between ink-top">
+                  <span className="text-xs text-muted">
+                    Cần đạt từ 80% ({Math.ceil(questions.length * 0.8)}/{questions.length} câu đúng) để đóng ấn 可 và mở khóa học phần tiếp theo trong Chặng.
+                  </span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setCardIndex(0);
+                        setCardStudyPhase('recall');
+                        setFlipped(false);
+                        setRecallInput('');
+                        setRecallOutcome(null);
+                      }}
+                    >
+                      Gõ nhẩm từng thẻ trước
+                    </button>
+                    <button
+                      type="button"
+                      className="cta-pill-btn"
+                      onClick={() => startQuizDirectly(1)}
+                    >
+                      <span>Vào khảo thí đóng ấn ({questions.length} câu)</span>
+                      <span className="cta-arrow-orb" aria-hidden="true">
+                        ↗
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="row-between hairline-bottom">
+                  <div className="row-wrap">
+                    <span className="rubric-tag">{currentCard.pos}</span>
+                    {currentCard.sinoViet && (
+                      <span className="sino-tag">HÁN VIỆT: {currentCard.sinoViet}</span>
+                    )}
+                    {currentCardSrs && isSrsLeech(currentCardSrs) && (
+                      <span className="leech-tag">Hay nhầm · Quên {currentCardSrs.lapses} lần</span>
+                    )}
+                  </div>
+                  <span className="text-muted text-xs">
+                    {cardStudyPhase === 'study'
+                      ? 'Đọc kỹ âm đọc, trọng âm và câu mẫu trước khi sang bước tự nhẩm'
+                      : 'Ẩn nghĩa để tự nhẩm lại âm đọc trước khi lật mặt sau'}
+                  </span>
+                </div>
+
+                <div className="row-between pad-y-sm">
               <div className="tango-headword">{currentCard.headword}</div>
               <div className="row-wrap">
                 <button
@@ -944,6 +1114,8 @@ export function LessonPlayer({
                   )}
                 </div>
               </div>
+            )}
+              </>
             )}
           </section>
         )}
@@ -1765,12 +1937,27 @@ export function LessonPlayer({
             )}
 
             <div className="row-wrap hairline-top">
+              {lesson &&
+                nextOutline &&
+                onOpenNextOutline &&
+                evaluateQuizStars(correctCount, Math.max(1, questions.length), quizTier).passed && (
+                  <button
+                    type="button"
+                    className="cta-pill-btn"
+                    onClick={() => onOpenNextOutline(nextOutline)}
+                  >
+                    <span>Học phần kế tiếp →</span>
+                    <span className="cta-arrow-orb" aria-hidden="true">
+                      ↗
+                    </span>
+                  </button>
+                )}
               <button type="button" className="btn btn-primary" onClick={onExit}>
-                Về mục lục quyển
+                Về Bản đồ Đảo
               </button>
               {lesson && (
                 <button type="button" className="btn" onClick={switchToLearn}>
-                  Xem lại trang học
+                  Xem lại bài học
                 </button>
               )}
               <button type="button" className="btn" onClick={() => startQuizDirectly(1)}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LESSON_OUTLINES } from '../src/content/index';
+import { CURRICULUM_OUTLINES, LESSON_OUTLINES } from '../src/content/index';
 import {
   checkActiveRecallAnswer,
   katakanaToHiragana,
@@ -200,5 +200,60 @@ describe('Progress, Stars, Streak, and Guest-to-Cloud Merge', () => {
     const n4Lessons = LESSON_OUTLINES.filter((l) => l.level === 'n4');
     expect(isLessonUnlocked(n4Lessons[0], n4Lessons, skippedN5)).toBe(true);
     expect(isLessonUnlocked(n4Lessons[1], n4Lessons, skippedN5)).toBe(false);
+  });
+
+  it('enforces mandatory UnitVocabSet completion before unlocking the next unit or next island (Plan 1 Unit Gate)', () => {
+    const progress = createEmptyProgress('2026-12-14T12:00:00.000Z');
+    const n5Modules = CURRICULUM_OUTLINES.filter((m) => m.level === 'n5');
+    const u1Modules = n5Modules.filter((m) => m.unitId === 'n5-u1');
+    const u2FirstModule = n5Modules.find((m) => m.unitId === 'n5-u2')!;
+
+    const u1CoreOnly = u1Modules.filter((m) => !m.isUnitVocabSet);
+    const u1VocabSets = u1Modules.filter((m) => m.isUnitVocabSet);
+    expect(u1CoreOnly.length).toBeGreaterThanOrEqual(3);
+    expect(u1VocabSets.length).toBeGreaterThanOrEqual(4);
+
+    // Stamp ONLY the core lessons of N5 Unit 1 -> Unit 2 MUST remain strictly locked!
+    for (const core of u1CoreOnly) {
+      progress.lessonStars[core.id] = {
+        stars: 2,
+        bestScore: 90,
+        updatedAt: '2026-12-14T12:05:00.000Z',
+      };
+    }
+    expect(isLessonUnlocked(u1VocabSets[0], n5Modules, progress)).toBe(true);
+    expect(isLessonUnlocked(u1VocabSets[1], n5Modules, progress)).toBe(false);
+    expect(isLessonUnlocked(u2FirstModule, n5Modules, progress)).toBe(false);
+
+    // Stamp all mandatory Vocab/Kanji Sets of N5 Unit 1 -> Unit 2 first module now unlocks!
+    for (const vset of u1VocabSets) {
+      progress.lessonStars[vset.id] = {
+        stars: 1,
+        bestScore: 80,
+        updatedAt: '2026-12-14T12:10:00.000Z',
+      };
+    }
+    expect(isLessonUnlocked(u2FirstModule, n5Modules, progress)).toBe(true);
+
+    // Stamping all 20 core N5 lessons WITHOUT all 27 N5 Vocab/Kanji sets must NOT unlock N4
+    for (const mod of n5Modules.filter((m) => !m.isUnitVocabSet)) {
+      progress.lessonStars[mod.id] = {
+        stars: 3,
+        bestScore: 100,
+        updatedAt: '2026-12-14T12:15:00.000Z',
+      };
+    }
+    expect(recomputeLevelUnlocks(progress, CURRICULUM_OUTLINES).n4).toBe(false);
+
+    // Stamping all 47 mandatory N5 modules (core + unit vocab sets) unlocks N4 and passes schema validation
+    for (const mod of n5Modules) {
+      progress.lessonStars[mod.id] = {
+        stars: 2,
+        bestScore: 90,
+        updatedAt: '2026-12-14T12:20:00.000Z',
+      };
+    }
+    expect(recomputeLevelUnlocks(progress, CURRICULUM_OUTLINES).n4).toBe(true);
+    expect(validateProgressPayload(progress)).toBe(true);
   });
 });

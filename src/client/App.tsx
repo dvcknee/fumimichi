@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  CURRICULUM_OUTLINES,
   getLessonOutlineById,
-  LESSON_OUTLINES,
   loadLessonById,
   PLACEMENT_TESTS,
 } from '../content/index';
@@ -483,7 +483,7 @@ export function App() {
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
-      draft.unlockedLevels = recomputeLevelUnlocks(draft, LESSON_OUTLINES);
+      draft.unlockedLevels = recomputeLevelUnlocks(draft, CURRICULUM_OUTLINES);
       return draft;
     });
   }
@@ -510,7 +510,7 @@ export function App() {
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };
-      draft.unlockedLevels = recomputeLevelUnlocks(draft, LESSON_OUTLINES);
+      draft.unlockedLevels = recomputeLevelUnlocks(draft, CURRICULUM_OUTLINES);
       return draft;
     });
   }
@@ -558,9 +558,16 @@ export function App() {
   const isAdmin = user?.role === 'admin';
   const adminUnlockAll = isAdmin && !adminPreviewAsReader;
 
-  // Resolve active LessonOutline or PlacementTest synchronously from manifest, then lazy-load target volume
+  // Resolve active LessonOutline (including mandatory UnitVocabSets) or PlacementTest synchronously from manifest
+  const activeLessonRouteId: string | null =
+    route.view === 'lesson'
+      ? route.lessonId
+      : route.view === 'topics' && route.topicId?.startsWith('set-')
+        ? route.topicId
+        : null;
+
   const resolvedOutline: LessonOutline | null =
-    route.view === 'lesson' ? getLessonOutlineById(route.lessonId) ?? null : null;
+    activeLessonRouteId !== null ? getLessonOutlineById(activeLessonRouteId) ?? null : null;
   const resolvedPlacement: PlacementTest | null =
     route.view === 'placement'
       ? PLACEMENT_TESTS.find((t) => t.level === route.level) ?? null
@@ -570,20 +577,20 @@ export function App() {
     resolvedOutline !== null &&
     !isLessonUnlocked(
       resolvedOutline,
-      LESSON_OUTLINES.filter((l) => l.level === resolvedOutline.level),
+      CURRICULUM_OUTLINES.filter((l) => l.level === resolvedOutline.level),
       progress,
       { adminUnlockAll }
     );
 
   useEffect(() => {
-    if (route.view !== 'lesson' || !resolvedOutline || isLockedLessonDirectUrl) {
+    if (!activeLessonRouteId || !resolvedOutline || isLockedLessonDirectUrl) {
       return;
     }
-    if (loadedLesson?.id === route.lessonId) {
+    if (loadedLesson?.id === activeLessonRouteId) {
       return;
     }
     let cancelled = false;
-    loadLessonById(route.lessonId).then((item) => {
+    loadLessonById(activeLessonRouteId).then((item) => {
       if (!cancelled) {
         setLoadedLesson(item);
       }
@@ -591,19 +598,28 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [route, resolvedOutline, isLockedLessonDirectUrl, loadedLesson?.id]);
+  }, [activeLessonRouteId, resolvedOutline, isLockedLessonDirectUrl, loadedLesson?.id]);
 
   const resolvedLesson: Lesson | null =
-    route.view === 'lesson' && loadedLesson?.id === route.lessonId ? loadedLesson : null;
+    activeLessonRouteId !== null && loadedLesson?.id === activeLessonRouteId ? loadedLesson : null;
+
+  const nextOutlineForPlayer: LessonOutline | null = (() => {
+    if (!resolvedOutline) return null;
+    const levelList = CURRICULUM_OUTLINES.filter((l) => l.level === resolvedOutline.level).sort(
+      (a, b) => a.order - b.order
+    );
+    const curIdx = levelList.findIndex((l) => l.id === resolvedOutline.id);
+    return curIdx >= 0 && curIdx + 1 < levelList.length ? levelList[curIdx + 1] : null;
+  })();
 
   const isLoadingLessonChunk =
-    route.view === 'lesson' &&
+    activeLessonRouteId !== null &&
     resolvedOutline !== null &&
     !isLockedLessonDirectUrl &&
     resolvedLesson === null;
 
   const inPlayer =
-    (route.view === 'lesson' && resolvedLesson !== null && !isLockedLessonDirectUrl) ||
+    (activeLessonRouteId !== null && resolvedLesson !== null && !isLockedLessonDirectUrl) ||
     (route.view === 'placement' && resolvedPlacement !== null);
 
   const isRoadmapActive = route.view === 'roadmap' || inPlayer;
@@ -793,7 +809,13 @@ export function App() {
           <LessonPlayer
             lesson={resolvedLesson}
             placementTest={resolvedPlacement}
-            initialMode={route.view === 'lesson' ? route.mode : 'quiz'}
+            initialMode={
+              route.view === 'lesson'
+                ? route.mode
+                : route.view === 'placement'
+                  ? 'quiz'
+                  : 'learn'
+            }
             initialTier={route.view === 'lesson' ? route.tier : 1}
             zenMode={zenMode}
             progress={progress}
@@ -820,21 +842,24 @@ export function App() {
               navigate({ view: 'roadmap', level: targetLvl });
             }}
             onBookmarkCard={handleBookmarkCard}
+            onBookmarkCardsBatch={handleBookmarkCardsBatch}
             onAddCustomCards={handleAddCustomCards}
             onReviewCardResult={handleReviewCardResult}
             onSaveNote={handleSaveNote}
             onCompleteLessonQuiz={handleCompleteLessonQuiz}
             onCompletePlacement={handleCompletePlacement}
+            nextOutline={nextOutlineForPlayer}
+            onOpenNextOutline={(next) => handleOpenLesson(next, 'learn')}
           />
         ) : isLoadingLessonChunk && resolvedOutline ? (
           <section className="paper-sheet stack-sm" aria-live="polite">
-            <span className="kicker">ĐANG MỞ QUYỂN {resolvedOutline.level.toUpperCase()}</span>
+            <span className="kicker">ĐANG MỞ ĐẢO {resolvedOutline.level.toUpperCase()}</span>
             <h1 className="title-section">{resolvedOutline.title}</h1>
-            <p className="text-muted text-sm">Đang dàn trang nội dung bài học...</p>
+            <p className="text-muted text-sm">Đang tải nội dung học phần...</p>
           </section>
         ) : isLockedLessonDirectUrl && resolvedOutline ? (
           (() => {
-            const levelLessons = LESSON_OUTLINES.filter(
+            const levelLessons = CURRICULUM_OUTLINES.filter(
               (l) => l.level === resolvedOutline.level
             ).sort((a, b) => a.order - b.order);
             const idxInLvl = levelLessons.findIndex((l) => l.id === resolvedOutline.id);
@@ -850,13 +875,13 @@ export function App() {
 
             return (
               <section className="paper-sheet stack-md">
-                <span className="kicker">CHƯƠNG SÁCH ĐANG KHÓA</span>
+                <span className="kicker">HỌC PHẦN TRONG CHẶNG ĐANG KHÓA</span>
                 <h1 className="title-section">
-                  Bài "{resolvedOutline.title}" thuộc quyển {resolvedOutline.level.toUpperCase()} chưa mở khóa.
+                  Mục "{resolvedOutline.title}" trên Đảo {resolvedOutline.level.toUpperCase()} chưa mở khóa.
                 </h1>
                 <p className="text-muted prose-measure text-sm">
-                  Bạn có thể học và đóng ấn bài đứng trước hoặc làm kỳ khảo thí nhảy cóc của quyển{' '}
-                  {resolvedOutline.level.toUpperCase()} để mở ngay chương này.
+                  Bạn cần hoàn thành và đóng ấn lần lượt toàn bộ học phần đứng trước trong Chặng (hoặc thi đỗ vượt cấp Đảo{' '}
+                  {resolvedOutline.level.toUpperCase()}) để mở khóa mục này.
                 </p>
                 <div className="row-wrap">
                   {nextPrerequisite && canOpenPrereq && (
@@ -865,7 +890,7 @@ export function App() {
                       className="btn btn-primary"
                       onClick={() => handleOpenLesson(nextPrerequisite, 'learn')}
                     >
-                      Học ngay chương cần mở trước: {nextPrerequisite.title} →
+                      Học ngay mục cần hoàn thành trước: {nextPrerequisite.title} →
                     </button>
                   )}
                   <button
@@ -873,7 +898,7 @@ export function App() {
                     className={`btn ${nextPrerequisite && canOpenPrereq ? '' : 'btn-primary'}`}
                     onClick={() => navigate({ view: 'roadmap', level: resolvedOutline.level })}
                   >
-                    Đến mục lục quyển {resolvedOutline.level.toUpperCase()}
+                    Về Bản đồ Đảo {resolvedOutline.level.toUpperCase()}
                   </button>
                 </div>
               </section>
@@ -934,10 +959,6 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
             onStartPlacement={handleStartPlacement}
-            onOpenVocabSet={(setId) => {
-              handleRecordStudyActivity();
-              navigate({ view: 'topics', topicId: setId });
-            }}
             onOpenKanaChart={() => {
               handleRecordStudyActivity();
               navigate({ view: 'kana_chart' });
@@ -988,15 +1009,12 @@ export function App() {
                 navigate({ view: 'topics', topicId });
                 return;
               }
-              if (lessonId.startsWith('set:')) {
-                const setId = lessonId.slice('set:'.length);
-                handleRecordStudyActivity();
-                navigate({ view: 'topics', topicId: setId });
-                return;
-              }
-              const outline = getLessonOutlineById(lessonId);
+              const normalizedId = lessonId.startsWith('set:')
+                ? lessonId.slice('set:'.length)
+                : lessonId;
+              const outline = getLessonOutlineById(normalizedId);
               if (!outline) return;
-              const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === outline.level);
+              const lessonsInLvl = CURRICULUM_OUTLINES.filter((l) => l.level === outline.level);
               if (isLessonUnlocked(outline, lessonsInLvl, progress, { adminUnlockAll })) {
                 handleOpenLesson(outline, 'learn');
               } else {

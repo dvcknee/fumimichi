@@ -1,7 +1,9 @@
-import type { LessonOutline, LevelMeta } from '../domain/types';
+import { LEVEL_ORDER, type LessonOutline, type LevelMeta } from '../domain/types';
 import { PLACEMENT_TESTS } from './placements';
+import { SYLLABUS_UNITS } from './syllabus';
+import { UNIT_SET_OUTLINES, type UnitVocabSetOutline } from './unit_set_manifest';
 
-export { PLACEMENT_TESTS };
+export { PLACEMENT_TESTS, UNIT_SET_OUTLINES, type UnitVocabSetOutline };
 
 export const LEVEL_METAS: LevelMeta[] = [
   {
@@ -1157,6 +1159,63 @@ export const LESSON_OUTLINES: LessonOutline[] = [
   },
 ];
 
+function buildUnifiedCurriculumOutlines(): LessonOutline[] {
+  const unified: LessonOutline[] = [];
+  for (const lvl of LEVEL_ORDER) {
+    let seqOrder = 0;
+    const unitsInLvl = SYLLABUS_UNITS.filter((u) => u.level === lvl).sort(
+      (a, b) => a.unitNumber - b.unitNumber
+    );
+    const coreInLvl = LESSON_OUTLINES.filter((l) => l.level === lvl).sort(
+      (a, b) => a.order - b.order
+    );
+    const setsInLvl = UNIT_SET_OUTLINES.filter((s) => s.level === lvl);
+
+    for (const unit of unitsInLvl) {
+      for (const core of coreInLvl) {
+        if (core.unitId === unit.id) {
+          seqOrder += 1;
+          unified.push({
+            ...core,
+            order: seqOrder,
+          });
+        }
+      }
+      const unitSets = setsInLvl
+        .filter((s) => s.unitId === unit.id)
+        .sort((a, b) => a.orderInUnit - b.orderInUnit);
+      for (const vset of unitSets) {
+        seqOrder += 1;
+        const cleanTitleVi = vset.titleVi.replace(/^Bộ\s*\d+\s*[·:-]\s*/i, '');
+        unified.push({
+          id: vset.id,
+          level: vset.level,
+          order: seqOrder,
+          unitId: vset.unitId,
+          kind: vset.kind,
+          title: `Học phần Từ & Hán ${String(vset.orderInUnit).padStart(2, '0')}: ${cleanTitleVi}`,
+          summary: vset.summaryVi,
+          xpReward: vset.xpReward,
+          cardCount: vset.cardCount,
+          isUnitVocabSet: true,
+          unitSetOrder: vset.orderInUnit,
+        });
+      }
+    }
+  }
+  return unified;
+}
+
+export const CURRICULUM_OUTLINES: LessonOutline[] = buildUnifiedCurriculumOutlines();
+
+const CURRICULUM_OUTLINE_MAP = new Map<string, LessonOutline>(
+  CURRICULUM_OUTLINES.map((item) => [item.id, item])
+);
+
+export function getCurriculumOutlineById(moduleId: string): LessonOutline | undefined {
+  return CURRICULUM_OUTLINE_MAP.get(moduleId);
+}
+
 export function getLessonOutlineById(lessonId: string): LessonOutline | undefined {
-  return LESSON_OUTLINES.find((item) => item.id === lessonId);
+  return CURRICULUM_OUTLINE_MAP.get(lessonId);
 }

@@ -165,7 +165,7 @@ export function LandingView({
                 alt="Đảo nổi cổng Torii, hoa anh đào và tàu Shinkansen dưới chân núi Phú Sĩ"
                 className="landing-hero-island-img"
               />
-              <div className="landing-island-badge-top">100 Chương · 33 Chặng xoắn ốc</div>
+              <div className="landing-island-badge-top">405 Học phần bắt buộc · 33 Chặng</div>
               <div className="landing-island-badge-bottom">Đồng bộ đa thiết bị & Ngoại tuyến</div>
             </div>
           </div>

@@ -1,8 +1,12 @@
 export {
+  CURRICULUM_OUTLINES,
+  getCurriculumOutlineById,
   getLessonOutlineById,
   LESSON_OUTLINES,
   LEVEL_METAS,
   PLACEMENT_TESTS,
+  UNIT_SET_OUTLINES,
+  type UnitVocabSetOutline,
 } from './manifest';
 
 export {

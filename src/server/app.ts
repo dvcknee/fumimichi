@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { LESSON_OUTLINES } from '../content/manifest';
+import { CURRICULUM_OUTLINES } from '../content/manifest';
 import {
   buildAdminDashboardReport,
   computeProgressCompactSummary,
@@ -623,7 +623,7 @@ async function loadOrInitUserProgress(
   );
   if (!row) {
     const empty = createEmptyProgress(nowIso);
-    const summary = computeProgressCompactSummary(empty, LESSON_OUTLINES);
+    const summary = computeProgressCompactSummary(empty, CURRICULUM_OUTLINES);
     await db.execute(
       'INSERT INTO user_progress (user_id, payload_json, summary_json, updated_at) VALUES (?, ?, ?, ?)',
       [userId, JSON.stringify(empty), JSON.stringify(summary), nowIso]
@@ -648,7 +648,7 @@ async function saveUserProgress(
   progress: UserProgressState,
   nowIso: string
 ): Promise<void> {
-  const summary = computeProgressCompactSummary(progress, LESSON_OUTLINES);
+  const summary = computeProgressCompactSummary(progress, CURRICULUM_OUTLINES);
   await db.execute(
     `INSERT INTO user_progress (user_id, payload_json, summary_json, updated_at)
      VALUES (?, ?, ?, ?)
@@ -1302,7 +1302,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
           const clean = sanitizeProgressPayload(parsed, nowMs);
           if (clean) {
             const backfilled = JSON.stringify(
-              computeProgressCompactSummary(clean, LESSON_OUTLINES)
+              computeProgressCompactSummary(clean, CURRICULUM_OUTLINES)
             );
             summaryJson = backfilled;
             await c.env.DB.execute(
@@ -1351,7 +1351,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       targetInfo: a.target_info,
     }));
 
-    const report = buildAdminDashboardReport(mapped, LESSON_OUTLINES, nowIso, {
+    const report = buildAdminDashboardReport(mapped, CURRICULUM_OUTLINES, nowIso, {
       searchQuery,
       levelFilter,
       page: Number.isFinite(page) ? page : 1,

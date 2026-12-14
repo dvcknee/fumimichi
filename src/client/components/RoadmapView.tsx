@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CURRICULUM_OUTLINES,
   getUnitsForLevel,
-  LESSON_OUTLINES,
   LEVEL_ACTUAL_STATS,
   LEVEL_BENCHMARKS,
   LEVEL_CURRICULUM_GUIDES,
   LEVEL_METAS,
-  loadUnitVocabSetsByLevel,
   PLACEMENT_TESTS,
 } from '../../content/index';
 import { isLessonUnlocked, isLevelUnlockedForViewer } from '../../domain/progress';
@@ -16,7 +15,6 @@ import {
   type LessonOutline,
   type LevelId,
   type PlacementTest,
-  type UnitVocabSet,
   type UserProgressState,
 } from '../../domain/types';
 import { ISLAND_THEMES } from '../island_themes';
@@ -31,7 +29,6 @@ interface RoadmapViewProps {
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
   onStartPlacement: (test: PlacementTest) => void;
-  onOpenVocabSet?: (setId: string) => void;
   onOpenKanaChart: () => void;
 }
 
@@ -49,7 +46,7 @@ const SKILL_TILE_META: Readonly<
 > = {
   kana: { glyph: 'あ', label: 'Kana', toneClass: 'tone-indigo' },
   vocab: { glyph: '語', label: 'Từ vựng', toneClass: 'tone-indigo' },
-  kanji: { glyph: '漢', label: 'Chữ Hán', toneClass: 'tone-coral' },
+  kanji: { glyph: '漢', label: 'Từ & Chữ Hán', toneClass: 'tone-coral' },
   grammar: { glyph: '文', label: 'Ngữ pháp', toneClass: 'tone-emerald' },
   reading: { glyph: '読', label: 'Đọc hiểu', toneClass: 'tone-amber' },
   listening: { glyph: '聴', label: 'Nghe hiểu', toneClass: 'tone-amber' },
@@ -90,7 +87,6 @@ export function RoadmapView({
   onSelectLevel,
   onOpenLesson,
   onStartPlacement,
-  onOpenVocabSet,
   onOpenKanaChart,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
@@ -116,24 +112,10 @@ export function RoadmapView({
     return { kanji, vocab, grammar };
   }, [selectedLevel]);
 
-  const [levelVocabSets, setLevelVocabSets] = useState<readonly UnitVocabSet[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadUnitVocabSetsByLevel(selectedLevel).then((sets) => {
-      if (!cancelled) {
-        setLevelVocabSets(sets);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedLevel]);
-
   const units = useMemo(() => getUnitsForLevel(selectedLevel), [selectedLevel]);
   const lessons = useMemo(
     () =>
-      LESSON_OUTLINES.filter((l) => l.level === selectedLevel).sort(
+      CURRICULUM_OUTLINES.filter((l) => l.level === selectedLevel).sort(
         (a, b) => a.order - b.order
       ),
     [selectedLevel]
@@ -149,14 +131,12 @@ export function RoadmapView({
   const [openUnitIds, setOpenUnitIds] = useState<Record<string, boolean>>(() =>
     currentFocusUnitId ? { [currentFocusUnitId]: true } : {}
   );
-  const [openUnitSetsId, setOpenUnitSetsId] = useState<Record<string, boolean>>({});
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
 
   useEffect(() => {
     const targetUnit = findCurrentUnitIdForVolume(lessons, progress);
     setSpecsOpen(false);
     setOpenUnitIds(targetUnit ? { [targetUnit]: true } : {});
-    setOpenUnitSetsId({});
     setExpandedLessonId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLevel]);
@@ -190,6 +170,15 @@ export function RoadmapView({
     activeUnitGroups.length > 0 &&
     activeUnitGroups.every(({ unit }) => Boolean(openUnitIds[unit.id]));
 
+  const currentNextId = useMemo(() => {
+    const cand = lessons.find(
+      (item) =>
+        (progress.lessonStars[item.id]?.stars ?? 0) === 0 &&
+        isLessonUnlocked(item, lessons, progress, { adminUnlockAll })
+    );
+    return cand?.id ?? null;
+  }, [lessons, progress, adminUnlockAll]);
+
   function handleToggleUnit(unitId: string) {
     setOpenUnitIds((prev) => ({
       ...prev,
@@ -215,14 +204,8 @@ export function RoadmapView({
     const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
     const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
     const skill = SKILL_TILE_META[lesson.kind];
-    const isCurrentNext =
-      unlocked &&
-      stars === 0 &&
-      lessons.find(
-        (cand) =>
-          (progress.lessonStars[cand.id]?.stars ?? 0) === 0 &&
-          isLessonUnlocked(cand, lessons, progress, { adminUnlockAll })
-      )?.id === lesson.id;
+    const isCurrentNext = unlocked && stars === 0 && currentNextId === lesson.id;
+    const kindLabel = lesson.isUnitVocabSet ? 'HỌC PHẦN BẮT BUỘC' : skill.label.toUpperCase();
 
     return (
       <article
@@ -236,7 +219,7 @@ export function RoadmapView({
             </span>
             <div>
               <span className="kicker">
-                BÀI {String(globalIdx).padStart(2, '0')} · {skill.label.toUpperCase()}
+                MỤC {String(globalIdx).padStart(2, '0')} · {kindLabel}
               </span>
               <h4 className="adventure-tile-title">{lesson.title}</h4>
             </div>
@@ -260,7 +243,8 @@ export function RoadmapView({
         <div className="adventure-tile-footer">
           <span className="mono-folio text-xs text-muted">
             +{lesson.xpReward} XP
-            {lesson.cardCount > 0 ? ` · ${lesson.cardCount} thẻ` : ''}
+            {lesson.cardCount > 0 ? ` · ${lesson.cardCount} từ` : ''}
+            {lesson.isUnitVocabSet ? ' · Thi 10 câu' : ''}
           </span>
 
           {unlocked ? (
@@ -281,7 +265,7 @@ export function RoadmapView({
               </button>
             </div>
           ) : (
-            <span className="text-xs text-muted">Hoàn tất bài trước để mở</span>
+            <span className="text-xs text-muted">Đóng ấn mục đứng trước để mở</span>
           )}
         </div>
       </article>
@@ -332,7 +316,8 @@ export function RoadmapView({
               <p className="text-muted prose-measure text-sm">{lesson.summary}</p>
               <span className="mono-folio text-muted text-xs">
                 +{lesson.xpReward} XP
-                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} thẻ` : ''}
+                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} từ` : ''}
+                {lesson.isUnitVocabSet ? ' · Khảo thí 10 câu' : ''}
               </span>
             </div>
 
@@ -343,7 +328,7 @@ export function RoadmapView({
                   className="btn btn-primary btn-sm"
                   onClick={() => onOpenLesson(lesson, 'learn')}
                 >
-                  Vào bài học →
+                  Vào học phần →
                 </button>
                 <button
                   type="button"
@@ -355,7 +340,7 @@ export function RoadmapView({
               </div>
             ) : (
               <div className="text-muted text-xs">
-                Đạt tối thiểu ấn 可 ở bài đứng trước hoặc thi vượt cấp ở trên để mở khóa.
+                Cần hoàn thành và đóng ấn tối thiểu bậc 可 (≥80%) ở mục đứng trước trong Chặng để mở khóa.
               </div>
             )}
           </div>
@@ -399,7 +384,7 @@ export function RoadmapView({
             <div className="roadmap-hero-overlay">
               <div className="stack-xs">
                 <span className={`island-badge-floating ${islandMeta.toneClass}`}>
-                  {islandMeta.islandBadge} · ĐÃ ĐÓNG ẤN {stampedInVolume}/{lessons.length} CHƯƠNG ({volumePercent}%)
+                  {islandMeta.islandBadge} · ĐÃ ĐÓNG ẤN {stampedInVolume}/{lessons.length} HỌC PHẦN ({volumePercent}%)
                 </span>
                 <h1 className="island-cockpit-title">
                   {islandMeta.islandTitle} · {levelMeta.title}
@@ -475,7 +460,7 @@ export function RoadmapView({
                   className="pill-ghost-btn text-xs"
                   onClick={onToggleAdminPreview}
                 >
-                  {adminUnlockAll ? 'Admin: Mở 100 bài' : 'Admin: Khóa như học viên'}
+                  {adminUnlockAll ? 'Admin: Mở toàn bộ' : 'Admin: Khóa như học viên'}
                 </button>
               )}
             </div>
@@ -508,7 +493,7 @@ export function RoadmapView({
             </div>
           </div>
 
-          {/* Tucked JLPT Benchmark & Curriculum Strategy Drawer (Only shown when requested!) */}
+          {/* Tucked JLPT Benchmark & Curriculum Strategy Drawer */}
           {specsOpen && (
             <div className="roadmap-specs-drawer stack-md">
               <div className="exam-score-grid">
@@ -556,19 +541,21 @@ export function RoadmapView({
         </div>
       </section>
 
-      {/* Adventure Region Units (Chặng 1 .. 6) */}
-      <section className="unit-accordion-stack" aria-label={`Các chặng trên ${islandMeta.islandTitle}`}>
-        {activeUnitGroups.map(({ unit, unitLessons }) => {
+      {/* Adventure Region Units (Chặng 1 .. 6) with Strict Mandatory Unit Gate */}
+      <section className="unit-accordion-stack" aria-label={`Các chặng bắt buộc trên ${islandMeta.islandTitle}`}>
+        {activeUnitGroups.map(({ unit, unitLessons }, uIdx) => {
           const unitStamped = unitLessons.filter(
             (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
           ).length;
           const unitPercent =
             unitLessons.length > 0 ? Math.round((unitStamped / unitLessons.length) * 100) : 0;
           const isUnitComplete = unitStamped === unitLessons.length;
+          const firstInUnitUnlocked =
+            unitLessons.length > 0 &&
+            isLessonUnlocked(unitLessons[0], lessons, progress, { adminUnlockAll });
           const isCurrentFocus = unit.id === currentFocusUnitId && !isUnitComplete;
           const isUnitOpen = Boolean(openUnitIds[unit.id]);
-          const setsForUnit = levelVocabSets.filter((s) => s.unitId === unit.id);
-          const setsExpanded = Boolean(openUnitSetsId[unit.id]);
+          const totalUnitWords = unitLessons.reduce((acc, item) => acc + item.cardCount, 0);
           const stateClass = isUnitComplete
             ? 'unit-done'
             : isCurrentFocus
@@ -588,15 +575,27 @@ export function RoadmapView({
                   onClick={() => handleToggleUnit(unit.id)}
                 >
                   <div className="unit-accordion-heading">
-                    <span className={`stat-pill ${isUnitComplete ? 'tone-emerald' : isCurrentFocus ? 'tone-coral' : 'tone-indigo'}`}>
-                      CHẶNG {unit.unitNumber}
+                    <span
+                      className={`stat-pill ${
+                        isUnitComplete
+                          ? 'tone-emerald'
+                          : firstInUnitUnlocked
+                            ? 'tone-coral'
+                            : 'tone-indigo'
+                      }`}
+                    >
+                      {!firstInUnitUnlocked && <IconLock size={11} />}
+                      <span>CHẶNG {unit.unitNumber}</span>
                     </span>
                     <span className="unit-accordion-title">{unit.title}</span>
                   </div>
 
                   <div className="unit-accordion-right">
-                    <span className="mono-folio text-xs font-semibold">
-                      {unitStamped}/{unitLessons.length} bài ({unitPercent}%)
+                    <span className="mono-folio text-xs text-muted">
+                      {totalUnitWords > 0 ? `${totalUnitWords} từ · ` : ''}
+                      <strong>
+                        {unitStamped}/{unitLessons.length} học phần ({unitPercent}%)
+                      </strong>
                     </span>
                     <span className="unit-toggle-label">{isUnitOpen ? '▴' : '▾'}</span>
                   </div>
@@ -604,6 +603,14 @@ export function RoadmapView({
 
                 {isUnitOpen && (
                   <div className="unit-accordion-panel stack-md">
+                    {!firstInUnitUnlocked && uIdx > 0 && (
+                      <div className="ruled-callout text-xs">
+                        <strong>Chặng {unit.unitNumber} đang khóa:</strong> Bạn cần hoàn thành và đóng
+                        ấn đủ <strong>100% học phần của Chặng {unit.unitNumber - 1}</strong> (bao gồm
+                        cả các học phần Từ vựng, Chữ Hán, Ngữ pháp và Đọc/Nghe) để mở khóa Chặng này.
+                      </div>
+                    )}
+
                     {layoutMode === 'tiles' ? (
                       <div className="adventure-tiles-grid">
                         {unitLessons.map((lesson) => renderSteppingTile(lesson))}
@@ -611,59 +618,6 @@ export function RoadmapView({
                     ) : (
                       <div className="toc-compact-list">
                         {unitLessons.map((lesson) => renderCompactLessonRow(lesson))}
-                      </div>
-                    )}
-
-                    {setsForUnit.length > 0 && (
-                      <div className="unit-sets-compact-box stack-sm">
-                        <div className="row-between">
-                          <span className="text-xs font-semibold">
-                            Kho từ mở rộng Chặng {unit.unitNumber}: {setsForUnit.length} bộ từ (
-                            {setsForUnit.reduce((acc, s) => acc + s.cards.length, 0)} mục từ)
-                          </span>
-                          <button
-                            type="button"
-                            className="pill-ghost-btn text-xs"
-                            onClick={() =>
-                              setOpenUnitSetsId((prev) => ({
-                                ...prev,
-                                [unit.id]: !prev[unit.id],
-                              }))
-                            }
-                          >
-                            {setsExpanded
-                              ? 'Thu gọn bộ từ ▴'
-                              : `Xem ${setsForUnit.length} bộ từ mở rộng ▾`}
-                          </button>
-                        </div>
-
-                        {setsExpanded && (
-                          <div className="unit-sets-grid">
-                            {setsForUnit.map((vset) => {
-                              const savedCount = vset.cards.filter((c) =>
-                                Boolean(progress.srsDeck[c.id])
-                              ).length;
-                              return (
-                                <button
-                                  key={vset.id}
-                                  type="button"
-                                  className="unit-set-card"
-                                  onClick={() => onOpenVocabSet?.(vset.id)}
-                                >
-                                  <strong className="text-sm">{vset.titleVi}</strong>
-                                  <div className="row-between pt-xs">
-                                    <span className="mono-folio text-xs text-muted">
-                                      Đã kẹp SRS: {savedCount}/{vset.cards.length}
-                                    </span>
-                                    <span className="text-xs text-accent-highlight font-semibold">
-                                      Luyện bộ từ →
-                                    </span>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>

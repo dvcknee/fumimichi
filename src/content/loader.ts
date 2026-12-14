@@ -11,6 +11,7 @@ import {
   type StudyCard,
   type UnitVocabSet,
 } from '../domain/types';
+import { buildUnitVocabSetQuiz } from '../domain/unit_set_quiz';
 import { getLessonOutlineById, LEVEL_METAS, PLACEMENT_TESTS } from './manifest';
 import type { ThematicVocabPack } from './thematic_vocab';
 
@@ -199,6 +200,23 @@ export function loadVolumeLessons(level: LevelId): Promise<Lesson[]> {
 export async function loadLessonById(lessonId: string): Promise<Lesson | null> {
   const outline = getLessonOutlineById(lessonId);
   if (!outline) return null;
+  if (outline.isUnitVocabSet) {
+    const sets = await loadUnitVocabSetsByLevel(outline.level);
+    const vset = sets.find((s) => s.id === lessonId);
+    if (!vset) return null;
+    return {
+      id: vset.id,
+      level: vset.level,
+      order: outline.order,
+      unitId: vset.unitId,
+      kind: outline.kind,
+      title: outline.title,
+      summary: vset.summaryVi,
+      xpReward: outline.xpReward,
+      cards: [...vset.cards],
+      quiz: buildUnitVocabSetQuiz(vset),
+    };
+  }
   const lessons = await loadVolumeLessons(outline.level);
   return lessons.find((item) => item.id === lessonId) ?? null;
 }
@@ -428,7 +446,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v6.0.3';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v6.1';
     const cache = await window.caches.open(targetCacheName);
 
     const urlsToWarm = new Set<string>([

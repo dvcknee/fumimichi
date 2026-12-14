@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  LESSON_OUTLINES,
+  CURRICULUM_OUTLINES,
   LEVEL_METAS,
   loadAllStudyCardsWithMeta,
   loadCourseDictionary,
@@ -132,8 +132,8 @@ export function NotebookView({
   }, []);
 
   const lessonsByLevel = useMemo(() => {
-    const map = new Map<LevelId, typeof LESSON_OUTLINES>();
-    for (const outline of LESSON_OUTLINES) {
+    const map = new Map<LevelId, typeof CURRICULUM_OUTLINES>();
+    for (const outline of CURRICULUM_OUTLINES) {
       const prev = map.get(outline.level) ?? [];
       map.set(outline.level, [...prev, outline]);
     }
@@ -141,8 +141,9 @@ export function NotebookView({
   }, []);
 
   function checkChapterUnlocked(lessonId: string): boolean {
-    if (lessonId.startsWith('topic:') || lessonId.startsWith('set:')) return true;
-    const outline = LESSON_OUTLINES.find((l) => l.id === lessonId);
+    if (lessonId.startsWith('topic:')) return true;
+    const normalizedId = lessonId.startsWith('set:') ? lessonId.slice('set:'.length) : lessonId;
+    const outline = CURRICULUM_OUTLINES.find((l) => l.id === normalizedId);
     if (!outline) return false;
     const list = lessonsByLevel.get(outline.level) ?? [];
     return isLessonUnlocked(outline, list, progress, { adminUnlockAll });
@@ -257,7 +258,7 @@ export function NotebookView({
   const lessonNotesList = Object.entries(progress.notes)
     .filter(([key, val]) => key !== 'general' && val.text.trim().length > 0)
     .map(([key, val]) => {
-      const lesson = LESSON_OUTLINES.find((l) => l.id === key);
+      const lesson = CURRICULUM_OUTLINES.find((l) => l.id === key);
       return {
         key,
         lessonId: lesson?.id ?? null,
@@ -369,7 +370,7 @@ export function NotebookView({
   }, [progress.srsDeck, cardLookup, deckSearch, deckBoxFilter]);
 
   const analytics = useMemo(
-    () => computeStudyAnalytics(progress, LESSON_OUTLINES),
+    () => computeStudyAnalytics(progress, CURRICULUM_OUTLINES),
     [progress]
   );
 

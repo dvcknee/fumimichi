@@ -250,7 +250,7 @@ export function sanitizeProgressPayload(
   const deletedEntries = Object.entries((obj.deletedCardIds as Record<string, unknown> | undefined) ?? {});
 
   if (
-    starEntries.length > 500 ||
+    starEntries.length > 1000 ||
     srsEntries.length > 2000 ||
     obj.customCards.length > 1000 ||
     noteEntries.length > 200 ||

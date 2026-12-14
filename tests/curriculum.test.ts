@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CURRICULUM_OUTLINES,
   getUnitsForLevel,
   LESSON_OUTLINES,
   LEVEL_ACTUAL_STATS,
@@ -13,9 +14,11 @@ import {
   loadCourseDictionary,
   loadCourseGrammarIndex,
   loadCourseKanjiIndex,
+  loadLessonById,
   loadMockExamBankByLevel,
   loadThematicVocabPacks,
   SYLLABUS_UNITS,
+  UNIT_SET_OUTLINES,
 } from '../src/content/index';
 import { formatAppRoute, parseAppRoute } from '../src/domain/router';
 import { parseSafeRubyMarkup } from '../src/domain/ruby';
@@ -323,6 +326,39 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
       const fp = path.join(publicDir, 'fonts', f);
       expect(fs.existsSync(fp)).toBe(true);
       expect(fs.statSync(fp).size).toBeGreaterThan(1000);
+    }
+  });
+
+  it('verifies 1-to-1 parity across all 305 mandatory UnitVocabSet outlines (405 total curriculum modules) and 10-question Seal Quizzes', async () => {
+    const allSets = await loadAllUnitVocabSets();
+    expect(allSets).toHaveLength(305);
+    expect(UNIT_SET_OUTLINES).toHaveLength(allSets.length);
+    expect(CURRICULUM_OUTLINES).toHaveLength(LESSON_OUTLINES.length + UNIT_SET_OUTLINES.length);
+
+    for (let i = 0; i < allSets.length; i++) {
+      const raw = allSets[i];
+      const outline = UNIT_SET_OUTLINES[i];
+      expect(outline.id).toBe(raw.id);
+      expect(outline.level).toBe(raw.level);
+      expect(outline.unitId).toBe(raw.unitId);
+      expect(outline.cardCount).toBe(raw.cards.length);
+    }
+
+    const sampleIds = (['kana', 'n5', 'n4', 'n3', 'n2', 'n1'] as const).map(
+      (lvl) => UNIT_SET_OUTLINES.find((s) => s.level === lvl)!.id
+    );
+    for (const setId of sampleIds) {
+      const loaded = await loadLessonById(setId);
+      expect(loaded).not.toBeNull();
+      expect(loaded!.cards!.length).toBeGreaterThanOrEqual(15);
+      expect(loaded!.quiz).toHaveLength(10);
+      expect(loaded!.quiz.filter((q) => Boolean(q.clozeAnswer)).length).toBeGreaterThanOrEqual(2);
+      for (const q of loaded!.quiz) {
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options).size).toBe(4);
+        expect(q.correctIndex).toBeGreaterThanOrEqual(0);
+        expect(q.correctIndex).toBeLessThan(4);
+      }
     }
   });
 });

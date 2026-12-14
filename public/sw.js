@@ -1,4 +1,4 @@
-const SHELL_CACHE_NAME = 'fumimichi-shell-v7.0';
+const SHELL_CACHE_NAME = 'fumimichi-shell-v7.1';
 const MEDIA_CACHE_NAME = 'fumimichi-media-v1';
 
 const CORE_SHELL_URLS = [
@@ -124,6 +124,11 @@ self.addEventListener('fetch', (event) => {
 
   // Never cache cross-origin API or dynamic /api/* auth & sync routes
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Protected exam audio requires live session validation at the Worker edge
+  if (url.origin === self.location.origin && url.pathname.startsWith('/audio/exams/')) {
     return;
   }
 

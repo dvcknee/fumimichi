@@ -289,17 +289,35 @@ async function fetchShardedUnitSetsRaw(unitId: string): Promise<readonly UnitVoc
     case 'n2-u6':
       return (await import('./lexicon/units/n2_u6')).UNIT_SETS;
     case 'n1-u1':
-      return (await import('./lexicon/units/n1_u1')).UNIT_SETS;
+      return Promise.all([
+        import('./lexicon/units/n1_u1_a'),
+        import('./lexicon/units/n1_u1_b'),
+      ]).then(([a, b]) => [...a.UNIT_SETS, ...b.UNIT_SETS]);
     case 'n1-u2':
-      return (await import('./lexicon/units/n1_u2')).UNIT_SETS;
+      return Promise.all([
+        import('./lexicon/units/n1_u2_a'),
+        import('./lexicon/units/n1_u2_b'),
+      ]).then(([a, b]) => [...a.UNIT_SETS, ...b.UNIT_SETS]);
     case 'n1-u3':
-      return (await import('./lexicon/units/n1_u3')).UNIT_SETS;
+      return Promise.all([
+        import('./lexicon/units/n1_u3_a'),
+        import('./lexicon/units/n1_u3_b'),
+      ]).then(([a, b]) => [...a.UNIT_SETS, ...b.UNIT_SETS]);
     case 'n1-u4':
-      return (await import('./lexicon/units/n1_u4')).UNIT_SETS;
+      return Promise.all([
+        import('./lexicon/units/n1_u4_a'),
+        import('./lexicon/units/n1_u4_b'),
+      ]).then(([a, b]) => [...a.UNIT_SETS, ...b.UNIT_SETS]);
     case 'n1-u5':
-      return (await import('./lexicon/units/n1_u5')).UNIT_SETS;
+      return Promise.all([
+        import('./lexicon/units/n1_u5_a'),
+        import('./lexicon/units/n1_u5_b'),
+      ]).then(([a, b]) => [...a.UNIT_SETS, ...b.UNIT_SETS]);
     case 'n1-u6':
-      return (await import('./lexicon/units/n1_u6')).UNIT_SETS;
+      return Promise.all([
+        import('./lexicon/units/n1_u6_a'),
+        import('./lexicon/units/n1_u6_b'),
+      ]).then(([a, b]) => [...a.UNIT_SETS, ...b.UNIT_SETS]);
     default:
       return null;
   }
@@ -706,7 +724,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetShellCache =
-      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v7.0';
+      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v7.1';
     const [shellCache, mediaCache] = await Promise.all([
       window.caches.open(targetShellCache),
       window.caches.open('fumimichi-media-v1'),

@@ -40,6 +40,9 @@ function loadStrokeShard(shardId: KanjiStrokeShardId): Promise<StrokeDict> {
     case '1b':
       pending = import('./strokes/n1_extra_b').then((m) => m.N1_EXTRA_B_KANJI_STROKES);
       break;
+    case '1c':
+      pending = import('./strokes/n1_extra_c').then((m) => m.N1_EXTRA_C_KANJI_STROKES);
+      break;
   }
 
   shardCache.set(shardId, pending);
@@ -67,7 +70,8 @@ export function loadAllKanjiStrokes(): Promise<StrokeDict> {
       loadStrokeShard('2'),
       loadStrokeShard('1a'),
       loadStrokeShard('1b'),
-    ]).then(([base, n5, n4, n3, n2, n1a, n1b]) => ({
+      loadStrokeShard('1c'),
+    ]).then(([base, n5, n4, n3, n2, n1a, n1b, n1c]) => ({
       ...base,
       ...n5,
       ...n4,
@@ -75,6 +79,7 @@ export function loadAllKanjiStrokes(): Promise<StrokeDict> {
       ...n2,
       ...n1a,
       ...n1b,
+      ...n1c,
     }));
   }
   return allStrokesPromise;

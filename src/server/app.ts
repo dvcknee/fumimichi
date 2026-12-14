@@ -18,6 +18,8 @@ import {
   LEVEL_ORDER,
   type ExamReviewKeyEntry,
   type LevelId,
+  type MockExamLevelId,
+  type MockExamMode,
   type MockExamPaper,
   type MockExamRecord,
   type UserProgressState,
@@ -157,6 +159,8 @@ const EXAM_ATTEMPT_TTL_MS = 3 * 60 * 60 * 1000;
 
 interface ExamAttemptRow {
   id: string;
+  level: string;
+  mode: string;
   paper_json: string;
   result_json: string | null;
   expires_at: string;
@@ -229,6 +233,83 @@ function assertSafeJsonNestingDepth(rawText: string, maxDepth: number): void {
 
 function normalizeSecretInput(raw: string): string {
   return raw.normalize('NFKC');
+}
+
+export async function isAuthorizedSessionRequest(
+  db: SqlDatabase,
+  request: Request,
+  nowIso: string
+): Promise<boolean> {
+  const cookieHeader = request.headers.get('cookie') ?? '';
+  if (!cookieHeader) return false;
+  let rawToken: string | undefined;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const name = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (name === SESSION_COOKIE_HTTPS_HOST && val) {
+      rawToken = decodeURIComponent(val);
+      break;
+    }
+    if (name === SESSION_COOKIE_HTTP && val && !rawToken) {
+      rawToken = decodeURIComponent(val);
+    }
+  }
+  if (!rawToken || rawToken.length > 128) return false;
+  const tokenHash = await sha256Hex(rawToken);
+  const row = await db.queryFirst<{ expires_at: string }>(
+    'SELECT expires_at FROM sessions WHERE token_hash = ?',
+    [tokenHash]
+  );
+  if (!row) return false;
+  return Date.parse(row.expires_at) > Date.parse(nowIso);
+}
+
+export async function cleanupExpiredD1State(db: SqlDatabase, nowIso: string): Promise<void> {
+  await db.execute('DELETE FROM sessions WHERE expires_at <= ?', [nowIso]);
+  await db.execute('DELETE FROM exam_attempts WHERE expires_at <= ?', [nowIso]);
+  await db.execute('DELETE FROM rate_limits WHERE reset_at <= ?', [nowIso]);
+}
+
+function applyServerMockExamRecordToProgress(
+  prev: UserProgressState,
+  level: MockExamLevelId,
+  mode: MockExamMode,
+  record: MockExamRecord,
+  nowIso: string
+): UserProgressState {
+  const prevRec = prev.mockExams?.[level];
+  const keepNew =
+    !prevRec ||
+    (record.passed && !prevRec.passed) ||
+    (record.passed === prevRec.passed && record.totalScore >= prevRec.totalScore);
+
+  const paperKey = `${level}:${mode}`;
+  const prevPaper = prev.mockExamPapers?.[paperKey];
+  const keepPaper =
+    !prevPaper ||
+    (record.passed && !prevPaper.passed) ||
+    (record.passed === prevPaper.passed && record.totalScore >= prevPaper.totalScore);
+
+  const todayYmd = nowIso.slice(0, 10);
+  const studyDays = prev.studyDays.includes(todayYmd)
+    ? prev.studyDays
+    : [...prev.studyDays, todayYmd].sort();
+
+  return {
+    ...prev,
+    mockExams: {
+      ...(prev.mockExams ?? {}),
+      [level]: keepNew ? record : prevRec,
+    },
+    mockExamPapers: {
+      ...(prev.mockExamPapers ?? {}),
+      [paperKey]: keepPaper ? record : prevPaper,
+    },
+    studyDays,
+    updatedAt: nowIso,
+  };
 }
 
 function readSessionCookie(c: Context): string | undefined {
@@ -1273,7 +1354,12 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
       for (let attempt = 0; attempt < 3; attempt++) {
         const current = await loadUserProgressWithRevision(c.env.DB, user.id, nowIso);
-        const merged = mergeProgressStates(sanitizedIncoming, current.progress, nowIso);
+        const guardedIncoming: UserProgressState = {
+          ...sanitizedIncoming,
+          mockExams: current.progress.mockExams,
+          mockExamPapers: current.progress.mockExamPapers,
+        };
+        const merged = mergeProgressStates(guardedIncoming, current.progress, nowIso);
         const summary = computeProgressCompactSummary(merged, CURRICULUM_OUTLINES);
         const payloadText = JSON.stringify(merged);
         const summaryText = JSON.stringify(summary);
@@ -1452,7 +1538,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
 
       const row = await c.env.DB.queryFirst<ExamAttemptRow>(
-        `SELECT id, paper_json, result_json, expires_at, submitted_at
+        `SELECT id, level, mode, paper_json, result_json, expires_at, submitted_at
          FROM exam_attempts
          WHERE id = ? AND user_id = ?`,
         [attemptId, user.id]
@@ -1467,7 +1553,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
           record: MockExamRecord;
           reviewKey: Record<string, ExamReviewKeyEntry>;
         };
-        return c.json(saved);
+        const currentProgress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+        return c.json({ ...saved, progress: currentProgress });
       }
 
       if (row.expires_at <= nowIso) {
@@ -1513,11 +1600,83 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
           [attemptId, user.id]
         );
         if (raceRow?.result_json) {
-          return c.json(JSON.parse(raceRow.result_json));
+          const currentProgress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+          return c.json({ ...JSON.parse(raceRow.result_json), progress: currentProgress });
         }
       }
 
-      return c.json(responsePayload);
+      const attemptLevel = isValidMockExamLevel(row.level) ? row.level : storedPaper.level;
+      const attemptMode = isValidMockExamMode(row.mode) ? row.mode : 'set_a';
+      let persistedProgress: UserProgressState | undefined;
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const current = await loadUserProgressWithRevision(c.env.DB, user.id, nowIso);
+        const nextProgress = applyServerMockExamRecordToProgress(
+          current.progress,
+          attemptLevel,
+          attemptMode,
+          record,
+          nowIso
+        );
+        const summary = computeProgressCompactSummary(nextProgress, CURRICULUM_OUTLINES);
+        const payloadText = JSON.stringify(nextProgress);
+        const summaryText = JSON.stringify(summary);
+
+        if (!current.existed) {
+          try {
+            await c.env.DB.execute(
+              `INSERT INTO user_progress (
+                 user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at, revision
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+              [
+                user.id,
+                payloadText,
+                summaryText,
+                summary.highestUnlockedLevel,
+                summary.totalXp,
+                summary.completedChapters,
+                nowIso,
+              ]
+            );
+            persistedProgress = nextProgress;
+            break;
+          } catch {
+            continue;
+          }
+        }
+
+        const progUpdated = await c.env.DB.queryFirst<{ revision: number }>(
+          `UPDATE user_progress
+           SET payload_json = ?,
+               summary_json = ?,
+               highest_level = ?,
+               total_xp = ?,
+               completed_chapters = ?,
+               updated_at = ?,
+               revision = revision + 1
+           WHERE user_id = ? AND revision = ?
+           RETURNING revision`,
+          [
+            payloadText,
+            summaryText,
+            summary.highestUnlockedLevel,
+            summary.totalXp,
+            summary.completedChapters,
+            nowIso,
+            user.id,
+            current.revision,
+          ]
+        );
+        if (progUpdated) {
+          persistedProgress = nextProgress;
+          break;
+        }
+      }
+
+      return c.json({
+        ...responsePayload,
+        progress: persistedProgress ?? (await loadOrInitUserProgress(c.env.DB, user.id, nowIso)),
+      });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu nộp bài vượt quá giới hạn cho phép.' }, 413);

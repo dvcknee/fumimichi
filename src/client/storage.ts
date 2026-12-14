@@ -378,6 +378,7 @@ export async function apiGradeExamAttempt(
   evaluation: MockExamEvaluation;
   record: MockExamRecord;
   reviewKey: Record<string, ExamReviewKeyEntry>;
+  progress?: UserProgressState;
 }> {
   const res = await fetch('/api/exams/grade', {
     method: 'POST',
@@ -389,6 +390,7 @@ export async function apiGradeExamAttempt(
     evaluation?: MockExamEvaluation;
     record?: MockExamRecord;
     reviewKey?: Record<string, ExamReviewKeyEntry>;
+    progress?: UserProgressState;
     error?: string;
   };
   if (!res.ok || !data.evaluation || !data.record || !data.reviewKey) {
@@ -398,6 +400,7 @@ export async function apiGradeExamAttempt(
     evaluation: data.evaluation,
     record: data.record,
     reviewKey: data.reviewKey,
+    progress: data.progress,
   };
 }
 

@@ -554,8 +554,31 @@ export function App() {
   function handleCompleteMockExam(
     level: MockExamLevelId,
     record: MockExamRecord,
-    mode?: MockExamMode
+    mode?: MockExamMode,
+    serverProgress?: UserProgressState
   ) {
+    if (serverProgress) {
+      setProgress((prev) => {
+        const next: UserProgressState = {
+          ...prev,
+          mockExams: serverProgress.mockExams,
+          mockExamPapers: serverProgress.mockExamPapers,
+          studyDays: recordStudyToday(prev.studyDays),
+          updatedAt: serverProgress.updatedAt,
+        };
+        const currentUser = activeUserRef.current;
+        if (currentUser) {
+          saveUserProgressCache(currentUser.id, next);
+          if (syncTimerRef.current === null) {
+            setUserSyncDirty(currentUser.id, false);
+            setSyncStatus('Đã đồng bộ đám mây');
+          }
+        }
+        return next;
+      });
+      return;
+    }
+
     const nowIso = new Date().toISOString();
     commitProgress((prev) => {
       const prevRec = prev.mockExams?.[level];

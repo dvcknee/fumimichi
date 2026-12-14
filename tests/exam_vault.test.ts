@@ -6,9 +6,12 @@ import type {
   MockExamBankMeta,
   MockExamPaper,
   MockExamRecord,
+  UserProgressState,
 } from '../src/domain/types';
-import { createApiApp } from '../src/server/app';
+import { cleanupExpiredD1State, createApiApp } from '../src/server/app';
+import type { SqlParam } from '../src/server/db';
 import { createNodeSqliteDatabase } from '../src/server/node_sqlite';
+import { handleWorkerFetch, type WorkerEnv } from '../src/server/worker';
 
 function extractSessionCookie(res: Response): string {
   const raw = res.headers.get('set-cookie') ?? '';
@@ -225,5 +228,166 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
       expect(res.status).toBe(200);
     }
     expect(gotRateLimited).toBe(true);
+  });
+
+  it('persists exam records server-side, blocks forged mockExams via /api/progress/sync, gates /audio/exams/*, and cleans expired D1 rows (v7.1)', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+    const cookie = await registerUser(app, db, 'vault-auth@example.com', 'Hoc Vien Secure');
+
+    // 1. Start and grade an N5 mock exam
+    const startRes = await app.request(
+      'http://localhost/api/exams/start',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ level: 'n5', mode: 'set_a' }),
+      },
+      { DB: db }
+    );
+    const startBody = (await startRes.json()) as { attemptId: string; paper: ClientMockExamPaper };
+    const answers: Record<string, number> = {};
+    for (const q of startBody.paper.questions) {
+      answers[q.id] = 0;
+    }
+
+    const gradeRes = await app.request(
+      'http://localhost/api/exams/grade',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ attemptId: startBody.attemptId, answers }),
+      },
+      { DB: db }
+    );
+    expect(gradeRes.status).toBe(200);
+    const gradeBody = (await gradeRes.json()) as {
+      record: MockExamRecord;
+      progress: UserProgressState;
+    };
+    expect(gradeBody.progress.mockExams?.n5?.completedAt).toBe(gradeBody.record.completedAt);
+    expect(gradeBody.progress.mockExamPapers?.['n5:set_a']?.completedAt).toBe(gradeBody.record.completedAt);
+
+    // 2. Client tries to forge N1 180/180 via /api/progress/sync -> server ignores forged mockExams
+    const forgedState: UserProgressState = {
+      ...gradeBody.progress,
+      mockExams: {
+        ...(gradeBody.progress.mockExams ?? {}),
+        n1: {
+          vocabScore: 60,
+          grammarReadingScore: 60,
+          listeningScore: 60,
+          totalScore: 180,
+          passed: true,
+          completedAt: '2026-12-14T10:00:00.000Z',
+        },
+      },
+      mockExamPapers: {
+        ...(gradeBody.progress.mockExamPapers ?? {}),
+        'n1:set_a': {
+          vocabScore: 60,
+          grammarReadingScore: 60,
+          listeningScore: 60,
+          totalScore: 180,
+          passed: true,
+          completedAt: '2026-12-14T10:00:00.000Z',
+        },
+      },
+      updatedAt: '2099-01-01T00:00:00.000Z',
+    };
+
+    const syncRes = await app.request(
+      'http://localhost/api/progress/sync',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ progress: forgedState }),
+      },
+      { DB: db }
+    );
+    expect(syncRes.status).toBe(200);
+    const syncBody = (await syncRes.json()) as { progress: UserProgressState };
+    expect(syncBody.progress.mockExams?.n1).toBeUndefined();
+    expect(syncBody.progress.mockExamPapers?.['n1:set_a']).toBeUndefined();
+    expect(syncBody.progress.mockExams?.n5?.totalScore).toBe(gradeBody.record.totalScore);
+
+    // 3. Worker edge gates /audio/exams/* behind live session and splits HTML vs non-HTML CSP
+    const mockEnv: WorkerEnv = {
+      DB: {
+        prepare: (query: string) => ({
+          bind: (...params: unknown[]) => ({
+            first: <T>() => db.queryFirst<T>(query, params as SqlParam[]),
+            all: async <T>() => ({ results: await db.queryAll<T>(query, params as SqlParam[]) }),
+            run: async () => {
+              await db.execute(query, params as SqlParam[]);
+              return { success: true };
+            },
+          }),
+        }),
+      },
+      ASSETS: {
+        fetch: async (req: Request) => {
+          const pathName = new URL(req.url).pathname;
+          if (pathName.endsWith('.mp3')) {
+            return new Response(new Uint8Array([1, 2, 3]), {
+              status: 200,
+              headers: { 'Content-Type': 'audio/mpeg' },
+            });
+          }
+          return new Response('<html></html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          });
+        },
+      },
+    };
+    const fakeCtx = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as Parameters<
+      typeof handleWorkerFetch
+    >[2];
+
+    const unauthAudioRes = await handleWorkerFetch(
+      new Request('https://fumimichi.example/audio/exams/me-n5-l1-0.mp3'),
+      mockEnv,
+      fakeCtx
+    );
+    expect(unauthAudioRes.status).toBe(401);
+
+    const authAudioRes = await handleWorkerFetch(
+      new Request('https://fumimichi.example/audio/exams/me-n5-l1-0.mp3', {
+        headers: { Cookie: cookie },
+      }),
+      mockEnv,
+      fakeCtx
+    );
+    expect(authAudioRes.status).toBe(200);
+    expect(authAudioRes.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(authAudioRes.headers.get('Content-Security-Policy')).toBeNull();
+
+    const htmlRes = await handleWorkerFetch(
+      new Request('https://fumimichi.example/'),
+      mockEnv,
+      fakeCtx
+    );
+    expect(htmlRes.status).toBe(200);
+    expect(htmlRes.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+
+    // 4. Nightly D1 cleanup removes expired rows while keeping fresh rows
+    await db.execute(
+      `INSERT INTO exam_attempts (id, user_id, level, mode, paper_json, result_json, created_at, expires_at, submitted_at)
+       VALUES ('expired-att', (SELECT id FROM users LIMIT 1), 'n5', 'set_a', '{}', NULL, '2020-01-01T00:00:00.000Z', '2020-01-01T01:00:00.000Z', NULL)`
+    );
+    await db.execute(
+      `INSERT INTO rate_limits (bucket_key, hit_count, reset_at) VALUES ('expired-rl', 1, '2020-01-01T00:00:00.000Z')`
+    );
+    await cleanupExpiredD1State(db, new Date().toISOString());
+    const expiredAtt = await db.queryFirst<{ id: string }>(
+      "SELECT id FROM exam_attempts WHERE id = 'expired-att'"
+    );
+    const activeAtt = await db.queryFirst<{ id: string }>(
+      'SELECT id FROM exam_attempts WHERE id = ?',
+      [startBody.attemptId]
+    );
+    expect(expiredAtt).toBeNull();
+    expect(activeAtt?.id).toBe(startBody.attemptId);
   });
 });

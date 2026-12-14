@@ -35,7 +35,8 @@ interface MockExamViewProps {
   onCompleteMockExam: (
     level: MockExamLevelId,
     record: MockExamRecord,
-    mode?: MockExamMode
+    mode?: MockExamMode,
+    serverProgress?: UserProgressState
   ) => void;
   onAddCustomCards?: (cards: CustomSrsCard[]) => void;
   onRunningStateChange?: (running: boolean) => void;
@@ -167,16 +168,18 @@ export function MockExamView({
     setConfirmExitOpen(false);
 
     try {
-      const { evaluation: evalRes, record, reviewKey: keyMap } = await apiGradeExamAttempt(
-        activeAttemptId,
-        answers
-      );
+      const {
+        evaluation: evalRes,
+        record,
+        reviewKey: keyMap,
+        progress: serverProgress,
+      } = await apiGradeExamAttempt(activeAttemptId, answers);
       setReviewFilter('all');
       setAudioFallbackOpen(false);
       setEvaluation(evalRes);
       setReviewKey(keyMap);
       setStage('result');
-      onCompleteMockExam(activePaper.level, record, examMode);
+      onCompleteMockExam(activePaper.level, record, examMode, serverProgress);
     } catch (err) {
       setActionError(
         err instanceof Error

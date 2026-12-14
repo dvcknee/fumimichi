@@ -14,7 +14,7 @@ import {
   recomputeLevelUnlocks,
 } from '../domain/progress';
 import { formatAppRoute, parseAppRoute, type AppRoute } from '../domain/router';
-import { createInitialSrsCard, getDueSrsCards, scheduleSrsReview, type SrsReviewGrade } from '../domain/srs';
+import { createInitialSrsCard, scheduleSrsReview, type SrsReviewGrade } from '../domain/srs';
 import type {
   CustomSrsCard,
   DojoKataRecord,
@@ -606,8 +606,6 @@ export function App() {
     (route.view === 'lesson' && resolvedLesson !== null && !isLockedLessonDirectUrl) ||
     (route.view === 'placement' && resolvedPlacement !== null);
 
-  const dueCount = getDueSrsCards(progress.srsDeck, new Date().toISOString()).length;
-
   const isRoadmapActive = route.view === 'roadmap' || inPlayer;
   const isReviewHubActive =
     route.view === 'review' ||
@@ -728,7 +726,7 @@ export function App() {
                 onClick={() => navigate({ view: 'review' })}
               >
                 <IconLayers size={15} />
-                <span>Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}</span>
+                <span>Ôn tập</span>
               </button>
               <button
                 type="button"
@@ -1058,7 +1056,7 @@ export function App() {
             onClick={() => navigate({ view: 'review' })}
           >
             <IconLayers size={16} />
-            <span>Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}</span>
+            <span>Ôn tập</span>
           </button>
           <button
             type="button"

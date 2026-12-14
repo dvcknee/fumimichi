@@ -2,10 +2,13 @@ import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { CURRICULUM_OUTLINES } from '../content/manifest';
 import {
-  buildAdminDashboardReport,
+  buildAdminOverviewMetrics,
   computeProgressCompactSummary,
+  parseSafeCompactSummary,
+  toAdminReaderSummary,
   type AdminAuditLogEntry,
-  type AdminRawUserRow,
+  type AdminOverviewInputRow,
+  type AdminReaderSummary,
   type UserRole,
 } from '../domain/admin_stats';
 import { createEmptyProgress, mergeProgressStates } from '../domain/progress';
@@ -77,9 +80,22 @@ interface AdminJoinRow {
   role: string;
   created_at: string;
   summary_json: string | null;
-  legacy_payload_json: string | null;
   progress_updated_at: string | null;
   active_sessions: number;
+}
+
+interface AdminOverviewQueryRow {
+  email: string;
+  role: string;
+  created_at: string;
+  summary_json: string | null;
+  progress_updated_at: string | null;
+}
+
+interface AdminBackfillRow {
+  user_id: string;
+  summary_json: string | null;
+  payload_json: string | null;
 }
 
 interface ProgressRow {
@@ -116,7 +132,7 @@ const MAX_SESSIONS_PER_USER = 5;
 const MAX_JSON_NESTING_DEPTH = 24;
 
 const AUTH_BODY_MAX_BYTES = 64 * 1024;
-const SYNC_BODY_MAX_BYTES = 128 * 1024;
+const SYNC_BODY_MAX_BYTES = 512 * 1024;
 
 // Constant dummy credentials for anti-enumeration timing equalization when email is absent
 const DUMMY_SALT_HEX = '0123456789abcdef0123456789abcdef';
@@ -590,8 +606,18 @@ async function loadOrInitUserProgress(
     const empty = createEmptyProgress(nowIso);
     const summary = computeProgressCompactSummary(empty, CURRICULUM_OUTLINES);
     await db.execute(
-      'INSERT INTO user_progress (user_id, payload_json, summary_json, updated_at) VALUES (?, ?, ?, ?)',
-      [userId, JSON.stringify(empty), JSON.stringify(summary), nowIso]
+      `INSERT INTO user_progress (
+         user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        JSON.stringify(empty),
+        JSON.stringify(summary),
+        summary.highestUnlockedLevel,
+        summary.totalXp,
+        summary.completedChapters,
+        nowIso,
+      ]
     );
     return empty;
   }
@@ -615,13 +641,25 @@ async function saveUserProgress(
 ): Promise<void> {
   const summary = computeProgressCompactSummary(progress, CURRICULUM_OUTLINES);
   await db.execute(
-    `INSERT INTO user_progress (user_id, payload_json, summary_json, updated_at)
-     VALUES (?, ?, ?, ?)
+    `INSERT INTO user_progress (
+       user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        payload_json = excluded.payload_json,
        summary_json = excluded.summary_json,
+       highest_level = excluded.highest_level,
+       total_xp = excluded.total_xp,
+       completed_chapters = excluded.completed_chapters,
        updated_at = excluded.updated_at`,
-    [userId, JSON.stringify(progress), JSON.stringify(summary), nowIso]
+    [
+      userId,
+      JSON.stringify(progress),
+      JSON.stringify(summary),
+      summary.highestUnlockedLevel,
+      summary.totalXp,
+      summary.completedChapters,
+      nowIso,
+    ]
   );
 }
 
@@ -1062,7 +1100,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ progress: merged });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
-        return c.json({ error: 'Gói dữ liệu đồng bộ vượt quá dung lượng tối đa (128 KB).' }, 413);
+        return c.json({ error: 'Gói dữ liệu đồng bộ vượt quá dung lượng tối đa (512 KB).' }, 413);
       }
       if (err instanceof JsonDepthExceededError) {
         return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
@@ -1389,61 +1427,130 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ error: 'Tần suất làm mới sổ quản trị quá nhanh. Vui lòng chờ ít giây.' }, 429);
     }
 
-    const rows = await c.env.DB.queryAll<AdminJoinRow>(
-      `SELECT u.id, u.email, u.display_name, u.role, u.created_at,
-              p.summary_json,
-              CASE WHEN p.summary_json IS NULL THEN p.payload_json ELSE NULL END AS legacy_payload_json,
-              p.updated_at AS progress_updated_at,
-              (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions
-       FROM users u
-       LEFT JOIN user_progress p ON p.user_id = u.id
-       ORDER BY u.created_at DESC
-       LIMIT 10000`,
-      [nowIso]
+    // Step A: Backfill legacy summary_json or newly added indexed columns when missing
+    const backfillRows = await c.env.DB.queryAll<AdminBackfillRow>(
+      `SELECT user_id, summary_json, payload_json
+       FROM user_progress
+       WHERE summary_json IS NULL
+          OR (total_xp = 0 AND summary_json NOT LIKE '%"totalXp":0%')
+          OR (highest_level = 'n5' AND summary_json NOT LIKE '%"highestUnlockedLevel":"n5"%')
+       LIMIT 500`
     );
-
-    const mapped: AdminRawUserRow[] = [];
-    for (const r of rows) {
-      let summaryJson = r.summary_json ?? null;
-      if (!summaryJson && r.legacy_payload_json) {
+    for (const bf of backfillRows) {
+      let parsedSummary = parseSafeCompactSummary(bf.summary_json);
+      let summaryJson = bf.summary_json;
+      if (!parsedSummary && bf.payload_json) {
         try {
-          const parsed: unknown = JSON.parse(r.legacy_payload_json);
+          const parsed: unknown = JSON.parse(bf.payload_json);
           const clean = sanitizeProgressPayload(parsed, nowMs);
           if (clean) {
-            const backfilled = JSON.stringify(
-              computeProgressCompactSummary(clean, CURRICULUM_OUTLINES)
-            );
-            summaryJson = backfilled;
-            await c.env.DB.execute(
-              'UPDATE user_progress SET summary_json = ? WHERE user_id = ?',
-              [backfilled, r.id]
-            );
+            parsedSummary = computeProgressCompactSummary(clean, CURRICULUM_OUTLINES);
+            summaryJson = JSON.stringify(parsedSummary);
           }
         } catch {
-          // Leave summaryJson null to fall back cleanly to empty progress
+          // Ignore malformed legacy row
         }
       }
-      mapped.push({
-        id: r.id,
-        email: r.email,
-        displayName: r.display_name,
-        role: adminAllowlist.has(r.email.toLowerCase()) ? 'admin' : normalizeUserRole(r.role),
-        createdAt: r.created_at,
-        summaryJson,
-        payloadJson: null,
-        progressUpdatedAt: r.progress_updated_at ?? null,
-        activeSessions: Number(r.active_sessions ?? 0),
-      });
+      if (parsedSummary && summaryJson) {
+        await c.env.DB.execute(
+          `UPDATE user_progress
+           SET summary_json = ?, highest_level = ?, total_xp = ?, completed_chapters = ?
+           WHERE user_id = ?`,
+          [
+            summaryJson,
+            parsedSummary.highestUnlockedLevel,
+            parsedSummary.totalXp,
+            parsedSummary.completedChapters,
+            bf.user_id,
+          ]
+        );
+      }
     }
 
-    const searchQuery = (c.req.query('q') ?? '').slice(0, 120);
+    const searchQuery = (c.req.query('q') ?? '').trim().slice(0, 120);
     const rawLevel = c.req.query('level') ?? 'all';
     const levelFilter: 'all' | LevelId =
       rawLevel !== 'all' && (LEVEL_ORDER as readonly string[]).includes(rawLevel)
         ? (rawLevel as LevelId)
         : 'all';
-    const page = Number.parseInt(c.req.query('page') ?? '1', 10);
-    const pageSize = Number.parseInt(c.req.query('pageSize') ?? '50', 10);
+    const rawPage = Number.parseInt(c.req.query('page') ?? '1', 10);
+    const rawPageSize = Number.parseInt(c.req.query('pageSize') ?? '50', 10);
+    const pageSize = Math.min(100, Math.max(1, Number.isFinite(rawPageSize) ? Math.trunc(rawPageSize) : 50));
+    const requestedPage = Math.max(1, Number.isFinite(rawPage) ? Math.trunc(rawPage) : 1);
+
+    // Step B: Lightweight overview scan (zero per-user session subquery across all accounts)
+    const overviewRawRows = await c.env.DB.queryAll<AdminOverviewQueryRow>(
+      `SELECT u.email, u.role, u.created_at, p.summary_json, p.updated_at AS progress_updated_at
+       FROM users u
+       LEFT JOIN user_progress p ON p.user_id = u.id`
+    );
+    const overviewInput: AdminOverviewInputRow[] = overviewRawRows.map((r) => ({
+      role: adminAllowlist.has(r.email.toLowerCase()) ? 'admin' : normalizeUserRole(r.role),
+      createdAt: r.created_at,
+      summaryJson: r.summary_json ?? null,
+      progressUpdatedAt: r.progress_updated_at ?? null,
+    }));
+    const overview = buildAdminOverviewMetrics(overviewInput, CURRICULUM_OUTLINES, nowIso);
+
+    // Step C: SQL-level filter, count, and pagination (active_sessions subquery runs ONLY for current page)
+    const whereClauses: string[] = [];
+    const whereParams: Array<string | number> = [];
+
+    if (levelFilter !== 'all') {
+      whereClauses.push("COALESCE(p.highest_level, 'n5') = ?");
+      whereParams.push(levelFilter);
+    }
+    if (searchQuery) {
+      const likeTerm = `%${escapeSqlLikeLiteral(searchQuery.toLowerCase())}%`;
+      whereClauses.push(
+        "(LOWER(u.email) LIKE ? ESCAPE '\\' OR LOWER(u.display_name) LIKE ? ESCAPE '\\' OR LOWER(u.id) LIKE ? ESCAPE '\\')"
+      );
+      whereParams.push(likeTerm, likeTerm, likeTerm);
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    const countRow = await c.env.DB.queryFirst<{ total: number }>(
+      `SELECT COUNT(*) AS total
+       FROM users u
+       LEFT JOIN user_progress p ON p.user_id = u.id
+       ${whereSql}`,
+      whereParams
+    );
+    const totalMatchedReaders = Number(countRow?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(totalMatchedReaders / pageSize));
+    const safePage = Math.min(requestedPage, totalPages);
+    const offset = (safePage - 1) * pageSize;
+
+    const pagedRows = await c.env.DB.queryAll<AdminJoinRow>(
+      `SELECT u.id, u.email, u.display_name, u.role, u.created_at,
+              p.summary_json,
+              p.updated_at AS progress_updated_at,
+              (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions
+       FROM users u
+       LEFT JOIN user_progress p ON p.user_id = u.id
+       ${whereSql}
+       ORDER BY u.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [nowIso, ...whereParams, pageSize, offset]
+    );
+
+    const readers: AdminReaderSummary[] = pagedRows.map((r) =>
+      toAdminReaderSummary(
+        {
+          id: r.id,
+          email: r.email,
+          displayName: r.display_name,
+          role: adminAllowlist.has(r.email.toLowerCase()) ? 'admin' : normalizeUserRole(r.role),
+          createdAt: r.created_at,
+          summaryJson: r.summary_json ?? null,
+          payloadJson: null,
+          progressUpdatedAt: r.progress_updated_at ?? null,
+          activeSessions: Number(r.active_sessions ?? 0),
+        },
+        CURRICULUM_OUTLINES,
+        nowMs
+      )
+    );
 
     const auditRows = await c.env.DB.queryAll<AdminAuditLogRow>(
       `SELECT id, created_at, actor_email, client_ip, action, target_info
@@ -1460,13 +1567,18 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       targetInfo: a.target_info,
     }));
 
-    const report = buildAdminDashboardReport(mapped, CURRICULUM_OUTLINES, nowIso, {
-      searchQuery,
-      levelFilter,
-      page: Number.isFinite(page) ? page : 1,
-      pageSize: Number.isFinite(pageSize) ? pageSize : 50,
+    return c.json({
+      generatedAt: nowIso,
+      overview,
+      readers,
+      pagination: {
+        page: safePage,
+        pageSize,
+        totalMatchedReaders,
+        totalPages,
+      },
+      auditLogs,
     });
-    return c.json({ ...report, auditLogs });
   });
 
   app.post('/api/admin/health', async (c) => {

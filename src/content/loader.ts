@@ -78,6 +78,7 @@ export interface KanjiIndexEntry {
 }
 
 const volumeCache = new Map<LevelId, Promise<Lesson[]>>();
+const unitSetsByUnitCache = new Map<string, Promise<readonly UnitVocabSet[]>>();
 const unitSetsCache = new Map<LevelId, Promise<readonly UnitVocabSet[]>>();
 const examBankCache = new Map<MockExamLevelId, Promise<MockExamPaper>>();
 let allLessonsPromise: Promise<Lesson[]> | null = null;
@@ -205,7 +206,9 @@ export async function loadLessonById(lessonId: string): Promise<Lesson | null> {
   const outline = getLessonOutlineById(lessonId);
   if (!outline) return null;
   if (outline.isUnitVocabSet) {
-    const sets = await loadUnitVocabSetsByLevel(outline.level);
+    const sets = outline.unitId
+      ? await loadUnitVocabSetsByUnit(outline.unitId)
+      : await loadUnitVocabSetsByLevel(outline.level);
     const vset = sets.find((s) => s.id === lessonId);
     if (!vset) return null;
     return {
@@ -250,6 +253,64 @@ export function loadThematicVocabPacks(): Promise<readonly ThematicVocabPack[]> 
   return thematicPacksPromise;
 }
 
+async function fetchShardedUnitSetsRaw(unitId: string): Promise<readonly UnitVocabSet[] | null> {
+  switch (unitId) {
+    case 'n3-u1':
+      return (await import('./lexicon/units/n3_u1')).UNIT_SETS;
+    case 'n3-u2':
+      return (await import('./lexicon/units/n3_u2')).UNIT_SETS;
+    case 'n3-u3':
+      return (await import('./lexicon/units/n3_u3')).UNIT_SETS;
+    case 'n3-u4':
+      return (await import('./lexicon/units/n3_u4')).UNIT_SETS;
+    case 'n3-u5':
+      return (await import('./lexicon/units/n3_u5')).UNIT_SETS;
+    case 'n3-u6':
+      return (await import('./lexicon/units/n3_u6')).UNIT_SETS;
+    case 'n2-u1':
+      return (await import('./lexicon/units/n2_u1')).UNIT_SETS;
+    case 'n2-u2':
+      return (await import('./lexicon/units/n2_u2')).UNIT_SETS;
+    case 'n2-u3':
+      return (await import('./lexicon/units/n2_u3')).UNIT_SETS;
+    case 'n2-u4':
+      return (await import('./lexicon/units/n2_u4')).UNIT_SETS;
+    case 'n2-u5':
+      return (await import('./lexicon/units/n2_u5')).UNIT_SETS;
+    case 'n2-u6':
+      return (await import('./lexicon/units/n2_u6')).UNIT_SETS;
+    case 'n1-u1':
+      return (await import('./lexicon/units/n1_u1')).UNIT_SETS;
+    case 'n1-u2':
+      return (await import('./lexicon/units/n1_u2')).UNIT_SETS;
+    case 'n1-u3':
+      return (await import('./lexicon/units/n1_u3')).UNIT_SETS;
+    case 'n1-u4':
+      return (await import('./lexicon/units/n1_u4')).UNIT_SETS;
+    case 'n1-u5':
+      return (await import('./lexicon/units/n1_u5')).UNIT_SETS;
+    case 'n1-u6':
+      return (await import('./lexicon/units/n1_u6')).UNIT_SETS;
+    default:
+      return null;
+  }
+}
+
+export function loadUnitVocabSetsByUnit(unitId: string): Promise<readonly UnitVocabSet[]> {
+  const cached = unitSetsByUnitCache.get(unitId);
+  if (cached) return cached;
+
+  const prefix = unitId.split('-')[0] as LevelId;
+  const pending = fetchShardedUnitSetsRaw(unitId).then((sharded) => {
+    if (sharded) return sharded;
+    return loadUnitVocabSetsByLevel(prefix).then((list) =>
+      list.filter((s) => s.unitId === unitId)
+    );
+  });
+  unitSetsByUnitCache.set(unitId, pending);
+  return pending;
+}
+
 async function fetchUnitVocabSetsRaw(level: LevelId): Promise<readonly UnitVocabSet[]> {
   switch (level) {
     case 'kana': {
@@ -264,20 +325,13 @@ async function fetchUnitVocabSetsRaw(level: LevelId): Promise<readonly UnitVocab
       const mod = await import('./lexicon/n4_sets');
       return mod.N4_VOCAB_SETS;
     }
-    case 'n3': {
-      const mod = await import('./lexicon/n3_sets');
-      return mod.N3_VOCAB_SETS;
-    }
-    case 'n2': {
-      const mod = await import('./lexicon/n2_sets');
-      return mod.N2_VOCAB_SETS;
-    }
+    case 'n3':
+    case 'n2':
     case 'n1': {
-      const [modA, modB] = await Promise.all([
-        import('./lexicon/n1_sets_a'),
-        import('./lexicon/n1_sets_b'),
-      ]);
-      return [...modA.N1_VOCAB_SETS_A, ...modB.N1_VOCAB_SETS_B];
+      const chunks = await Promise.all(
+        [1, 2, 3, 4, 5, 6].map((u) => loadUnitVocabSetsByUnit(`${level}-u${u}`))
+      );
+      return chunks.flat();
     }
   }
 }
@@ -398,8 +452,14 @@ export function loadKanaChartModule() {
   return import('./kana_chart');
 }
 
-export function loadKanjiStrokesModule() {
-  return import('./kanji_strokes');
+export function loadKanjiStrokeByChar(kanji: string) {
+  return import('./kanji_strokes').then((mod) => mod.loadKanjiStrokeByChar(kanji));
+}
+
+export async function loadKanjiStrokesModule() {
+  const mod = await import('./kanji_strokes');
+  const KANJI_STROKES = await mod.loadAllKanjiStrokes();
+  return { KANJI_STROKES };
 }
 
 async function fetchExamBankRaw(level: MockExamLevelId): Promise<MockExamPaper> {
@@ -466,7 +526,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetShellCache =
-      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v6.5';
+      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v6.6';
     const [shellCache, mediaCache] = await Promise.all([
       window.caches.open(targetShellCache),
       window.caches.open('fumimichi-media-v1'),

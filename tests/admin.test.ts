@@ -165,9 +165,9 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(dash.overview.volumeFunnel.find((v) => v.level === 'kana')?.startedCount).toBe(1);
     expect(dash.overview.volumeFunnel.find((v) => v.level === 'n5')?.startedCount).toBe(1);
 
-    // Server-side search & pagination via precomputed summary_json
+    // Server-side SQL search, level filter & multi-page pagination
     const searchDashRes = await app.request(
-      'http://localhost/api/admin/dashboard?q=hocvien&page=1&pageSize=10',
+      'http://localhost/api/admin/dashboard?q=hocvien&level=n5&page=1&pageSize=10',
       {
         headers: {
           Cookie: activeAdminCookie,
@@ -181,6 +181,27 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     };
     expect(searchDash.pagination.totalMatchedReaders).toBe(1);
     expect(searchDash.readers[0]?.email).toBe('hocvien@example.com');
+
+    const page2Res = await app.request(
+      'http://localhost/api/admin/dashboard?page=2&pageSize=1',
+      {
+        headers: {
+          Cookie: activeAdminCookie,
+        },
+      },
+      envWithAdmin
+    );
+    const page2 = (await page2Res.json()) as {
+      readers: Array<{ email: string }>;
+      pagination: { totalMatchedReaders: number; totalPages: number; page: number; pageSize: number };
+    };
+    expect(page2.pagination).toEqual({
+      page: 2,
+      pageSize: 1,
+      totalMatchedReaders: 3,
+      totalPages: 3,
+    });
+    expect(page2.readers).toHaveLength(1);
 
     // 5. Admin resets learner's forgotten password -> revokes old session & allows new login
     const resetRes = await app.request(

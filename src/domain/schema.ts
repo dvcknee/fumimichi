@@ -259,8 +259,8 @@ export function sanitizeProgressPayload(
   const deletedEntries = Object.entries((obj.deletedCardIds as Record<string, unknown> | undefined) ?? {});
 
   if (
-    starEntries.length > 1000 ||
-    srsEntries.length > 2000 ||
+    starEntries.length > 1500 ||
+    srsEntries.length > 10000 ||
     obj.customCards.length > 1000 ||
     noteEntries.length > 200 ||
     obj.studyDays.length > 1500 ||
@@ -268,7 +268,7 @@ export function sanitizeProgressPayload(
     mockEntries.length > 10 ||
     mockPaperEntries.length > 80 ||
     kataEntries.length > 10 ||
-    deletedEntries.length > 2000
+    deletedEntries.length > 10000
   ) {
     return null;
   }
@@ -448,11 +448,24 @@ export function sanitizeProgressPayload(
     if (typeof rec.lapses !== 'number' || !Number.isInteger(rec.lapses) || rec.lapses < 0 || rec.lapses > 10000) {
       return null;
     }
+    let cleanEase: number | undefined;
+    if (rec.easeFactor !== undefined) {
+      if (
+        typeof rec.easeFactor !== 'number' ||
+        !Number.isFinite(rec.easeFactor) ||
+        rec.easeFactor < 1.3 ||
+        rec.easeFactor > 3.0
+      ) {
+        return null;
+      }
+      cleanEase = Math.round(rec.easeFactor * 100) / 100;
+    }
     if (!isSafeIsoTimestamp(rec.dueAt) || !isSafeIsoTimestamp(rec.lastReviewedAt)) return null;
     srsDeck[key] = {
       cardId: rec.cardId,
       box: rec.box,
       intervalDays: rec.intervalDays,
+      ...(cleanEase !== undefined ? { easeFactor: cleanEase } : {}),
       dueAt: clampSrsDueIso(rec.dueAt, nowMs),
       lapses: rec.lapses,
       lastReviewedAt: clampHistoricalIso(rec.lastReviewedAt, nowMs),

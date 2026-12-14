@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadKanjiStrokesModule } from '../../content/index';
+import { loadKanjiStrokeByChar } from '../../content/index';
 import type { KanjiStrokeSpec } from '../../content/kanji_strokes';
 import type { KanjiBreakdownItem } from '../../domain/types';
 
@@ -17,9 +17,8 @@ export function KanjiStrokeViewer({ item, onClose }: KanjiStrokeViewerProps) {
     let cancelled = false;
     setStepIdx(0);
     setPlaying(true);
-    loadKanjiStrokesModule().then((mod) => {
+    loadKanjiStrokeByChar(item.kanji).then((found) => {
       if (cancelled) return;
-      const found = mod.KANJI_STROKES[item.kanji] ?? [];
       setStrokes(found);
     });
     return () => {

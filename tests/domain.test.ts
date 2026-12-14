@@ -9,6 +9,8 @@ import {
   createInitialSrsCard,
   getDueSrsCards,
   scheduleSrsReview,
+  SRS_DEFAULT_EASE_FACTOR,
+  SRS_MAX_INTERVAL_DAYS,
 } from '../src/domain/srs';
 import {
   computeStreakDays,
@@ -22,7 +24,7 @@ import {
   parseBulkCustomCards,
   recomputeLevelUnlocks,
 } from '../src/domain/progress';
-import { validateProgressPayload } from '../src/domain/schema';
+import { sanitizeProgressPayload, validateProgressPayload } from '../src/domain/schema';
 
 describe('Romaji & Active Recall Engine', () => {
   it('converts standard syllables, sokuon, yoon, and nasal n accurately (happy path)', () => {
@@ -98,6 +100,43 @@ describe('SRS Scheduling Engine', () => {
     const leechPromoted = scheduleSrsReview(leechAtZero, 'good', now);
     expect(leechPromoted.box).toBe(1);
     expect(leechPromoted.intervalDays).toBe(1);
+  });
+
+  it('graduates mature SM-2 cards beyond 30 days up to 365 days, tunes easeFactor, and validates 2,500-card decks', () => {
+    let card = createInitialSrsCard('n2-kanji-1', now);
+    expect(card.easeFactor).toBe(SRS_DEFAULT_EASE_FACTOR);
+
+    // Promote through Box 0 -> 2 -> 3 -> 4 -> 5 -> beyond 30 days -> 365 cap
+    card = scheduleSrsReview(card, 'good', '2026-12-08T10:00:00.000Z'); // Box 2, 3d
+    expect(card.intervalDays).toBe(3);
+    card = scheduleSrsReview(card, 'good', '2026-12-11T10:00:00.000Z'); // Box 3, ~8d
+    expect(card.intervalDays).toBeGreaterThan(3);
+    card = scheduleSrsReview(card, 'good', card.dueAt); // ~21d
+    card = scheduleSrsReview(card, 'good', card.dueAt); // > 30d!
+    expect(card.intervalDays).toBeGreaterThan(30);
+    card = scheduleSrsReview(card, 'easy', card.dueAt); // faster graduation
+    expect(card.easeFactor!).toBeGreaterThan(SRS_DEFAULT_EASE_FACTOR);
+    card = scheduleSrsReview(card, 'easy', card.dueAt);
+    expect(card.intervalDays).toBeLessThanOrEqual(SRS_MAX_INTERVAL_DAYS);
+
+    const againCard = scheduleSrsReview(card, 'again', card.dueAt);
+    expect(againCard.box).toBe(0);
+    expect(againCard.easeFactor!).toBeLessThan(card.easeFactor!);
+
+    // 2,500-card deck with easeFactor passes schema validation cleanly
+    const deepProgress = createEmptyProgress(now);
+    for (let i = 0; i < 2500; i++) {
+      deepProgress.srsDeck[`deep-card-${i}`] = {
+        ...createInitialSrsCard(`deep-card-${i}`, now),
+        box: 5,
+        intervalDays: 180,
+        easeFactor: 2.65,
+      };
+    }
+    const sanitized = sanitizeProgressPayload(deepProgress, Date.parse(now));
+    expect(sanitized).not.toBeNull();
+    expect(Object.keys(sanitized!.srsDeck)).toHaveLength(2500);
+    expect(sanitized!.srsDeck['deep-card-0'].easeFactor).toBe(2.65);
   });
 
   it('throws on empty cardId or invalid timestamp (failure path)', () => {

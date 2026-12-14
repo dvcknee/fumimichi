@@ -2,6 +2,10 @@ import type { SrsCardState } from './types';
 
 export const SRS_BOX_INTERVALS_DAYS = [0, 1, 3, 7, 14, 30] as const;
 export const SRS_LEECH_LAPSE_THRESHOLD = 3;
+export const SRS_DEFAULT_EASE_FACTOR = 2.5;
+export const SRS_MIN_EASE_FACTOR = 1.3;
+export const SRS_MAX_EASE_FACTOR = 3.0;
+export const SRS_MAX_INTERVAL_DAYS = 365;
 
 export function isSrsLeech(card: SrsCardState): boolean {
   return card.lapses >= SRS_LEECH_LAPSE_THRESHOLD;
@@ -15,13 +19,19 @@ export function createInitialSrsCard(cardId: string, nowIso: string): SrsCardSta
     cardId,
     box: 0,
     intervalDays: 0,
+    easeFactor: SRS_DEFAULT_EASE_FACTOR,
     dueAt: nowIso,
     lapses: 0,
     lastReviewedAt: nowIso,
   };
 }
 
-export type SrsReviewGrade = boolean | 'again' | 'hard' | 'good';
+export type SrsReviewGrade = boolean | 'again' | 'hard' | 'good' | 'easy';
+
+function roundEase(val: number): number {
+  const clamped = Math.min(SRS_MAX_EASE_FACTOR, Math.max(SRS_MIN_EASE_FACTOR, val));
+  return Math.round(clamped * 100) / 100;
+}
 
 export function scheduleSrsReview(
   current: SrsCardState,
@@ -33,7 +43,12 @@ export function scheduleSrsReview(
     throw new Error(`Invalid ISO timestamp: ${nowIso}`);
   }
 
-  const normalizedGrade: 'again' | 'hard' | 'good' =
+  const ef =
+    typeof current.easeFactor === 'number' && Number.isFinite(current.easeFactor)
+      ? roundEase(current.easeFactor)
+      : SRS_DEFAULT_EASE_FACTOR;
+
+  const normalizedGrade: 'again' | 'hard' | 'good' | 'easy' =
     typeof remembered === 'boolean' ? (remembered ? 'good' : 'again') : remembered;
 
   if (normalizedGrade === 'again') {
@@ -42,6 +57,7 @@ export function scheduleSrsReview(
       cardId: current.cardId,
       box: 0,
       intervalDays: 0,
+      easeFactor: roundEase(ef - 0.25),
       dueAt: retryDue,
       lapses: current.lapses + 1,
       lastReviewedAt: nowIso,
@@ -50,37 +66,74 @@ export function scheduleSrsReview(
 
   if (normalizedGrade === 'hard') {
     const holdBox = Math.max(1, current.box);
-    const currentBase = SRS_BOX_INTERVALS_DAYS[holdBox] ?? 1;
-    const hardDays = holdBox <= 1 ? 1 : Math.max(1, Math.floor(currentBase * 0.5));
+    const basePrev = Math.max(current.intervalDays, SRS_BOX_INTERVALS_DAYS[holdBox] ?? 1);
+    const hardDays = holdBox <= 1 ? 1 : Math.max(1, Math.floor(basePrev * 0.5));
     const dueAt = new Date(nowMs + hardDays * 24 * 60 * 60 * 1000).toISOString();
     return {
       cardId: current.cardId,
       box: holdBox,
       intervalDays: hardDays,
+      easeFactor: roundEase(ef - 0.15),
       dueAt,
       lapses: current.lapses,
       lastReviewedAt: nowIso,
     };
   }
 
-  // At Box 0 (new or freshly reset card), 'good' jumps directly to Box 2 (+3 days) so it is clearly distinct from 'hard' (Box 1, +1 day), unless the card is a leech (lapses >= 3)
-  const rawNextBox =
-    current.box === 0 && current.lapses < SRS_LEECH_LAPSE_THRESHOLD
-      ? 2
-      : current.box + 1;
-  const nextBox = Math.min(rawNextBox, SRS_BOX_INTERVALS_DAYS.length - 1);
-  const baseDays = SRS_BOX_INTERVALS_DAYS[nextBox];
-  // Throttle interval expansion by 50% for leech cards (lapses >= 3) so frequently missed words are reinforced sooner
-  const intervalDays =
-    current.lapses >= SRS_LEECH_LAPSE_THRESHOLD && baseDays > 1
-      ? Math.max(1, Math.ceil(baseDays * 0.5))
-      : baseDays;
+  const isLeech = current.lapses >= SRS_LEECH_LAPSE_THRESHOLD;
+
+  if (normalizedGrade === 'easy') {
+    const nextEf = roundEase(ef + 0.15);
+    const nextBox = Math.min(Math.max(2, current.box + 1), SRS_BOX_INTERVALS_DAYS.length - 1);
+    const anchor = Math.max(current.intervalDays, SRS_BOX_INTERVALS_DAYS[current.box] ?? 3, 4);
+    const rawEasyDays = Math.round(anchor * nextEf * 1.25);
+    const intervalDays = isLeech
+      ? Math.min(180, Math.max(2, Math.round(rawEasyDays * 0.65)))
+      : Math.min(SRS_MAX_INTERVAL_DAYS, Math.max(anchor + 1, rawEasyDays));
+    const dueAt = new Date(nowMs + intervalDays * 24 * 60 * 60 * 1000).toISOString();
+    return {
+      cardId: current.cardId,
+      box: nextBox,
+      intervalDays,
+      easeFactor: nextEf,
+      dueAt,
+      lapses: current.lapses,
+      lastReviewedAt: nowIso,
+    };
+  }
+
+  // 'good' (adaptive SM-2 scaling up to 365 days; leech cards stay throttled)
+  const nextEf = roundEase(ef + 0.05);
+  let nextBox: number;
+  let intervalDays: number;
+
+  if (current.box === 0) {
+    if (isLeech) {
+      nextBox = 1;
+      intervalDays = 1;
+    } else {
+      nextBox = 2;
+      intervalDays = 3;
+    }
+  } else if (current.box === 1) {
+    nextBox = 2;
+    intervalDays = isLeech ? 2 : 3;
+  } else {
+    nextBox = Math.min(current.box + 1, SRS_BOX_INTERVALS_DAYS.length - 1);
+    const anchor = Math.max(current.intervalDays, SRS_BOX_INTERVALS_DAYS[current.box] ?? 3);
+    const rawDays = Math.round(anchor * nextEf);
+    intervalDays = isLeech
+      ? Math.min(180, Math.max(2, Math.round(rawDays * 0.65)))
+      : Math.min(SRS_MAX_INTERVAL_DAYS, Math.max(anchor + 1, rawDays));
+  }
+
   const dueAt = new Date(nowMs + intervalDays * 24 * 60 * 60 * 1000).toISOString();
 
   return {
     cardId: current.cardId,
     box: nextBox,
     intervalDays,
+    easeFactor: nextEf,
     dueAt,
     lapses: current.lapses,
     lastReviewedAt: nowIso,

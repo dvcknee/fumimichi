@@ -285,6 +285,7 @@ export interface SrsCardState {
   cardId: string;
   box: number;
   intervalDays: number;
+  easeFactor?: number;
   dueAt: string;
   lapses: number;
   lastReviewedAt: string;

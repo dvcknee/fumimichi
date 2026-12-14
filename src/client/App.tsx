@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   CURRICULUM_OUTLINES,
   getLessonOutlineById,
@@ -28,13 +28,8 @@ import type {
   MockExamRecord,
   UserProgressState,
 } from '../domain/types';
-import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
-import { ColophonView } from './components/ColophonView';
-import { ConjugationView } from './components/ConjugationView';
 import { HomeView } from './components/HomeView';
-import { KanaChartView } from './components/KanaChartView';
-import { MockExamView } from './components/MockExamView';
 import {
   IconBook,
   IconExam,
@@ -44,12 +39,37 @@ import {
   IconPath,
   IconSun,
 } from './components/Icons';
-import { LessonPlayer } from './components/LessonPlayer';
 import { LandingView } from './components/LandingView';
-import { NotebookView, type NotebookTab } from './components/NotebookView';
-import { PlacementExamView } from './components/PlacementExamView';
-import { ReviewView } from './components/ReviewView';
+import { type NotebookTab } from './components/NotebookView';
 import { RoadmapView } from './components/RoadmapView';
+
+const AdminView = lazy(() =>
+  import('./components/AdminView').then((m) => ({ default: m.AdminView }))
+);
+const ColophonView = lazy(() =>
+  import('./components/ColophonView').then((m) => ({ default: m.ColophonView }))
+);
+const ConjugationView = lazy(() =>
+  import('./components/ConjugationView').then((m) => ({ default: m.ConjugationView }))
+);
+const KanaChartView = lazy(() =>
+  import('./components/KanaChartView').then((m) => ({ default: m.KanaChartView }))
+);
+const LessonPlayer = lazy(() =>
+  import('./components/LessonPlayer').then((m) => ({ default: m.LessonPlayer }))
+);
+const MockExamView = lazy(() =>
+  import('./components/MockExamView').then((m) => ({ default: m.MockExamView }))
+);
+const NotebookView = lazy(() =>
+  import('./components/NotebookView').then((m) => ({ default: m.NotebookView }))
+);
+const PlacementExamView = lazy(() =>
+  import('./components/PlacementExamView').then((m) => ({ default: m.PlacementExamView }))
+);
+const ReviewView = lazy(() =>
+  import('./components/ReviewView').then((m) => ({ default: m.ReviewView }))
+);
 import {
   apiFetchSession,
   apiSyncProgress,
@@ -647,20 +667,29 @@ export function App() {
     return (
       <div className="app-shell">
         <main className="app-main">
-          {route.view === 'colophon' ? (
-            <ColophonView onReturnHome={() => navigate({ view: 'home' })} />
-          ) : (
-            <LandingView
-              theme={theme}
-              onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              onOpenAuth={(mode, targetLvl) => {
-                setAuthInitialTab(mode);
-                setPendingAuthLevel(targetLvl ?? null);
-                setAuthModalOpen(true);
-              }}
-              onOpenColophon={() => navigate({ view: 'colophon' })}
-            />
-          )}
+          <Suspense
+            fallback={
+              <section className="paper-sheet stack-sm" aria-live="polite">
+                <span className="kicker">文道 FUMIMICHI</span>
+                <p className="text-muted text-sm">Đang mở trang thông tin...</p>
+              </section>
+            }
+          >
+            {route.view === 'colophon' ? (
+              <ColophonView onReturnHome={() => navigate({ view: 'home' })} />
+            ) : (
+              <LandingView
+                theme={theme}
+                onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+                onOpenAuth={(mode, targetLvl) => {
+                  setAuthInitialTab(mode);
+                  setPendingAuthLevel(targetLvl ?? null);
+                  setAuthModalOpen(true);
+                }}
+                onOpenColophon={() => navigate({ view: 'colophon' })}
+              />
+            )}
+          </Suspense>
         </main>
 
         {authModalOpen && (
@@ -813,6 +842,14 @@ export function App() {
       )}
 
       <main className="app-main">
+        <Suspense
+          fallback={
+            <section className="paper-sheet stack-sm" aria-live="polite">
+              <span className="kicker">文道 FUMIMICHI</span>
+              <p className="text-muted text-sm">Đang mở không gian học...</p>
+            </section>
+          }
+        >
         {inPlacementExam ? (
           <PlacementExamView
             mode={
@@ -1070,6 +1107,7 @@ export function App() {
             </div>
           </section>
         )}
+        </Suspense>
       </main>
 
       {!isFullFocusTheatre && (

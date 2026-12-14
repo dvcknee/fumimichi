@@ -828,204 +828,6 @@ body::before {
   line-height: 1.4;
 }
 
-.exam-cockpit-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 1.15rem;
-  align-items: start;
-}
-
-.exam-bank-sheet {
-  padding: 0;
-  overflow: hidden;
-}
-
-.exam-sheet-head {
-  padding: 1.15rem 1.35rem;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.9rem;
-}
-
-.exam-sheet-body {
-  padding: 1.15rem 1.35rem;
-  display: grid;
-  gap: 1.15rem;
-}
-
-.exam-group-title {
-  margin: 0 0 0.6rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.exam-mastery-meter {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 185px;
-}
-
-.exam-mastery-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.exam-mastery-progress {
-  width: 100%;
-  height: 6px;
-  border: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  appearance: none;
-  background-color: var(--surface-muted);
-}
-
-.exam-mastery-progress::-webkit-progress-bar {
-  background-color: var(--surface-muted);
-  border-radius: 999px;
-}
-
-.exam-mastery-progress::-webkit-progress-value {
-  background-color: var(--accent);
-  border-radius: 999px;
-}
-
-.exam-mastery-progress::-moz-progress-bar {
-  background-color: var(--accent);
-  border-radius: 999px;
-}
-
-.exam-special-band {
-  padding: 0.95rem;
-  border-radius: 14px;
-  background-color: var(--surface-muted);
-  border: 1px solid var(--border);
-  display: grid;
-  gap: 0.65rem;
-}
-
-.exam-special-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  padding: 0.12rem 0.48rem;
-  border-radius: 6px;
-  background-color: var(--accent-soft);
-}
-
-.exam-slip-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--card-shadow);
-  padding: 1.15rem;
-  display: grid;
-  gap: 0.9rem;
-  position: sticky;
-  top: 5.2rem;
-}
-
-.exam-slip-kicker {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.exam-slip-topic {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  line-height: 1.45;
-}
-
-.exam-slip-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  padding: 0.7rem 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-.exam-slip-stat {
-  text-align: center;
-  display: grid;
-  gap: 0.15rem;
-}
-
-.exam-slip-val {
-  font-size: 1.04rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.exam-slip-lbl {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-
-.exam-slip-detail {
-  padding: 0.7rem 0.8rem;
-  border-radius: 10px;
-  background-color: var(--surface-muted);
-  font-size: 0.79rem;
-  display: grid;
-  gap: 0.25rem;
-}
-
-.exam-slip-cta {
-  width: 100%;
-  justify-content: center;
-}
-
-.exam-rules-toggle {
-  width: 100%;
-  padding: 0.25rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  transition: color 140ms ease, transform 100ms ease;
-}
-
-.exam-rules-toggle:hover {
-  color: var(--text);
-}
-
-.exam-rules-toggle:active {
-  transform: scale(0.985);
-}
-
-.exam-rules-box {
-  padding: 0.72rem 0.82rem;
-  border-radius: 10px;
-  background-color: var(--surface-muted);
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  display: grid;
-  gap: 0.45rem;
-  line-height: 1.45;
-}
-
 .exam-cbt-bar {
   display: flex;
   flex-wrap: wrap;
@@ -4940,6 +4742,226 @@ kbd {
 .review-seed-feedback {
   padding: 0.7rem 1.35rem;
   border-top: 1px solid var(--border);
+}
+
+/* Mock Exam 2-Column CBT Cockpit (placed after .paper-sheet and .cta-pill-btn) */
+.exam-cockpit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.paper-sheet.exam-bank-sheet {
+  padding: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.exam-sheet-head {
+  padding: 1.15rem 1.35rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.exam-sheet-head-copy {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.exam-sheet-body {
+  padding: 1.15rem 1.35rem;
+  display: grid;
+  gap: 1.15rem;
+}
+
+.exam-group-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.exam-mastery-meter {
+  display: grid;
+  gap: 0.35rem;
+  width: 180px;
+  flex-shrink: 0;
+}
+
+.exam-mastery-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.exam-mastery-progress {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background-color: var(--surface-muted);
+}
+
+.exam-mastery-progress::-webkit-progress-bar {
+  background-color: var(--surface-muted);
+  border-radius: 999px;
+}
+
+.exam-mastery-progress::-webkit-progress-value {
+  background-color: var(--accent);
+  border-radius: 999px;
+}
+
+.exam-mastery-progress::-moz-progress-bar {
+  background-color: var(--accent);
+  border-radius: 999px;
+}
+
+.exam-special-band {
+  padding: 0.95rem;
+  border-radius: 14px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.exam-special-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  padding: 0.12rem 0.48rem;
+  border-radius: 6px;
+  background-color: var(--accent-soft);
+}
+
+.exam-slip-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  padding: 1.15rem 1.2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  position: sticky;
+  top: 5.2rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.exam-slip-card > * {
+  min-width: 0;
+}
+
+.exam-slip-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.exam-slip-topic {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.exam-slip-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.exam-slip-stat {
+  text-align: center;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.exam-slip-val {
+  font-size: 1.04rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-slip-lbl {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.exam-slip-detail {
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  background-color: var(--surface-muted);
+  font-size: 0.79rem;
+  display: grid;
+  gap: 0.25rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.cta-pill-btn.exam-slip-cta {
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+  padding: 0.52rem 0.65rem 0.52rem 1.1rem;
+}
+
+.exam-rules-toggle {
+  width: 100%;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  transition: color 140ms ease, transform 100ms ease;
+}
+
+.exam-rules-toggle:hover {
+  color: var(--text);
+}
+
+.exam-rules-toggle:active {
+  transform: scale(0.985);
+}
+
+.exam-rules-box {
+  padding: 0.72rem 0.82rem;
+  border-radius: 10px;
+  background-color: var(--surface-muted);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: grid;
+  gap: 0.45rem;
+  line-height: 1.45;
 }
 
 .lobby-launch-row {

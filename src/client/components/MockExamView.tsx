@@ -325,7 +325,7 @@ export function MockExamView({
       </aside>
 
       <div className="stack-xl">
-        <header className="stack-sm section-divider-bottom">
+        <header className={stage === 'running' ? 'stack-sm section-divider-bottom' : 'stack-sm'}>
           {stage === 'running' ? (
             <>
               <div className="exam-cbt-bar">
@@ -493,10 +493,12 @@ export function MockExamView({
                   aria-label="Ngân hàng 10 đề chuẩn và chế độ tổng lực"
                 >
                   <div className="exam-sheet-head">
-                    <div>
-                      <h1 className="title-section">{bankMeta.title}</h1>
+                    <div className="exam-sheet-head-copy">
+                      <h1 className="title-section">
+                        Ngân hàng 10 Đề Mini-JLPT {selectedLevel.toUpperCase()}
+                      </h1>
                       <p className="text-xs text-muted mt-xs">
-                        Chọn đề bên dưới để xem chi tiết và bắt đầu bấm giờ ở phiếu bên phải.
+                        {bankMeta.totalQuestions} câu chuẩn · Quy đổi thang 180 điểm · Chọn đề để mở phiếu thi bên phải.
                       </p>
                     </div>
                     <div className="exam-mastery-meter">
@@ -661,8 +663,10 @@ export function MockExamView({
                   >
                     <span>
                       {examBusy
-                        ? 'Đang mở đề trên máy chủ...'
-                        : `Bắt đầu bấm giờ ${modeSpec.shortLabelVi}`}
+                        ? 'Đang mở đề...'
+                        : modeSpec.paperNumber
+                          ? `Bắt đầu thi Đề ${String(modeSpec.paperNumber).padStart(2, '0')}`
+                          : 'Bắt đầu bấm giờ ngay'}
                     </span>
                     <span className="cta-arrow-orb" aria-hidden="true">
                       ↗

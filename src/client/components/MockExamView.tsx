@@ -75,6 +75,19 @@ export function MockExamView({
   const [confirmExitOpen, setConfirmExitOpen] = useState<boolean>(false);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'flagged'>('all');
   const [audioFallbackOpen, setAudioFallbackOpen] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    const syncOnline = () => setIsOffline(!navigator.onLine);
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -517,7 +530,9 @@ export function MockExamView({
                     <span className="text-xs text-muted">
                       {voiceMissing
                         ? 'Thiết bị hiện không có gói giọng tiếng Nhật (ja-JP): bạn có thể mở kịch bản dự phòng để không mất điểm phần Nghe.'
-                        : 'Nếu loa hoặc hệ điều hành không phát được giọng Nhật, bạn có thể bật văn bản thoại dự phòng.'}
+                        : isOffline
+                          ? 'Thiết bị đang ngoại tuyến: nếu băng MP3 câu này chưa lưu sẵn trong bộ nhớ đệm, hãy bấm "Mở thoại dự phòng (台本)" bên phải.'
+                          : 'Nếu loa hoặc hệ điều hành không phát được giọng Nhật, bạn có thể bật văn bản thoại dự phòng.'}
                     </span>
                     <button
                       type="button"

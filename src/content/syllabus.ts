@@ -207,7 +207,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   n5: {
     level: 'n5',
     kanjiCount: 130,
-    vocabCount: 813,
+    vocabCount: 805,
     grammarPatternCount: 84,
     vocabSetCount: 27,
     meetsFullBenchmark: true,
@@ -215,7 +215,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   n4: {
     level: 'n4',
     kanjiCount: 220,
-    vocabCount: 720,
+    vocabCount: 706,
     grammarPatternCount: 135,
     vocabSetCount: 24,
     meetsFullBenchmark: true,
@@ -223,7 +223,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   n3: {
     level: 'n3',
     kanjiCount: 378,
-    vocabCount: 2454,
+    vocabCount: 2334,
     grammarPatternCount: 182,
     vocabSetCount: 72,
     meetsFullBenchmark: true,
@@ -231,7 +231,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   n2: {
     level: 'n2',
     kanjiCount: 415,
-    vocabCount: 2414,
+    vocabCount: 2253,
     grammarPatternCount: 198,
     vocabSetCount: 72,
     meetsFullBenchmark: true,
@@ -239,7 +239,7 @@ export const LEVEL_ACTUAL_STATS: Readonly<Record<LevelId, LevelActualStats>> = {
   n1: {
     level: 'n1',
     kanjiCount: 994,
-    vocabCount: 3839,
+    vocabCount: 3820,
     grammarPatternCount: 228,
     vocabSetCount: 108,
     meetsFullBenchmark: true,
@@ -263,7 +263,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~80 - 85 mẫu câu',
     equivalentScope: 'Trọn bộ kiến thức Sơ cấp 1 (đối chiếu đủ mạch Minna I / JEES JLPT N5)',
     rolloutNote:
-      'Đạt 100% định mức kỳ thi JLPT N5 (Đợt 1 hoàn tất): 20 chương dẫn dắt + 27 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 813 mục từ N5 độc nhất, 130 chữ Hán N5 đủ nét vẽ KanjiVG và 84 mẫu ngữ pháp chuẩn JLPT N5.',
+      'Đạt 100% định mức kỳ thi JLPT N5: 20 chương dẫn dắt + 27 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 805 mục từ N5 mới không trùng Kana (lũy kế 896 từ), 130 chữ Hán N5 đủ nét vẽ KanjiVG và 84 mẫu ngữ pháp chuẩn JLPT N5.',
   },
   n4: {
     level: 'n4',
@@ -272,7 +272,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~200 - 220 mẫu (+130 mới)',
     equivalentScope: 'Trọn bộ kiến thức Sơ cấp 2 (đối chiếu đủ mạch Minna II / JEES JLPT N4)',
     rolloutNote:
-      'Đạt 100% định mức kỳ thi JLPT N4 (Đợt 2 hoàn tất): 18 chương dẫn dắt + 24 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 720 mục từ N4 mới (lũy kế 1,624 từ), 220 chữ Hán N4 mới đủ nét vẽ KanjiVG (lũy kế 350 chữ) và 135 mẫu ngữ pháp N4 (lũy kế 219 mẫu).',
+      'Đạt 100% định mức kỳ thi JLPT N4: 18 chương dẫn dắt + 24 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = lũy kế 1,602 từ độc nhất (+706 từ N4 mới), lũy kế 350 chữ Hán (+220 chữ N4 mới đủ nét KanjiVG) và lũy kế 219 mẫu ngữ pháp (+135 mẫu N4).',
   },
   n3: {
     level: 'n3',
@@ -281,7 +281,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~380 - 400 mẫu (+180 mới)',
     equivalentScope: 'Trọn bộ kiến thức Cầu nối Trung cấp (đối chiếu đủ mạch Tobira / JEES JLPT N3)',
     rolloutNote:
-      'Đạt 100% định mức kỳ thi JLPT N3 (Đợt 3 hoàn tất): 18 chương dẫn dắt + 72 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = 2,454 mục từ N3 mới (lũy kế 4,078 từ), 378 chữ Hán N3 mới đủ nét vẽ KanjiVG (lũy kế 728 chữ) và 182 mẫu ngữ pháp N3 (lũy kế 401 mẫu).',
+      'Đạt 100% định mức kỳ thi JLPT N3: 18 chương dẫn dắt + 72 Bộ từ theo 6 chặng + 3 chuyên đề thực chiến = lũy kế 3,936 từ độc nhất (+2,334 từ N3 mới), lũy kế 728 chữ Hán (+378 chữ N3 mới đủ nét KanjiVG) và lũy kế 401 mẫu ngữ pháp (+182 mẫu N3).',
   },
   n2: {
     level: 'n2',
@@ -290,7 +290,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~580 - 600 mẫu (+195 mới)',
     equivalentScope: 'Trọn bộ kiến thức Trung - Cao cấp Doanh nghiệp & Báo chí (đối chiếu đủ mạch Shin Kanzen Master N2 / JEES JLPT N2)',
     rolloutNote:
-      'Đạt 100% định mức kỳ thi JLPT N2 (Đợt 4 hoàn tất): 18 chương dẫn dắt + 72 Bộ từ theo 6 chặng + 2 chuyên đề thực chiến = 2,414 mục từ N2 mới (lũy kế 6,492 từ), 415 chữ Hán N2 mới đủ nét vẽ KanjiVG (lũy kế 1,143 chữ) và 198 mẫu ngữ pháp N2 (lũy kế 599 mẫu).',
+      'Đạt 100% định mức kỳ thi JLPT N2: 18 chương dẫn dắt + 72 Bộ từ theo 6 chặng + 2 chuyên đề thực chiến = lũy kế 6,189 từ độc nhất (+2,253 từ N2 mới), lũy kế 1,143 chữ Hán (+415 chữ N2 mới đủ nét KanjiVG) và lũy kế 599 mẫu ngữ pháp (+198 mẫu N2).',
   },
   n1: {
     level: 'n1',
@@ -299,7 +299,7 @@ export const LEVEL_BENCHMARKS: Readonly<Record<LevelId, LevelBenchmark>> = {
     targetGrammar: '~800 - 850+ mẫu học thuật',
     equivalentScope: 'Trọn bộ kiến thức Cao cấp Học thuật, Triết luận & Văn ngôn (đối chiếu đủ mạch Shin Kanzen Master N1 / JEES JLPT N1)',
     rolloutNote:
-      'Đạt 100% định mức kỳ thi JLPT N1 (Đợt 5 hoàn tất toàn khóa 6/6 quyển): 18 chương dẫn dắt + 108 Bộ từ theo 6 chặng + 1 chuyên đề thực chiến = 3,839 mục từ N1 mới (lũy kế toàn khóa 10,331 từ), 994 chữ Hán N1 mới đủ nét vẽ KanjiVG (khép kín 100% bảng 2,136 常用漢字表 · tổng 2,137 chữ) và 228 mẫu ngữ pháp học thuật & cổ văn N1 (lũy kế 827 mẫu JLPT).',
+      'Đạt 100% định mức kỳ thi JLPT N1 toàn khóa 6/6 quyển: 18 chương dẫn dắt + 108 Bộ từ theo 6 chặng + 1 chuyên đề thực chiến = lũy kế 10,009 từ độc nhất toàn khóa (+3,820 từ N1 mới, khử trùng 100% xuyên cấp), khép kín 2,137 chữ Hán (+994 chữ N1 mới đủ nét KanjiVG) và lũy kế 827 mẫu ngữ pháp JLPT (+228 mẫu học thuật & cổ văn N1).',
   },
 };
 

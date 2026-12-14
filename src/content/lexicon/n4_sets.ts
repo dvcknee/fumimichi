@@ -10215,6 +10215,102 @@ export const N4_VOCAB_SETS: readonly UnitVocabSet[] = [
         "exampleRubyHtml": "ゲームの<strong>ルール</strong>を<ruby>説明<rt>せつめい</rt></ruby>します。",
         "examplePlain": "ゲームのルールを説明します。",
         "exampleVi": "Tôi giải thích luật chơi của trò chơi."
+      },
+      {
+        "id": "n4s-604",
+        "headword": "ヨーグルト",
+        "reading": "よーぐると",
+        "romaji": "yooguruto",
+        "pitchAccent": 1,
+        "meaningVi": "Sữa chua",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "まいあさくだものと<strong>ヨーグルト</strong>をたべます。",
+        "examplePlain": "まいあさくだものとヨーグルトをたべます。",
+        "exampleVi": "Mỗi sáng tôi ăn trái cây và sữa chua."
+      },
+      {
+        "id": "n4s-605",
+        "headword": "ソーセージ",
+        "reading": "そーせーじ",
+        "romaji": "sooseeji",
+        "pitchAccent": 3,
+        "meaningVi": "Xúc xích",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "おべんとうに<strong>ソーセージ</strong>とたまごをいれました。",
+        "examplePlain": "おべんとうにソーセージとたまごをいれました。",
+        "exampleVi": "Tôi đã cho xúc xích và trứng vào hộp cơm trưa."
+      },
+      {
+        "id": "n4s-606",
+        "headword": "ハンバーガー",
+        "reading": "はんばーがー",
+        "romaji": "hanbaagaa",
+        "pitchAccent": 3,
+        "meaningVi": "Bánh kẹp hamburger",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "ひるやすみにみせで<strong>ハンバーガー</strong>をかいました。",
+        "examplePlain": "ひるやすみにみせでハンバーガーをかいました。",
+        "exampleVi": "Giờ nghỉ trưa tôi đã mua bánh hamburger ở tiệm."
+      },
+      {
+        "id": "n4s-607",
+        "headword": "アルバム",
+        "reading": "あるばむ",
+        "romaji": "arubamu",
+        "pitchAccent": 0,
+        "meaningVi": "Cuốn album ảnh / tuyển tập nhạc",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "かぞくでりょこうの<strong>アルバム</strong>をみました。",
+        "examplePlain": "かぞくでりょこうのアルバムをみました。",
+        "exampleVi": "Cả gia đình cùng xem lại cuốn album ảnh chuyến du lịch."
+      },
+      {
+        "id": "n4s-608",
+        "headword": "ネックレス",
+        "reading": "ねっくれす",
+        "romaji": "nekkuresu",
+        "pitchAccent": 1,
+        "meaningVi": "Dây chuyền đeo cổ",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "ははのたんじょうびに<strong>ネックレス</strong>をおくりました。",
+        "examplePlain": "ははのたんじょうびにネックレスをおくりました。",
+        "exampleVi": "Tôi đã tặng mẹ một sợi dây chuyền nhân dịp sinh nhật."
+      },
+      {
+        "id": "n4s-609",
+        "headword": "イヤリング",
+        "reading": "いやりんぐ",
+        "romaji": "iyaringu",
+        "pitchAccent": 0,
+        "meaningVi": "Hoa tai / bông tai",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "あたらしい<strong>イヤリング</strong>をつけてでかけます。",
+        "examplePlain": "あたらしいイヤリングをつけてでかけます。",
+        "exampleVi": "Tôi đeo đôi bông tai mới rồi đi ra ngoài."
+      },
+      {
+        "id": "n4s-610",
+        "headword": "ベランダ",
+        "reading": "べらんだ",
+        "romaji": "beranda",
+        "pitchAccent": 0,
+        "meaningVi": "Ban công căn hộ",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "てんきがいいので<strong>ベランダ</strong>にせんたくものをほします。",
+        "examplePlain": "てんきがいいのでベランダにせんたくものをほします。",
+        "exampleVi": "Vì trời đẹp nên tôi phơi đồ giặt ngoài ban công."
+      },
+      {
+        "id": "n4s-611",
+        "headword": "バケツ",
+        "reading": "ばけつ",
+        "romaji": "baketsu",
+        "pitchAccent": 0,
+        "meaningVi": "Cái xô đựng nước",
+        "pos": "KATAKANA · N4",
+        "exampleRubyHtml": "そうじのために<strong>バケツ</strong>へみずをくみます。",
+        "examplePlain": "そうじのためにバケツへみずをくみます。",
+        "exampleVi": "Tôi múc nước vào xô để dọn vệ sinh."
       }
     ]
   }

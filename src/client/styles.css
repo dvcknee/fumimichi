@@ -256,6 +256,10 @@ body::before {
   border-bottom-color: var(--border);
 }
 
+.pitch-mora.is-neutral {
+  border-bottom: 1px dotted var(--border);
+}
+
 .pitch-mora.has-drop {
   border-right: 1.8px solid var(--accent);
 }
@@ -1232,12 +1236,16 @@ body::before {
 }
 
 .bonsai-stage-btn {
-  padding: 0.22rem 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.25rem 0;
   border: 1px solid var(--border);
   border-radius: 2px;
   background-color: var(--surface);
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease, transform 90ms ease;
@@ -2138,7 +2146,7 @@ body::before {
 }
 
 .plum-status-slot {
-  min-height: 20px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2151,7 +2159,7 @@ body::before {
   font-size: 0.66rem;
   font-weight: 700;
   line-height: 1.15;
-  padding: 0.12rem 0.28rem;
+  padding: 0.14rem 0.3rem;
   border-radius: 2px;
   white-space: nowrap;
 }
@@ -2168,6 +2176,9 @@ body::before {
 }
 
 .plum-tag.today-pending {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.25rem 0.32rem;
   font-family: inherit;
   color: var(--accent);
   background-color: transparent;

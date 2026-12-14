@@ -229,6 +229,21 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(LEVEL_ACTUAL_STATS.n1.meetsFullBenchmark).toBe(true);
     expect(dict.length).toBeGreaterThanOrEqual(10000);
 
+    // Verify 0 cross-level (headword|reading) duplicates and 0 passage/dialogue title leaks in examplePlain
+    const seenHeadwordReading = new Set<string>();
+    const readingAndListeningTitles = new Set<string>();
+    for (const lesson of bundle.lessons) {
+      if (lesson.reading?.title) readingAndListeningTitles.add(lesson.reading.title);
+      if (lesson.listening?.title) readingAndListeningTitles.add(lesson.listening.title);
+    }
+    for (const entry of dict) {
+      const pairKey = `${entry.headword}|${entry.reading}`;
+      expect(seenHeadwordReading.has(pairKey)).toBe(false);
+      seenHeadwordReading.add(pairKey);
+      expect(entry.examplePlain.length).toBeGreaterThan(0);
+      expect(readingAndListeningTitles.has(entry.examplePlain)).toBe(false);
+    }
+
     // Verify every JLPT grammar chapter across N5, N4, N3, N2, and N1 has nuanceComparisons populated
     const jlptGrammar = bundle.lessons.filter(
       (l) => l.level !== 'kana' && l.kind === 'grammar'

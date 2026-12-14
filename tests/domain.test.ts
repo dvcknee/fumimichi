@@ -65,14 +65,21 @@ describe('Romaji & Active Recall Engine', () => {
 describe('SRS Scheduling Engine', () => {
   const now = '2026-12-08T10:00:00.000Z';
 
-  it('promotes remembered cards through deterministic intervals and resets forgotten cards (happy path)', () => {
+  it('promotes remembered cards through deterministic intervals, separates hard vs good at Box 0, and resets forgotten cards (happy path)', () => {
     const c0 = createInitialSrsCard('n5-vocab-1', now);
-    const c1 = scheduleSrsReview(c0, true, now);
-    expect(c1.box).toBe(1);
-    expect(c1.intervalDays).toBe(1);
-    expect(c1.dueAt).toBe('2026-12-09T10:00:00.000Z');
 
-    const c2 = scheduleSrsReview(c1, true, '2026-12-09T10:00:00.000Z');
+    // At Box 0: 'hard' advances cautiously to Box 1 (+1 day), while 'good'/true jumps to Box 2 (+3 days)
+    const cHardFromZero = scheduleSrsReview(c0, 'hard', now);
+    expect(cHardFromZero.box).toBe(1);
+    expect(cHardFromZero.intervalDays).toBe(1);
+    expect(cHardFromZero.dueAt).toBe('2026-12-09T10:00:00.000Z');
+
+    const cGoodFromZero = scheduleSrsReview(c0, 'good', now);
+    expect(cGoodFromZero.box).toBe(2);
+    expect(cGoodFromZero.intervalDays).toBe(3);
+    expect(cGoodFromZero.dueAt).toBe('2026-12-11T10:00:00.000Z');
+
+    const c2 = scheduleSrsReview(cHardFromZero, true, '2026-12-09T10:00:00.000Z');
     expect(c2.box).toBe(2);
     expect(c2.intervalDays).toBe(3);
 
@@ -85,6 +92,12 @@ describe('SRS Scheduling Engine', () => {
     expect(forgot.box).toBe(0);
     expect(forgot.lapses).toBe(1);
     expect(getDueSrsCards({ a: forgot }, '2026-12-12T10:15:00.000Z')).toHaveLength(1);
+
+    // Leech card at Box 0 (lapses >= 3) stays throttled to Box 1 (+1 day) even on 'good'
+    const leechAtZero = { ...c0, lapses: 3 };
+    const leechPromoted = scheduleSrsReview(leechAtZero, 'good', now);
+    expect(leechPromoted.box).toBe(1);
+    expect(leechPromoted.intervalDays).toBe(1);
   });
 
   it('throws on empty cardId or invalid timestamp (failure path)', () => {

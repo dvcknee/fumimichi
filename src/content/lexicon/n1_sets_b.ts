@@ -49537,6 +49537,648 @@ export const N1_VOCAB_SETS_B: readonly UnitVocabSet[] = [
             "components": "糸 (mịch: nối tiếp sợi tơ) + 売"
           }
         ]
+      },
+      {
+        "id": "n1s-3769",
+        "headword": "間髪を入れず",
+        "reading": "かんはつをいれず",
+        "romaji": "kanhatsuwoirezu",
+        "pitchAccent": 1,
+        "meaningVi": "ngay tức khắc, không chần chừ một khắc nào",
+        "pos": "Quán dụng ngữ",
+        "exampleRubyHtml": "<ruby>質問<rt>しつもん</rt></ruby>が<ruby>終<rt>お</rt></ruby>わるやいなや、<ruby>彼<rt>かれ</rt></ruby>は<strong><ruby>間髪<rt>かんはつ</rt></ruby>を<ruby>入<rt>い</rt></ruby>れず</strong><ruby>的確<rt>てきかく</rt></ruby>に<ruby>答<rt>こた</rt></ruby>えた。",
+        "examplePlain": "質問が終わるやいなや、彼は間髪を入れず的確に答えた。",
+        "exampleVi": "Vừa dứt câu hỏi, anh ấy đã đáp lại chuẩn xác ngay tức khắc không một giây chần chừ.",
+        "sinoViet": "GIAN PHÁT NHẬP",
+        "kanjiBreakdown": [
+          {
+            "kanji": "間",
+            "sinoViet": "GIAN",
+            "strokes": 12,
+            "components": "門 (môn: cánh cổng) + 日 (ánh sáng chiếu qua khe cửa)"
+          },
+          {
+            "kanji": "髪",
+            "sinoViet": "PHÁT",
+            "strokes": 14,
+            "components": "長 + 彡 + 友 (mái tóc 髪の毛)"
+          },
+          {
+            "kanji": "入",
+            "sinoViet": "NHẬP",
+            "strokes": 2,
+            "components": "入 (lối đi nghiêng dẫn vào bên trong)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3770",
+        "headword": "言わずもがな",
+        "reading": "いわずもがな",
+        "romaji": "iwazumogana",
+        "pitchAccent": 0,
+        "meaningVi": "khỏi cần nói cũng rõ; lẽ ra không nên nói thì hơn",
+        "pos": "Quán dụng ngữ",
+        "exampleRubyHtml": "<ruby>基礎<rt>きそ</rt></ruby>の<ruby>重要性<rt>じゅうようせい</rt></ruby>は<strong><ruby>言<rt>い</rt></ruby>わずもがな</strong>だが、<ruby>応用力<rt>おうようりょく</rt></ruby>も<ruby>欠<rt>か</rt></ruby>かせない。",
+        "examplePlain": "基礎の重要性は言わずもがなだが、応用力も欠かせない。",
+        "exampleVi": "Tầm quan trọng của nền tảng thì khỏi cần bàn cãi, nhưng năng lực ứng dụng cũng không thể thiếu.",
+        "sinoViet": "NGÔN",
+        "kanjiBreakdown": [
+          {
+            "kanji": "言",
+            "sinoViet": "NGÔN",
+            "strokes": 7,
+            "components": "亠 + 二 + 口 (lời nói phát ra từ miệng)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3771",
+        "headword": "押しも押されもせぬ",
+        "reading": "おしもおされもせぬ",
+        "romaji": "oshimoosaremosen",
+        "pitchAccent": 1,
+        "meaningVi": "uy tín vững vàng không ai phủ nhận được",
+        "pos": "Quán dụng ngữ",
+        "exampleRubyHtml": "<ruby>彼女<rt>かのじょ</rt></ruby>はいまや<ruby>学会<rt>がっかい</rt></ruby>で<strong><ruby>押<rt>お</rt></ruby>しも<ruby>押<rt>お</rt></ruby>されもせぬ</strong><ruby>第一人者<rt>だいいちにんしゃ</rt></ruby>だ。",
+        "examplePlain": "彼女はいまや学会で押しも押されもせぬ第一人者だ。",
+        "exampleVi": "Bà hiện đã là bậc đầu ngành uy tín vững chắc không ai lay chuyển được trong giới học thuật.",
+        "sinoViet": "ÁP",
+        "kanjiBreakdown": [
+          {
+            "kanji": "押",
+            "sinoViet": "ÁP",
+            "strokes": 8,
+            "components": "扌 (tay) + 甲 (dùng tay ấn, đẩy nút)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3772",
+        "headword": "鳴かず飛ばず",
+        "reading": "なかずとばず",
+        "romaji": "nakazutobazu",
+        "pitchAccent": 1,
+        "meaningVi": "âm thầm mờ nhạt suốt thời gian dài chưa có thành tựu",
+        "pos": "Quán dụng ngữ",
+        "exampleRubyHtml": "<ruby>十年間<rt>じゅうねんかん</rt></ruby><strong><ruby>鳴<rt>な</rt></ruby>かず<ruby>飛<rt>と</rt></ruby>ばず</strong>だった<ruby>作家<rt>さっか</rt></ruby>が<ruby>遂<rt>つい</rt></ruby>に<ruby>大賞<rt>たいしょう</rt></ruby>を<ruby>射止<rt>いと</rt></ruby>めた。",
+        "examplePlain": "十年間鳴かず飛ばずだった作家が遂に大賞を射止めた。",
+        "exampleVi": "Nhà văn suốt mười năm lặng lẽ chưa tạo được tiếng vang cuối cùng đã giành được giải thưởng lớn.",
+        "sinoViet": "MINH PHI",
+        "kanjiBreakdown": [
+          {
+            "kanji": "鳴",
+            "sinoViet": "MINH",
+            "strokes": 14,
+            "components": "口 + 鳥 (tiếng chim hót, chuông reo 鳴る, 鳴く)"
+          },
+          {
+            "kanji": "飛",
+            "sinoViet": "PHI",
+            "strokes": 9,
+            "components": "飛 (đôi cánh tung bay lên không trung)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3773",
+        "headword": "寝耳に水",
+        "reading": "ねみみにみず",
+        "romaji": "nemiminimizu",
+        "pitchAccent": 0,
+        "meaningVi": "sét đánh ngang tai, tin tức bất ngờ không kịp trở tay",
+        "pos": "Quán dụng ngữ",
+        "exampleRubyHtml": "<ruby>突然<rt>とつぜん</rt></ruby>の<ruby>支社閉鎖<rt>ししゃへいさ</rt></ruby>の<ruby>通告<rt>つうこく</rt></ruby>は、<ruby>社員<rt>しゃいん</rt></ruby>にとって<strong><ruby>寝耳<rt>ねみみ</rt></ruby>に<ruby>水<rt>みず</rt></ruby></strong>だった。",
+        "examplePlain": "突然の支社閉鎖の通告は、社員にとって寝耳に水だった。",
+        "exampleVi": "Thông báo đóng cửa chi nhánh đột ngột chẳng khác nào tin sét đánh ngang tai đối với toàn thể nhân viên.",
+        "sinoViet": "TẨM NHĨ THỦY",
+        "kanjiBreakdown": [
+          {
+            "kanji": "寝",
+            "sinoViet": "TẨM",
+            "strokes": 13,
+            "components": "宀 + 爿 + 帚 (nằm ngủ dưới mái nhà)"
+          },
+          {
+            "kanji": "耳",
+            "sinoViet": "NHĨ",
+            "strokes": 6,
+            "components": "耳 (hình dáng vành tai người)"
+          },
+          {
+            "kanji": "水",
+            "sinoViet": "THỦY",
+            "strokes": 4,
+            "components": "水 (dòng nước chảy ở giữa và tia nước hai bên)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3774",
+        "headword": "暗中模索",
+        "reading": "あんちゅうもさく",
+        "romaji": "anchuumosaku",
+        "pitchAccent": 5,
+        "meaningVi": "mò mẫm tìm đường trong bóng tối chưa có manh mối",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>前例<rt>ぜんれい</rt></ruby>のない<ruby>研究<rt>けんきゅう</rt></ruby>は、まさに<strong><ruby>暗中模索<rt>あんちゅうもさく</rt></ruby></strong>の<ruby>連続<rt>れんぞく</rt></ruby>であった。",
+        "examplePlain": "前例のない研究は、まさに暗中模索の連続であった。",
+        "exampleVi": "Công trình nghiên cứu chưa từng có tiền lệ thực sự là một chuỗi ngày mò mẫm tìm hướng đi.",
+        "sinoViet": "ÁM TRUNG MÔ TÁC",
+        "kanjiBreakdown": [
+          {
+            "kanji": "暗",
+            "sinoViet": "ÁM",
+            "strokes": 13,
+            "components": "日 (mặt trời) + 音 (thiếu ánh sáng - tối tăm)"
+          },
+          {
+            "kanji": "中",
+            "sinoViet": "TRUNG",
+            "strokes": 4,
+            "components": "口 + 丨 (nét sổ đi xuyên chính giữa)"
+          },
+          {
+            "kanji": "模",
+            "sinoViet": "MÔ",
+            "strokes": 14,
+            "components": "木 + 莫 (khuôn mẫu quy mô: 規模, 模範)"
+          },
+          {
+            "kanji": "索",
+            "sinoViet": "TÁC",
+            "strokes": 10,
+            "components": "十 + 冖 + 糸 (tìm kiếm tra cứu: 検索, 探索)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3775",
+        "headword": "危機一髪",
+        "reading": "ききいっぱつ",
+        "romaji": "kikiippatsu",
+        "pitchAccent": 4,
+        "meaningVi": "ngàn cân treo sợi tóc, suýt gặp nguy kịch trong gang tấc",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>落石<rt>らくせき</rt></ruby>の<ruby>直前<rt>ちょくぜん</rt></ruby>に<ruby>車<rt>くるま</rt></ruby>を<ruby>止<rt>と</rt></ruby>め、<strong><ruby>危機一髪<rt>ききいっぱつ</rt></ruby></strong>で<ruby>難<rt>なん</rt></ruby>を<ruby>逃<rt>のが</rt></ruby>れた。",
+        "examplePlain": "落石の直前に車を止め、危機一髪で難を逃れた。",
+        "exampleVi": "Dừng xe ngay trước khoảnh khắc đá lở, chúng tôi thoát nạn trong đường tơ kẽ tóc.",
+        "sinoViet": "NGUY CƠ NHẤT PHÁT",
+        "kanjiBreakdown": [
+          {
+            "kanji": "危",
+            "sinoViet": "NGUY",
+            "strokes": 6,
+            "components": "𠂊 + 厂 + 卩 (chênh vênh nguy hiểm: 危ない, 危険)"
+          },
+          {
+            "kanji": "機",
+            "sinoViet": "CƠ",
+            "strokes": 16,
+            "components": "木 + 幾 (cơ cấu máy móc, cơ hội 機会)"
+          },
+          {
+            "kanji": "一",
+            "sinoViet": "NHẤT",
+            "strokes": 1,
+            "components": "Một nét ngang duy nhất chỉ số 1"
+          },
+          {
+            "kanji": "髪",
+            "sinoViet": "PHÁT",
+            "strokes": 14,
+            "components": "長 + 彡 + 友 (mái tóc 髪の毛)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3776",
+        "headword": "針小棒大",
+        "reading": "しんしょうぼうだい",
+        "romaji": "shinshouboudai",
+        "pitchAccent": 0,
+        "meaningVi": "phóng đại chuyện nhỏ bằng cây kim thành to như cây gậy",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>事実<rt>じじつ</rt></ruby>を<strong><ruby>針小棒大<rt>しんしょうぼうだい</rt></ruby></strong>に<ruby>書<rt>か</rt></ruby>き<ruby>立<rt>た</rt></ruby>てる<ruby>記事<rt>きじ</rt></ruby>には<ruby>警戒<rt>けいかい</rt></ruby>が<ruby>要<rt>い</rt></ruby>る。",
+        "examplePlain": "事実を針小棒大に書き立てる記事には警戒が要る。",
+        "exampleVi": "Cần cảnh giác trước những bài báo thổi phồng sự thật chuyện bé xé ra to.",
+        "sinoViet": "CHÂM TIỂU VỔNG ĐẠI",
+        "kanjiBreakdown": [
+          {
+            "kanji": "針",
+            "sinoViet": "CHÂM",
+            "strokes": 10,
+            "components": "金 + 十 (cây kim khâu/kim đồng hồ 針, 方針)"
+          },
+          {
+            "kanji": "小",
+            "sinoViet": "TIỂU",
+            "strokes": 3,
+            "components": "亅 + 八 (hạt nhỏ tách làm hai bên)"
+          },
+          {
+            "kanji": "棒",
+            "sinoViet": "VỔNG",
+            "strokes": 12,
+            "components": "Bộ thủ 木 · Cấu tạo: 木 + 奉 + 𡗗 (12 nét)"
+          },
+          {
+            "kanji": "大",
+            "sinoViet": "ĐẠI",
+            "strokes": 3,
+            "components": "Bộ Đại (大) · hình người dang rộng hai tay"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3777",
+        "headword": "栄枯盛衰",
+        "reading": "えいこせいすい",
+        "romaji": "eikoseisui",
+        "pitchAccent": 5,
+        "meaningVi": "vinh khô thịnh suy, quy luật thăng trầm của thế sự",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>古典<rt>こてん</rt></ruby><ruby>文学<rt>ぶんがく</rt></ruby>は<ruby>王朝<rt>おうちょう</rt></ruby>の<strong><ruby>栄枯盛衰<rt>えいこせいすい</rt></ruby></strong>を<ruby>静<rt>しず</rt></ruby>かに<ruby>映<rt>うつ</rt></ruby>し<ruby>出<rt>だ</rt></ruby>す。",
+        "examplePlain": "古典文学は王朝の栄枯盛衰を静かに映し出す。",
+        "exampleVi": "Văn học cổ điển lặng lẽ phản chiếu quy luật thịnh suy thăng trầm của các triều đại.",
+        "sinoViet": "VINH KHÔ THỊNH SUY",
+        "kanjiBreakdown": [
+          {
+            "kanji": "栄",
+            "sinoViet": "VINH",
+            "strokes": 9,
+            "components": "⺌ + 冖 + 木 (cây cối tốt tươi, dinh dưỡng 栄養)"
+          },
+          {
+            "kanji": "枯",
+            "sinoViet": "KHÔ",
+            "strokes": 9,
+            "components": "木 + 古 (cây héo khô cạn: 枯れる)"
+          },
+          {
+            "kanji": "盛",
+            "sinoViet": "THỊNH",
+            "strokes": 11,
+            "components": "成 + 皿 (hưng thịnh sôi nổi: 盛ん, 盛り上がる)"
+          },
+          {
+            "kanji": "衰",
+            "sinoViet": "SUY",
+            "strokes": 10,
+            "components": "亠 + 口 + 衣 (suy giảm suy yếu: 衰える, 衰退)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3778",
+        "headword": "温故知新",
+        "reading": "おんこちしん",
+        "romaji": "onkochishin",
+        "pitchAccent": 5,
+        "meaningVi": "ôn cố tri tân (ôn chuyện xưa để thấu hiểu lẽ mới)",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<strong><ruby>温故知新<rt>おんこちしん</rt></ruby></strong>の<ruby>精神<rt>せいしん</rt></ruby>で<ruby>伝統工芸<rt>でんとうこうげい</rt></ruby>に<ruby>新技術<rt>しんぎじゅつ</rt></ruby>を<ruby>融<rt>と</rt></ruby>け<ruby>込<rt>こ</rt></ruby>ませる。",
+        "examplePlain": "温故知新の精神で伝統工芸に新技術を融け込ませる。",
+        "exampleVi": "Với tinh thần ôn cố tri tân, người nghệ nhân hòa quyện kỹ thuật mới vào nghề thủ công truyền thống.",
+        "sinoViet": "ÔN CỐ TRI TÂN",
+        "kanjiBreakdown": [
+          {
+            "kanji": "温",
+            "sinoViet": "ÔN",
+            "strokes": 12,
+            "components": "氵 + 昷 (ấm áp ôn hòa, nhiệt độ 温度, 気温)"
+          },
+          {
+            "kanji": "故",
+            "sinoViet": "CỐ",
+            "strokes": 9,
+            "components": "古 + 攵 (sự cố phát sinh)"
+          },
+          {
+            "kanji": "知",
+            "sinoViet": "TRI",
+            "strokes": 8,
+            "components": "矢 (mũi tên) + 口 (hiểu biết nhanh nhạy)"
+          },
+          {
+            "kanji": "新",
+            "sinoViet": "TÂN",
+            "strokes": 13,
+            "components": "立 + 木 + 斤 (dùng rìu đẽo gỗ tươi mới)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3779",
+        "headword": "空前絶後",
+        "reading": "くうぜんぜつご",
+        "romaji": "kuuzenzetsugo",
+        "pitchAccent": 5,
+        "meaningVi": "vô tiền khoáng hậu (trước chưa từng có, sau khó lặp lại)",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "その<ruby>展覧会<rt>てんらんかい</rt></ruby>は<strong><ruby>空前絶後<rt>くうぜんぜつご</rt></ruby></strong>の<ruby>来場者数<rt>らいじょうしゃすう</rt></ruby>を<ruby>記録<rt>きろく</rt></ruby>した。",
+        "examplePlain": "その展覧会は空前絶後の来場者数を記録した。",
+        "exampleVi": "Cuộc triển lãm đó đã ghi nhận lượng khách tham quan kỷ lục vô tiền khoáng hậu.",
+        "sinoViet": "KHÔNG TIỀN TUYỆT HẬU",
+        "kanjiBreakdown": [
+          {
+            "kanji": "空",
+            "sinoViet": "KHÔNG",
+            "strokes": 8,
+            "components": "穴 (vòm cao) + 工 (bầu trời khoáng đạt)"
+          },
+          {
+            "kanji": "前",
+            "sinoViet": "TIỀN",
+            "strokes": 9,
+            "components": "Phía trước (trước mặt hoặc trước mốc giờ)"
+          },
+          {
+            "kanji": "絶",
+            "sinoViet": "TUYỆT",
+            "strokes": 12,
+            "components": "糸 + 色 (tuyệt đối đứt đoạn: 絶対, 絶滅, 絶える)"
+          },
+          {
+            "kanji": "後",
+            "sinoViet": "HẬU",
+            "strokes": 9,
+            "components": "彳 (bước chân) + 幺 + 夂 (theo sau, phía sau)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3780",
+        "headword": "言語道断",
+        "reading": "ごんごどうだん",
+        "romaji": "gongodoudan",
+        "pitchAccent": 5,
+        "meaningVi": "quá sức phi lý không còn lời nào bào chữa được",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>試験<rt>しけん</rt></ruby>データの<ruby>改竄<rt>かいざん</rt></ruby>など<strong><ruby>言語道断<rt>ごんごどうだん</rt></ruby></strong>の<ruby>行為<rt>こうい</rt></ruby>である。",
+        "examplePlain": "試験データの改竄など言語道断の行為である。",
+        "exampleVi": "Hành vi làm giả dữ liệu kiểm nghiệm là điều tuyệt đối không thể chấp nhận.",
+        "sinoViet": "NGÔN NGỮ ĐẠO ĐOÁN",
+        "kanjiBreakdown": [
+          {
+            "kanji": "言",
+            "sinoViet": "NGÔN",
+            "strokes": 7,
+            "components": "亠 + 二 + 口 (lời nói phát ra từ miệng)"
+          },
+          {
+            "kanji": "語",
+            "sinoViet": "NGỮ",
+            "strokes": 14,
+            "components": "言 (ngôn: lời nói) + 吾 (ta trao đổi ngôn từ)"
+          },
+          {
+            "kanji": "道",
+            "sinoViet": "ĐẠO",
+            "strokes": 12,
+            "components": "辶 (bước đi) + 首 (con đường đi thẳng)"
+          },
+          {
+            "kanji": "断",
+            "sinoViet": "ĐOÁN",
+            "strokes": 11,
+            "components": "米 + 斤 (lưỡi rìu cắt dứt khoát, phán đoán 判断)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3781",
+        "headword": "不言実行",
+        "reading": "ふげんじっこう",
+        "romaji": "fugenjikkou",
+        "pitchAccent": 5,
+        "meaningVi": "lặng lẽ bắt tay vào làm thay vì nói suông",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>彼<rt>かれ</rt></ruby>は<strong><ruby>不言実行<rt>ふげんじっこう</rt></ruby></strong>を<ruby>貫<rt>つらぬ</rt></ruby>き、<ruby>結果<rt>けっか</rt></ruby>で<ruby>信頼<rt>しんらい</rt></ruby>を<ruby>勝<rt>か</rt></ruby>ち<ruby>取<rt>と</rt></ruby>った。",
+        "examplePlain": "彼は不言実行を貫き、結果で信頼を勝ち取った。",
+        "exampleVi": "Anh kiên trì phương châm ít nói làm nhiều và giành được tín nhiệm bằng chính kết quả.",
+        "sinoViet": "BẤT NGÔN THỰC HÀNH",
+        "kanjiBreakdown": [
+          {
+            "kanji": "不",
+            "sinoViet": "BẤT",
+            "strokes": 4,
+            "components": "不 (tiếp đầu ngữ phủ định: 不安, 不便, 不足)"
+          },
+          {
+            "kanji": "言",
+            "sinoViet": "NGÔN",
+            "strokes": 7,
+            "components": "亠 + 二 + 口 (lời nói phát ra từ miệng)"
+          },
+          {
+            "kanji": "実",
+            "sinoViet": "THỰC",
+            "strokes": 8,
+            "components": "宀 + 貫 (quả thật, thực tế 実際)"
+          },
+          {
+            "kanji": "行",
+            "sinoViet": "HÀNH",
+            "strokes": 6,
+            "components": "Giao lộ bốn ngả đường (đi: いく)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3782",
+        "headword": "一刀両断",
+        "reading": "いっとうりょうだん",
+        "romaji": "ittouryoudan",
+        "pitchAccent": 5,
+        "meaningVi": "giải quyết dứt khoát một nhát đứt đôi không dây dưa",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>議長<rt>ぎちょう</rt></ruby>は<ruby>曖昧<rt>あいまい</rt></ruby>な<ruby>妥協案<rt>だきょうあん</rt></ruby>を<strong><ruby>一刀両断<rt>いっとうりょうだん</rt></ruby></strong>に<ruby>退<rt>しりぞ</rt></ruby>けた。",
+        "examplePlain": "議長は曖昧な妥協案を一刀両断に退けた。",
+        "exampleVi": "Chủ tọa dứt khoát bác bỏ phương án thỏa hiệp nửa vời.",
+        "sinoViet": "NHẤT ĐAO LƯỠNG ĐOÁN",
+        "kanjiBreakdown": [
+          {
+            "kanji": "一",
+            "sinoViet": "NHẤT",
+            "strokes": 1,
+            "components": "Một nét ngang duy nhất chỉ số 1"
+          },
+          {
+            "kanji": "刀",
+            "sinoViet": "ĐAO",
+            "strokes": 2,
+            "components": "Một thanh đao duy nhất"
+          },
+          {
+            "kanji": "両",
+            "sinoViet": "LƯỠNG",
+            "strokes": 6,
+            "components": "一 + 冂 + 山 (cả hai bên: 両親, 両方)"
+          },
+          {
+            "kanji": "断",
+            "sinoViet": "ĐOÁN",
+            "strokes": 11,
+            "components": "米 + 斤 (lưỡi rìu cắt dứt khoát, phán đoán 判断)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3783",
+        "headword": "厚顔無恥",
+        "reading": "こうがんむち",
+        "romaji": "kouganmuchi",
+        "pitchAccent": 5,
+        "meaningVi": "mặt dày vô sỉ, không chút hổ thẹn",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>責任<rt>せきにん</rt></ruby>を<ruby>部下<rt>ぶか</rt></ruby>に<ruby>転嫁<rt>てんか</rt></ruby>する<strong><ruby>厚顔無恥<rt>こうがんむち</rt></ruby></strong>な<ruby>態度<rt>たいど</rt></ruby>に<ruby>批判<rt>ひはん</rt></ruby>が<ruby>集<rt>あつ</rt></ruby>まった。",
+        "examplePlain": "責任を部下に転嫁する厚顔無恥な態度に批判が集まった。",
+        "exampleVi": "Thái độ trơ trẽn đổ hết trách nhiệm cho cấp dưới đã vấp phải làn sóng chỉ trích.",
+        "sinoViet": "HẬU NHAN VÔ SỈ",
+        "kanjiBreakdown": [
+          {
+            "kanji": "厚",
+            "sinoViet": "HẬU",
+            "strokes": 9,
+            "components": "厂 + 日 + 子 (dày dặn nồng hậu 厚い)"
+          },
+          {
+            "kanji": "顔",
+            "sinoViet": "NHAN",
+            "strokes": 18,
+            "components": "彦 + 頁 (diện mạo, khuôn mặt)"
+          },
+          {
+            "kanji": "無",
+            "sinoViet": "VÔ",
+            "strokes": 12,
+            "components": "無 (không có: 無料, 無理, 無駄)"
+          },
+          {
+            "kanji": "恥",
+            "sinoViet": "SỈ",
+            "strokes": 10,
+            "components": "耳 + 心 (đỏ tai xấu hổ ngại ngùng 恥ずかしい)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3784",
+        "headword": "支離滅裂",
+        "reading": "しりめつれつ",
+        "romaji": "shirimetsuretsu",
+        "pitchAccent": 5,
+        "meaningVi": "rời rạc lộn xộn, tiền hậu bất nhất không có mạch lạc",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>動揺<rt>どうよう</rt></ruby>のあまり、<ruby>証人<rt>しょうにん</rt></ruby>の<ruby>説明<rt>せつめい</rt></ruby>は<strong><ruby>支離滅裂<rt>しりめつれつ</rt></ruby></strong>になった。",
+        "examplePlain": "動揺のあまり、証人の説明は支離滅裂になった。",
+        "exampleVi": "Vì quá bối rối nên lời giải thích của nhân chứng trở nên lộn xộn rời rạc.",
+        "sinoViet": "CHI LY DIỆT LIỆT",
+        "kanjiBreakdown": [
+          {
+            "kanji": "支",
+            "sinoViet": "CHI",
+            "strokes": 4,
+            "components": "十 + 又 (nhánh phân chia, chi trả 支出, chi nhánh)"
+          },
+          {
+            "kanji": "離",
+            "sinoViet": "LY",
+            "strokes": 19,
+            "components": "离 + 隹 (rời xa khoảng cách: 離れる, 距離)"
+          },
+          {
+            "kanji": "滅",
+            "sinoViet": "DIỆT",
+            "strokes": 13,
+            "components": "氵 + 戌 + 火 (tiêu diệt tắt sáng: 絶滅, 点滅)"
+          },
+          {
+            "kanji": "裂",
+            "sinoViet": "LIỆT",
+            "strokes": 12,
+            "components": "列 + 衣 (rách toạc phân liệt: 裂ける, 分裂)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3785",
+        "headword": "心機一転",
+        "reading": "しんきいってん",
+        "romaji": "shinkiitten",
+        "pitchAccent": 5,
+        "meaningVi": "đổi mới tâm thế hoàn toàn để bắt đầu chặng đường mới",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>異動<rt>いどう</rt></ruby>を<ruby>機<rt>き</rt></ruby>に<strong><ruby>心機一転<rt>しんきいってん</rt></ruby></strong>、<ruby>新分野<rt>しんぶんや</rt></ruby>の<ruby>開拓<rt>かいたく</rt></ruby>に<ruby>挑<rt>いど</rt></ruby>む。",
+        "examplePlain": "異動を機に心機一転、新分野の開拓に挑む。",
+        "exampleVi": "Nhân đợt luân chuyển công tác, tôi làm mới hoàn toàn tâm thế để thử sức khai phá lĩnh vực mới.",
+        "sinoViet": "TÂM CƠ NHẤT CHUYỂN",
+        "kanjiBreakdown": [
+          {
+            "kanji": "心",
+            "sinoViet": "TÂM",
+            "strokes": 4,
+            "components": "Bộ Tâm (心) · trái tim, tấm lòng (こころ)"
+          },
+          {
+            "kanji": "機",
+            "sinoViet": "CƠ",
+            "strokes": 16,
+            "components": "木 + 幾 (cơ cấu máy móc, cơ hội 機会)"
+          },
+          {
+            "kanji": "一",
+            "sinoViet": "NHẤT",
+            "strokes": 1,
+            "components": "Một nét ngang duy nhất chỉ số 1"
+          },
+          {
+            "kanji": "転",
+            "sinoViet": "CHUYỂN",
+            "strokes": 11,
+            "components": "車 (bánh xe) + 云 (lăn vòng quay: ころぶ)"
+          }
+        ]
+      },
+      {
+        "id": "n1s-3786",
+        "headword": "千差万別",
+        "reading": "せんさばんべつ",
+        "romaji": "sensabanbetsu",
+        "pitchAccent": 5,
+        "meaningVi": "muôn hình vạn trạng, khác biệt đa dạng vô cùng",
+        "pos": "Tứ tự thành ngữ",
+        "exampleRubyHtml": "<ruby>学習者<rt>がくしゅうしゃ</rt></ruby>の<ruby>動機<rt>どうき</rt></ruby>や<ruby>背景<rt>はいけい</rt></ruby>は<strong><ruby>千差万別<rt>せんさばんべつ</rt></ruby></strong>である。",
+        "examplePlain": "学習者の動機や背景は千差万別である。",
+        "exampleVi": "Động lực và nền tảng của mỗi người học đa dạng muôn hình vạn trạng.",
+        "sinoViet": "THIÊN SAI VẠN BIỆT",
+        "kanjiBreakdown": [
+          {
+            "kanji": "千",
+            "sinoViet": "THIÊN",
+            "strokes": 3,
+            "components": "ノ + 十 (một nghìn)"
+          },
+          {
+            "kanji": "差",
+            "sinoViet": "SAI",
+            "strokes": 10,
+            "components": "羊 + 工 (chênh lệch khác biệt: 差, 差別, 交差点)"
+          },
+          {
+            "kanji": "万",
+            "sinoViet": "VẠN",
+            "strokes": 3,
+            "components": "Đơn vị 10.000 của Nhật Bản"
+          },
+          {
+            "kanji": "別",
+            "sinoViet": "BIỆT",
+            "strokes": 7,
+            "components": "口 + 刀 + 刂 (chia tách riêng biệt: 特別, 区別)"
+          }
+        ]
       }
     ]
   }

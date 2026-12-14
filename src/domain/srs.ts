@@ -63,7 +63,12 @@ export function scheduleSrsReview(
     };
   }
 
-  const nextBox = Math.min(current.box + 1, SRS_BOX_INTERVALS_DAYS.length - 1);
+  // At Box 0 (new or freshly reset card), 'good' jumps directly to Box 2 (+3 days) so it is clearly distinct from 'hard' (Box 1, +1 day), unless the card is a leech (lapses >= 3)
+  const rawNextBox =
+    current.box === 0 && current.lapses < SRS_LEECH_LAPSE_THRESHOLD
+      ? 2
+      : current.box + 1;
+  const nextBox = Math.min(rawNextBox, SRS_BOX_INTERVALS_DAYS.length - 1);
   const baseDays = SRS_BOX_INTERVALS_DAYS[nextBox];
   // Throttle interval expansion by 50% for leech cards (lapses >= 3) so frequently missed words are reinforced sooner
   const intervalDays =

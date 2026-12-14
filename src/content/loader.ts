@@ -1,6 +1,7 @@
 import {
   LEVEL_ORDER,
   type CurriculumBundle,
+  type DialogueLine,
   type GrammarTheory,
   type KanjiBreakdownItem,
   type Lesson,
@@ -283,6 +284,38 @@ export function loadAllStudyCardsWithMeta(): Promise<IndexedStudyCard[]> {
       loadThematicVocabPacks(),
       loadAllUnitVocabSets(),
     ]).then(([lessons, packs, unitSets]) => {
+      const verifiedPitchMap = new Map<string, number>();
+      for (const lesson of lessons) {
+        for (const card of lesson.cards ?? []) {
+          if (card.pitchAccent !== undefined) {
+            verifiedPitchMap.set(`${card.headword}|${card.reading}`, card.pitchAccent);
+          }
+        }
+        for (const kt of lesson.reading?.keyTerms ?? []) {
+          if (kt.pitchAccent !== undefined) {
+            verifiedPitchMap.set(`${kt.term}|${kt.reading}`, kt.pitchAccent);
+          }
+        }
+        for (const kt of lesson.listening?.keyTerms ?? []) {
+          if (kt.pitchAccent !== undefined) {
+            verifiedPitchMap.set(`${kt.term}|${kt.reading}`, kt.pitchAccent);
+          }
+        }
+      }
+      for (const pack of packs) {
+        for (const card of pack.cards) {
+          if (card.pitchAccent !== undefined) {
+            verifiedPitchMap.set(`${card.headword}|${card.reading}`, card.pitchAccent);
+          }
+        }
+      }
+
+      const withInheritedPitch = (card: StudyCard): StudyCard => {
+        if (card.pitchAccent !== undefined) return card;
+        const inherited = verifiedPitchMap.get(`${card.headword}|${card.reading}`);
+        return inherited !== undefined ? { ...card, pitchAccent: inherited } : card;
+      };
+
       const list: IndexedStudyCard[] = [];
       for (const lesson of lessons) {
         if (!lesson.cards) continue;
@@ -290,7 +323,7 @@ export function loadAllStudyCardsWithMeta(): Promise<IndexedStudyCard[]> {
           lesson.kind === 'kanji' ? 'kanji' : lesson.kind === 'kana' ? 'kana' : 'vocab';
         for (const card of lesson.cards) {
           list.push({
-            card,
+            card: withInheritedPitch(card),
             level: lesson.level,
             category: cat,
             sourceId: lesson.id,
@@ -301,7 +334,7 @@ export function loadAllStudyCardsWithMeta(): Promise<IndexedStudyCard[]> {
       for (const pack of packs) {
         for (const card of pack.cards) {
           list.push({
-            card,
+            card: withInheritedPitch(card),
             level: pack.level,
             category: 'thematic',
             sourceId: `topic:${pack.id}`,
@@ -318,7 +351,7 @@ export function loadAllStudyCardsWithMeta(): Promise<IndexedStudyCard[]> {
                 ? 'kanji'
                 : 'vocab';
           list.push({
-            card,
+            card: withInheritedPitch(card),
             level: vset.level,
             category: cat,
             sourceId: `set:${vset.id}`,
@@ -395,7 +428,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v5.4';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v5.5';
     const cache = await window.caches.open(targetCacheName);
 
     const urlsToWarm = new Set<string>([
@@ -463,6 +496,70 @@ export async function preloadAllOfflineVolumes(): Promise<number> {
   return lessons.length;
 }
 
+function stripRubyMarkupToPlain(rubyHtml: string): string {
+  return rubyHtml
+    .replace(/<rt>[\s\S]*?<\/rt>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .trim();
+}
+
+function buildInflectionStem(surface: string): string {
+  return surface.replace(/[〜～]/g, '').replace(/[るうくぐすつぬぶむい]$/, '');
+}
+
+export function extractReadingContextSentence(
+  paragraphsRubyHtml: readonly string[],
+  term: string,
+  reading: string
+): string {
+  const sentences = paragraphsRubyHtml
+    .map(stripRubyMarkupToPlain)
+    .flatMap((p) => p.split(/(?<=[。！？])/))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const cleanTerm = term.replace(/[〜～]/g, '');
+  const exact = sentences.find((s) => s.includes(cleanTerm) || s.includes(reading));
+  if (exact) return exact;
+  const stem = buildInflectionStem(cleanTerm);
+  const readingStem = buildInflectionStem(reading);
+  const inflected = sentences.find(
+    (s) =>
+      (stem.length >= 1 && s.includes(stem)) ||
+      (readingStem.length >= 2 && s.includes(readingStem))
+  );
+  return inflected ?? sentences[0] ?? '';
+}
+
+export function extractListeningContextSentence(
+  lines: readonly DialogueLine[],
+  term: string,
+  reading: string
+): string {
+  const cleanTerm = term.replace(/[〜～]/g, '');
+  const exactLine = lines.find(
+    (ln) => ln.plainJp.includes(cleanTerm) || ln.plainJp.includes(reading)
+  );
+  if (exactLine) return exactLine.plainJp.trim();
+
+  const stem = buildInflectionStem(cleanTerm);
+  const readingStem = buildInflectionStem(reading);
+  const inflectedLine = lines.find(
+    (ln) =>
+      (stem.length >= 1 && ln.plainJp.includes(stem)) ||
+      (readingStem.length >= 2 && ln.plainJp.includes(readingStem))
+  );
+  if (inflectedLine) return inflectedLine.plainJp.trim();
+
+  const speakerLine = lines.find(
+    (ln) => ln.speaker.includes(cleanTerm) || ln.speaker.includes(reading)
+  );
+  if (speakerLine) {
+    const jpRole = speakerLine.speaker.split(/\s*\(/)[0].trim();
+    return `${jpRole}：「${speakerLine.plainJp.trim()}」`;
+  }
+  return lines[0]?.plainJp.trim() ?? '';
+}
+
 export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
   if (!dictionaryPromise) {
     dictionaryPromise = Promise.all([
@@ -471,21 +568,93 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
       loadAllUnitVocabSets(),
     ]).then(([lessons, packs, unitSets]) => {
       const entries: DictionaryEntry[] = [];
-      const seenPerLevel = new Set<string>();
-      const pushUnique = (entry: DictionaryEntry) => {
-        const key = `${entry.level}|${entry.headword}|${entry.reading}`;
-        if (seenPerLevel.has(key)) return;
-        seenPerLevel.add(key);
+      const seenByHeadwordReading = new Map<string, DictionaryEntry>();
+
+      const pushGloballyUnique = (entry: DictionaryEntry) => {
+        const key = `${entry.headword}|${entry.reading}`;
+        const existing = seenByHeadwordReading.get(key);
+        if (existing) {
+          if (existing.pitchAccent === undefined && entry.pitchAccent !== undefined) {
+            existing.pitchAccent = entry.pitchAccent;
+          }
+          if (!existing.sinoViet && entry.sinoViet) {
+            existing.sinoViet = entry.sinoViet;
+          }
+          return;
+        }
+        seenByHeadwordReading.set(key, entry);
         entries.push(entry);
       };
 
-      for (const lesson of lessons) {
-        const lvlUpper = lesson.level.toUpperCase();
-        if (lesson.cards) {
-          for (const card of lesson.cards) {
-            pushUnique({
+      for (const lvl of LEVEL_ORDER) {
+        const lvlUpper = lvl.toUpperCase();
+
+        for (const lesson of lessons) {
+          if (lesson.level !== lvl) continue;
+          if (lesson.cards) {
+            for (const card of lesson.cards) {
+              pushGloballyUnique({
+                id: card.id,
+                lessonId: lesson.id,
+                level: lvlUpper,
+                headword: card.headword,
+                reading: card.reading,
+                sinoViet: card.sinoViet,
+                pitchAccent: card.pitchAccent,
+                meaningVi: card.meaningVi,
+                examplePlain: card.examplePlain,
+                lessonTitle: lesson.title,
+              });
+            }
+          }
+          if (lesson.reading) {
+            for (const kt of lesson.reading.keyTerms) {
+              pushGloballyUnique({
+                id: `${lesson.id}-${kt.term}`,
+                lessonId: lesson.id,
+                level: lvlUpper,
+                headword: kt.term,
+                reading: kt.reading,
+                sinoViet: kt.sinoViet,
+                pitchAccent: kt.pitchAccent,
+                meaningVi: kt.meaningVi,
+                examplePlain: extractReadingContextSentence(
+                  lesson.reading.paragraphsRubyHtml,
+                  kt.term,
+                  kt.reading
+                ),
+                lessonTitle: lesson.title,
+              });
+            }
+          }
+          if (lesson.listening) {
+            for (const kt of lesson.listening.keyTerms) {
+              pushGloballyUnique({
+                id: `${lesson.id}-${kt.term}`,
+                lessonId: lesson.id,
+                level: lvlUpper,
+                headword: kt.term,
+                reading: kt.reading,
+                sinoViet: kt.sinoViet,
+                pitchAccent: kt.pitchAccent,
+                meaningVi: kt.meaningVi,
+                examplePlain: extractListeningContextSentence(
+                  lesson.listening.lines,
+                  kt.term,
+                  kt.reading
+                ),
+                lessonTitle: lesson.title,
+              });
+            }
+          }
+        }
+
+        for (const pack of packs) {
+          if (pack.level !== lvl) continue;
+          for (const card of pack.cards) {
+            pushGloballyUnique({
               id: card.id,
-              lessonId: lesson.id,
+              lessonId: `topic:${pack.id}`,
               level: lvlUpper,
               headword: card.headword,
               reading: card.reading,
@@ -493,77 +662,30 @@ export function loadCourseDictionary(): Promise<DictionaryEntry[]> {
               pitchAccent: card.pitchAccent,
               meaningVi: card.meaningVi,
               examplePlain: card.examplePlain,
-              lessonTitle: lesson.title,
+              lessonTitle: `Chuyên đề: ${pack.titleVi}`,
             });
           }
         }
-        if (lesson.reading) {
-          for (const kt of lesson.reading.keyTerms) {
-            pushUnique({
-              id: `${lesson.id}-${kt.term}`,
-              lessonId: lesson.id,
+
+        for (const vset of unitSets) {
+          if (vset.level !== lvl) continue;
+          for (const card of vset.cards) {
+            pushGloballyUnique({
+              id: card.id,
+              lessonId: `set:${vset.id}`,
               level: lvlUpper,
-              headword: kt.term,
-              reading: kt.reading,
-              sinoViet: kt.sinoViet,
-              pitchAccent: kt.pitchAccent,
-              meaningVi: kt.meaningVi,
-              examplePlain: lesson.reading.title,
-              lessonTitle: lesson.title,
-            });
-          }
-        }
-        if (lesson.listening) {
-          for (const kt of lesson.listening.keyTerms) {
-            pushUnique({
-              id: `${lesson.id}-${kt.term}`,
-              lessonId: lesson.id,
-              level: lvlUpper,
-              headword: kt.term,
-              reading: kt.reading,
-              sinoViet: kt.sinoViet,
-              pitchAccent: kt.pitchAccent,
-              meaningVi: kt.meaningVi,
-              examplePlain: lesson.listening.title,
-              lessonTitle: lesson.title,
+              headword: card.headword,
+              reading: card.reading,
+              sinoViet: card.sinoViet,
+              pitchAccent: card.pitchAccent,
+              meaningVi: card.meaningVi,
+              examplePlain: card.examplePlain,
+              lessonTitle: vset.titleVi,
             });
           }
         }
       }
-      for (const pack of packs) {
-        const lvlUpper = pack.level.toUpperCase();
-        for (const card of pack.cards) {
-          pushUnique({
-            id: card.id,
-            lessonId: `topic:${pack.id}`,
-            level: lvlUpper,
-            headword: card.headword,
-            reading: card.reading,
-            sinoViet: card.sinoViet,
-            pitchAccent: card.pitchAccent,
-            meaningVi: card.meaningVi,
-            examplePlain: card.examplePlain,
-            lessonTitle: `Chuyên đề: ${pack.titleVi}`,
-          });
-        }
-      }
-      for (const vset of unitSets) {
-        const lvlUpper = vset.level.toUpperCase();
-        for (const card of vset.cards) {
-          pushUnique({
-            id: card.id,
-            lessonId: `set:${vset.id}`,
-            level: lvlUpper,
-            headword: card.headword,
-            reading: card.reading,
-            sinoViet: card.sinoViet,
-            pitchAccent: card.pitchAccent,
-            meaningVi: card.meaningVi,
-            examplePlain: card.examplePlain,
-            lessonTitle: vset.titleVi,
-          });
-        }
-      }
+
       return entries;
     });
   }

@@ -10,13 +10,14 @@ import {
   PLACEMENT_TESTS,
 } from '../../content/index';
 import { isLessonUnlocked, isLevelUnlockedForViewer } from '../../domain/progress';
-import type {
-  LessonKind,
-  LessonOutline,
-  LevelId,
-  PlacementTest,
-  UnitVocabSet,
-  UserProgressState,
+import {
+  LEVEL_ORDER,
+  type LessonKind,
+  type LessonOutline,
+  type LevelId,
+  type PlacementTest,
+  type UnitVocabSet,
+  type UserProgressState,
 } from '../../domain/types';
 import { HankoSeal, IconLock } from './Icons';
 
@@ -113,6 +114,23 @@ export function RoadmapView({
   const benchmark = LEVEL_BENCHMARKS[selectedLevel];
   const actualStats = LEVEL_ACTUAL_STATS[selectedLevel];
   const guide = LEVEL_CURRICULUM_GUIDES[selectedLevel];
+
+  const cumulativeStats = useMemo(() => {
+    const idx = LEVEL_ORDER.indexOf(selectedLevel);
+    const slice = LEVEL_ORDER.slice(0, idx + 1);
+    let kanji = 0;
+    let vocab = 0;
+    let grammar = 0;
+    for (const lvl of slice) {
+      const st = LEVEL_ACTUAL_STATS[lvl];
+      vocab += st.vocabCount;
+      if (lvl !== 'kana') {
+        kanji += st.kanjiCount;
+        grammar += st.grammarPatternCount;
+      }
+    }
+    return { kanji, vocab, grammar };
+  }, [selectedLevel]);
   const [levelVocabSets, setLevelVocabSets] = useState<readonly UnitVocabSet[]>([]);
 
   useEffect(() => {
@@ -363,25 +381,44 @@ export function RoadmapView({
           <div className="exam-score-grid">
             <div className="exam-score-cell">
               <span className="kicker">
-                {selectedLevel === 'kana' ? 'MẶT CHỮ KANA & BIẾN ÂM' : 'CHỮ HÁN (THỰC CÓ / MỐC JLPT)'}
+                {selectedLevel === 'kana'
+                  ? 'MẶT CHỮ KANA & BIẾN ÂM'
+                  : selectedLevel === 'n5'
+                    ? 'CHỮ HÁN (THỰC CÓ / MỐC JLPT)'
+                    : 'CHỮ HÁN (LŨY KẾ / MỐC JLPT)'}
               </span>
               <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
-                Hiện có: {actualStats.kanjiCount} {selectedLevel === 'kana' ? 'âm Kana' : 'chữ Hán'}
+                {selectedLevel === 'kana'
+                  ? `Hiện có: ${actualStats.kanjiCount} âm Kana`
+                  : selectedLevel === 'n5'
+                    ? `Hiện có: ${actualStats.kanjiCount} chữ Hán`
+                    : `Lũy kế: ${cumulativeStats.kanji.toLocaleString('vi-VN')} chữ (+${actualStats.kanjiCount.toLocaleString('vi-VN')} mới)`}
               </span>
               <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetKanji}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">TỪ VỰNG (THỰC CÓ / MỐC JLPT)</span>
+              <span className="kicker">
+                {selectedLevel === 'kana' ? 'TỪ VỰNG (THỰC CÓ / MỐC CHUẨN)' : 'TỪ VỰNG (LŨY KẾ / MỐC JLPT)'}
+              </span>
               <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
-                Hiện có: {actualStats.vocabCount} mục từ
+                {selectedLevel === 'kana'
+                  ? `Hiện có: ${actualStats.vocabCount} mục từ`
+                  : `Lũy kế: ${cumulativeStats.vocab.toLocaleString('vi-VN')} từ (+${actualStats.vocabCount.toLocaleString('vi-VN')} mới)`}
               </span>
               <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetVocab}</span>
             </div>
             <div className="exam-score-cell">
-              <span className="kicker">NGỮ PHÁP (THỰC CÓ / MỐC JLPT)</span>
+              <span className="kicker">
+                {selectedLevel === 'kana' || selectedLevel === 'n5'
+                  ? 'NGỮ PHÁP (THỰC CÓ / MỐC JLPT)'
+                  : 'NGỮ PHÁP (LŨY KẾ / MỐC JLPT)'}
+              </span>
               <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
-                Hiện có: {actualStats.grammarPatternCount}{' '}
-                {selectedLevel === 'kana' ? 'quy tắc phách' : 'mẫu câu'}
+                {selectedLevel === 'kana'
+                  ? `Hiện có: ${actualStats.grammarPatternCount} quy tắc phách`
+                  : selectedLevel === 'n5'
+                    ? `Hiện có: ${actualStats.grammarPatternCount} mẫu câu`
+                    : `Lũy kế: ${cumulativeStats.grammar.toLocaleString('vi-VN')} mẫu (+${actualStats.grammarPatternCount.toLocaleString('vi-VN')} mới)`}
               </span>
               <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetGrammar}</span>
             </div>

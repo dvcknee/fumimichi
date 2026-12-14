@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  extractListeningContextSentence,
+  extractReadingContextSentence,
   LEVEL_METAS,
   loadAllCourseCards,
   loadCourseDictionary,
@@ -94,6 +96,19 @@ export function LessonPlayer({
   const [notebookOpen, setNotebookOpen] = useState<boolean>(false);
   const [dictQuery, setDictQuery] = useState<string>('');
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    const syncOnline = () => setIsOffline(!navigator.onLine);
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
+  }, []);
   const [activeGloss, setActiveGloss] = useState<GlossaryTerm | null>(null);
   const [activeStrokeKanji, setActiveStrokeKanji] = useState<string | null>(null);
   const [listenRate, setListenRate] = useState<0.8 | 1.0>(1.0);
@@ -1084,7 +1099,13 @@ export function LessonPlayer({
                           headword: activeGloss.term,
                           reading: activeGloss.reading,
                           meaningVi: activeGloss.meaningVi,
-                          examplePlain: lesson.reading?.title ?? '',
+                          examplePlain: lesson.reading
+                            ? extractReadingContextSentence(
+                                lesson.reading.paragraphsRubyHtml,
+                                activeGloss.term,
+                                activeGloss.reading
+                              )
+                            : '',
                         })
                       }
                     >
@@ -1143,7 +1164,13 @@ export function LessonPlayer({
                               headword: kt.term,
                               reading: kt.reading,
                               meaningVi: kt.meaningVi,
-                              examplePlain: lesson.reading?.title ?? '',
+                              examplePlain: lesson.reading
+                                ? extractReadingContextSentence(
+                                    lesson.reading.paragraphsRubyHtml,
+                                    kt.term,
+                                    kt.reading
+                                  )
+                                : '',
                             })
                           }
                         >
@@ -1221,6 +1248,11 @@ export function LessonPlayer({
                   {transcriptVisible ? '台本 · Ẩn kịch bản chữ Nhật' : '台本 · Mở kịch bản & dịch nghĩa'}
                 </button>
               </div>
+              {isOffline && (
+                <div className="text-xs text-muted" role="status">
+                  Thiết bị đang ngoại tuyến: các băng đã nghe sẽ phát từ bộ nhớ đệm; nếu băng bài này chưa kịp lưu sẵn, hãy bấm "台本 · Mở kịch bản & dịch nghĩa" để đọc hội thoại.
+                </div>
+              )}
             </section>
 
             {activeGloss && (
@@ -1248,7 +1280,13 @@ export function LessonPlayer({
                         headword: activeGloss.term,
                         reading: activeGloss.reading,
                         meaningVi: activeGloss.meaningVi,
-                        examplePlain: lesson.listening?.title ?? '',
+                        examplePlain: lesson.listening
+                          ? extractListeningContextSentence(
+                              lesson.listening.lines,
+                              activeGloss.term,
+                              activeGloss.reading
+                            )
+                          : '',
                       })
                     }
                   >
@@ -1340,7 +1378,13 @@ export function LessonPlayer({
                               headword: kt.term,
                               reading: kt.reading,
                               meaningVi: kt.meaningVi,
-                              examplePlain: lesson.listening?.title ?? '',
+                              examplePlain: lesson.listening
+                                ? extractListeningContextSentence(
+                                    lesson.listening.lines,
+                                    kt.term,
+                                    kt.reading
+                                  )
+                                : '',
                             })
                           }
                         >
@@ -1434,9 +1478,6 @@ export function LessonPlayer({
                     Hiragana nhận diện: <strong>{liveClozePreview}</strong>
                   </div>
                 )}
-                {clozeOutcome?.status === 'nudge' && (
-                  <div className="nudge-notice">{clozeOutcome.nudgeMessage}</div>
-                )}
               </form>
             ) : (
               <div className="stack-sm" role="group" aria-label="Các phương án trả lời">
@@ -1465,24 +1506,29 @@ export function LessonPlayer({
               </div>
             )}
 
-            {quizQuestionAnswered && (
-              <div className="ruled-callout stack-sm" role="status" aria-live="polite">
-                <strong className={quizQuestionWasRight ? 'text-success' : 'text-danger'}>
-                  {quizQuestionWasRight
-                    ? 'Chính xác'
-                    : isClozeQuestion
-                      ? `Chưa chính xác · Đáp án chuẩn: ${currentQuestion.clozeAnswer}`
-                      : 'Chưa chính xác'}
-                </strong>
-                <p className="prose-measure text-sm">{currentQuestion.explanation}</p>
-                <div className="row-between pt-xs">
-                  <span />
-                  <button type="button" className="btn btn-primary" onClick={handleNextQuestion}>
-                    {qIndex + 1 < questions.length ? 'Câu tiếp theo →' : 'Tổng kết kết quả'}
-                  </button>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              {isClozeQuestion && clozeOutcome?.status === 'nudge' && !quizQuestionAnswered && (
+                <div className="nudge-notice">{clozeOutcome.nudgeMessage}</div>
+              )}
+              {quizQuestionAnswered && (
+                <div className="ruled-callout stack-sm">
+                  <strong className={quizQuestionWasRight ? 'text-success' : 'text-danger'}>
+                    {quizQuestionWasRight
+                      ? 'Chính xác'
+                      : isClozeQuestion
+                        ? `Chưa chính xác · Đáp án chuẩn: ${currentQuestion.clozeAnswer}`
+                        : 'Chưa chính xác'}
+                  </strong>
+                  <p className="prose-measure text-sm">{currentQuestion.explanation}</p>
+                  <div className="row-between pt-xs">
+                    <span />
+                    <button type="button" className="btn btn-primary" onClick={handleNextQuestion}>
+                      {qIndex + 1 < questions.length ? 'Câu tiếp theo →' : 'Tổng kết kết quả'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </section>
         )}
 

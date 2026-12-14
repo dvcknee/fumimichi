@@ -14,6 +14,8 @@ export {
 } from './syllabus';
 
 export {
+  extractListeningContextSentence,
+  extractReadingContextSentence,
   loadAllCourseCards,
   loadAllLessons,
   loadAllStudyCardsWithMeta,

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { loadMockExamBankByLevel } from '../../content/index';
 import {
   assembleMockExamPaper,
+  FIXED_MOCK_EXAM_MODES,
   getMockExamModeSpec,
   gradeMockExam,
   MOCK_EXAM_MODE_SPECS,
+  MOCK_EXAM_PAPER_TOPICS,
   type MockExamEvaluation,
 } from '../../domain/mock_exam';
 import type {
@@ -25,7 +27,11 @@ interface MockExamViewProps {
   progress: UserProgressState;
   onSelectLevel: (level: MockExamLevelId) => void;
   onBackToRoadmap: () => void;
-  onCompleteMockExam: (level: MockExamLevelId, record: MockExamRecord) => void;
+  onCompleteMockExam: (
+    level: MockExamLevelId,
+    record: MockExamRecord,
+    mode?: MockExamMode
+  ) => void;
   onAddCustomCards?: (cards: CustomSrsCard[]) => void;
 }
 
@@ -35,13 +41,6 @@ const SECTION_BADGES: Record<MockExamSectionId, string> = {
   vocab: 'Phần 1 · Từ vựng & Chữ Hán (60đ)',
   grammar_reading: 'Phần 2 · Ngữ pháp & Đọc hiểu (60đ)',
   listening: 'Phần 3 · Nghe hiểu 聴解 (60đ)',
-};
-
-const MODE_SHORT_LABELS: Record<MockExamMode, string> = {
-  set_a: 'Đề chuẩn A (18 câu)',
-  set_b: 'Đề nâng cao B (18 câu)',
-  random_18: 'Đề rút ngẫu nhiên (18 câu)',
-  full_36: 'Đề tổng lực (36 câu)',
 };
 
 function formatClock(sec: number): string {
@@ -131,7 +130,7 @@ export function MockExamView({
     const { evaluation: evalRes, record } = gradeMockExam(activePaper, answers, nowIso);
     setEvaluation(evalRes);
     setStage('result');
-    onCompleteMockExam(activePaper.level, record);
+    onCompleteMockExam(activePaper.level, record, examMode);
   }
 
   function handleOpenSubmitReview() {
@@ -243,7 +242,7 @@ export function MockExamView({
                     ← Tạm dừng / Thoát
                   </button>
                   <span className="exam-cbt-title">
-                    模擬試験 · JLPT {selectedLevel.toUpperCase()} · {MODE_SHORT_LABELS[examMode]}
+                    模擬試験 · JLPT {selectedLevel.toUpperCase()} · {modeSpec.shortLabelVi}
                   </span>
                 </div>
                 <div className="row-wrap">
@@ -323,6 +322,9 @@ export function MockExamView({
               <div className="volume-strip" role="tablist" aria-label="Chọn cấp độ đề thi thử JLPT">
                 {EXAM_LEVELS.map((lvl) => {
                   const saved = progress.mockExams?.[lvl];
+                  const passedPapersInLvl = FIXED_MOCK_EXAM_MODES.filter(
+                    (m) => progress.mockExamPapers?.[`${lvl}:${m}`]?.passed
+                  ).length;
                   return (
                     <button
                       key={lvl}
@@ -336,7 +338,11 @@ export function MockExamView({
                       }}
                     >
                       <span>JLPT {lvl.toUpperCase()}</span>
-                      {saved?.passed && <span className="sino-tag">合格</span>}
+                      {passedPapersInLvl > 0 ? (
+                        <span className="sino-tag">{passedPapersInLvl}/10 合格</span>
+                      ) : (
+                        saved?.passed && <span className="sino-tag">合格</span>
+                      )}
                     </button>
                   );
                 })}
@@ -351,89 +357,183 @@ export function MockExamView({
           </div>
         )}
 
-        {stage === 'brief' && (
-          <section className="okuzuke-frame stack-lg">
-            <div className="row-between hairline-bottom">
-              <div>
-                <span className="kicker">模擬試験問題集 · BỘ ĐỀ MÔ PHỎNG CẤU TRÚC KỲ THI JLPT (36 CÂU MỖI CẤP)</span>
-                <h1 className="title-section mt-xs">{bankPaper.title}</h1>
-              </div>
-              <span className="brand-seal">試場</span>
-            </div>
+        {stage === 'brief' &&
+          (() => {
+            const fixedSpecs = MOCK_EXAM_MODE_SPECS.filter((s) => Boolean(s.paperSet));
+            const dynamicSpecs = MOCK_EXAM_MODE_SPECS.filter((s) => !s.paperSet);
+            const passedFixedCount = FIXED_MOCK_EXAM_MODES.filter(
+              (m) => progress.mockExamPapers?.[`${selectedLevel}:${m}`]?.passed
+            ).length;
+            const selectedPaperRecord = progress.mockExamPapers?.[`${selectedLevel}:${examMode}`];
 
-            <div className="ruled-callout stack-sm">
-              <div className="field">
-                <label htmlFor="mock-exam-mode-select">
-                  Chọn hình thức đề khảo thí (出題形式 · Kho {bankPaper.questions.length} câu cấp độ {selectedLevel.toUpperCase()})
-                </label>
-                <select
-                  id="mock-exam-mode-select"
-                  className="select"
-                  value={examMode}
-                  onChange={(e) => setExamMode(e.target.value as MockExamMode)}
-                >
-                  {MOCK_EXAM_MODE_SPECS.map((spec) => (
-                    <option key={spec.id} value={spec.id}>
-                      {spec.labelVi}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="text-muted text-xs">{modeSpec.descriptionVi}</p>
-            </div>
+            return (
+              <section className="okuzuke-frame stack-lg">
+                <div className="row-between hairline-bottom">
+                  <div>
+                    <span className="kicker">
+                      模擬試験問題集 · NGÂN HÀNG 10 ĐỀ KHẢO THÍ JLPT MỖI CẤP ({bankPaper.questions.length} CÂU CẤP{' '}
+                      {selectedLevel.toUpperCase()} · 50 ĐỀ TOÀN KHÓA)
+                    </span>
+                    <h1 className="title-section mt-xs">{bankPaper.title}</h1>
+                  </div>
+                  <div className="row-wrap">
+                    <span className="mono-folio text-xs text-muted">
+                      Đã đỗ: <strong>{passedFixedCount}/10 đề</strong>
+                    </span>
+                    <span className="brand-seal">試場</span>
+                  </div>
+                </div>
 
-            <table className="okuzuke-table">
-              <tbody>
-                <tr>
-                  <th>Quy mô & Thời lượng</th>
-                  <td>
-                    <strong>{totalQuestionsForMode} câu khảo thí</strong> trong <strong>{modeSpec.durationMinutes} phút</strong> (Đồng hồ tự động thu bài khi hết giờ, phương án tự động trộn vị trí ở mỗi lượt).
-                  </td>
-                </tr>
-                <tr>
-                  <th>Cơ cấu 3 phần thi</th>
-                  <td>
-                    Phần 1: Từ vựng & Chữ Hán ({modeSpec.questionsPerSection} câu · 60 điểm) · Phần 2: Ngữ pháp ★ & Đọc hiểu ({modeSpec.questionsPerSection} câu · 60 điểm) · Phần 3: Nghe hiểu 聴解 ({modeSpec.questionsPerSection} câu · 60 điểm). Tổng tối đa: <strong>180 điểm</strong>.
-                  </td>
-                </tr>
-                <tr>
-                  <th>Điều kiện Đỗ (合格)</th>
-                  <td>
-                    Tổng điểm đạt từ <strong>{bankPaper.passTotalScore} / 180 điểm</strong> trở lên, đồng thời <strong>không có phần thi nào bị điểm liệt dưới {bankPaper.sectionCutoffScore} / 60 điểm</strong>.
-                  </td>
-                </tr>
-                <tr>
-                  <th>Kỷ lục trên máy này</th>
-                  <td>
-                    {bestSaved ? (
-                      <span>
-                        <strong>{bestSaved.totalScore} / 180 điểm</strong> (Từ vựng {bestSaved.vocabScore} · Đọc ngữ pháp {bestSaved.grammarReadingScore} · Nghe {bestSaved.listeningScore}) ·{' '}
-                        <strong className={bestSaved.passed ? 'text-success' : 'text-danger'}>
-                          {bestSaved.passed ? '合格 (ĐẠT)' : '不合格 (CHƯA ĐẠT)'}
-                        </strong>
-                      </span>
-                    ) : (
-                      <span className="text-muted">Chưa có lượt thi nào ở cấp độ {selectedLevel.toUpperCase()}.</span>
-                    )}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                <div className="stack-sm">
+                  <div className="row-between">
+                    <span className="kicker">
+                      十巻試験票 · CHỌN 1 TRONG 10 BỘ ĐỀ ĐỘC LẬP (MỖI ĐỀ 18 CÂU · 25 PHÚT · KHÔNG TRÙNG CÂU HỎI)
+                    </span>
+                    <span className="mono-folio text-xs text-muted">
+                      Đang chọn: <strong>{modeSpec.shortLabelVi}</strong>
+                    </span>
+                  </div>
 
-            <div className="row-between pt-xs">
-              <span className="text-muted text-xs">
-                Đạt chuẩn kỳ thi thử ở chế độ này nhận thưởng +{modeSpec.bonusXp} XP vào Nhành Mực Tích Lũy.
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => startExamWithMode(examMode)}
-              >
-                Bắt đầu bấm giờ làm bài →
-              </button>
-            </div>
-          </section>
-        )}
+                  <div className="exam-paper-grid" role="radiogroup" aria-label="Danh sách 10 đề thi chuẩn">
+                    {fixedSpecs.map((spec) => {
+                      const isSelected = examMode === spec.id;
+                      const pSet = spec.paperSet!;
+                      const numStr = String(spec.paperNumber ?? 1).padStart(2, '0');
+                      const topicFocus = MOCK_EXAM_PAPER_TOPICS[selectedLevel][pSet];
+                      const paperRec = progress.mockExamPapers?.[`${selectedLevel}:${spec.id}`];
+
+                      return (
+                        <button
+                          key={spec.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          className={`exam-paper-card ${isSelected ? 'active' : ''}`}
+                          onClick={() => setExamMode(spec.id)}
+                        >
+                          <div className="row-between">
+                            <div className="row-wrap">
+                              <span className="exam-paper-num">ĐỀ {numStr}</span>
+                              <strong className="text-sm">
+                                Bộ đề chuẩn {numStr}
+                              </strong>
+                            </div>
+                            {paperRec ? (
+                              <span
+                                className={`mono-folio text-xs font-semibold ${paperRec.passed ? 'text-success' : 'text-danger'}`}
+                              >
+                                {paperRec.passed ? '合格' : '不合格'} · {paperRec.totalScore}/180đ
+                              </span>
+                            ) : (
+                              <span className="mono-folio text-xs text-muted">18 câu · 25p</span>
+                            )}
+                          </div>
+                          <div className="exam-paper-topic">{topicFocus}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="stack-sm">
+                  <span className="kicker">
+                    総合演習 · CHẾ ĐỘ RÚT NGẪU NHIÊN & TỔNG LỰC TỪ TOÀN KHO {bankPaper.questions.length} CÂU
+                  </span>
+                  <div className="exam-paper-grid" role="group" aria-label="Chế độ đề rút ngẫu nhiên và đề tổng lực">
+                    {dynamicSpecs.map((spec) => {
+                      const isSelected = examMode === spec.id;
+                      const paperRec = progress.mockExamPapers?.[`${selectedLevel}:${spec.id}`];
+                      return (
+                        <button
+                          key={spec.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`exam-paper-card ${isSelected ? 'active' : ''}`}
+                          onClick={() => setExamMode(spec.id)}
+                        >
+                          <div className="row-between">
+                            <strong className="text-sm">{spec.shortLabelVi}</strong>
+                            {paperRec ? (
+                              <span
+                                className={`mono-folio text-xs font-semibold ${paperRec.passed ? 'text-success' : 'text-danger'}`}
+                              >
+                                {paperRec.passed ? '合格' : '不合格'} · {paperRec.totalScore}/180đ
+                              </span>
+                            ) : (
+                              <span className="mono-folio text-xs text-muted">
+                                {spec.questionsPerSection * 3} câu · {spec.durationMinutes}p
+                              </span>
+                            )}
+                          </div>
+                          <div className="exam-paper-topic">{spec.descriptionVi}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <table className="okuzuke-table">
+                  <tbody>
+                    <tr>
+                      <th>Đề đang chọn</th>
+                      <td>
+                        <strong>{modeSpec.labelVi}</strong> ({totalQuestionsForMode} câu khảo thí ·{' '}
+                        {modeSpec.durationMinutes} phút · tự động trộn vị trí 4 phương án).
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Cơ cấu 3 phần thi</th>
+                      <td>
+                        Phần 1: Từ vựng & Chữ Hán ({modeSpec.questionsPerSection} câu · 60 điểm) · Phần 2: Ngữ pháp ★ & Đọc hiểu ({modeSpec.questionsPerSection} câu · 60 điểm) · Phần 3: Nghe hiểu 聴解 ({modeSpec.questionsPerSection} câu · 60 điểm). Tổng tối đa: <strong>180 điểm</strong>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Điều kiện Đỗ (合格)</th>
+                      <td>
+                        Tổng điểm đạt từ <strong>{bankPaper.passTotalScore} / 180 điểm</strong> trở lên, đồng thời <strong>không có phần thi nào bị điểm liệt dưới {bankPaper.sectionCutoffScore} / 60 điểm</strong>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Thành tích lưu trên máy</th>
+                      <td>
+                        {selectedPaperRecord ? (
+                          <span>
+                            Kỷ lục riêng đề này: <strong>{selectedPaperRecord.totalScore} / 180 điểm</strong> (Từ vựng {selectedPaperRecord.vocabScore} · Ngữ pháp/Đọc {selectedPaperRecord.grammarReadingScore} · Nghe {selectedPaperRecord.listeningScore}) ·{' '}
+                            <strong className={selectedPaperRecord.passed ? 'text-success' : 'text-danger'}>
+                              {selectedPaperRecord.passed ? '合格 (ĐẠT)' : '不合格 (CHƯA ĐẠT)'}
+                            </strong>
+                          </span>
+                        ) : bestSaved ? (
+                          <span>
+                            Chưa thi đề này · Kỷ lục cao nhất cấp {selectedLevel.toUpperCase()}:{' '}
+                            <strong>{bestSaved.totalScore} / 180 điểm</strong> (
+                            {bestSaved.passed ? '合格' : '不合格'})
+                          </span>
+                        ) : (
+                          <span className="text-muted">
+                            Chưa có lượt thi nào ở cấp độ {selectedLevel.toUpperCase()}.
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div className="row-between pt-xs">
+                  <span className="text-muted text-xs">
+                    Đỗ đề chuẩn đầu tiên ở mỗi cấp nhận +180 XP, mỗi đề chuẩn tiếp theo trong 10 đề nhận thêm +60 XP.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => startExamWithMode(examMode)}
+                  >
+                    Bắt đầu bấm giờ {modeSpec.shortLabelVi} →
+                  </button>
+                </div>
+              </section>
+            );
+          })()}
 
         {stage === 'running' && activePaper && currentQ && (
           <section className="stack-lg">
@@ -795,19 +895,41 @@ export function MockExamView({
                 })()}
 
               <div className="row-wrap">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => startExamWithMode('random_18')}
-                >
-                  Rút đề ngẫu nhiên 18 câu mới
-                </button>
+                {(() => {
+                  const fixedIdx = FIXED_MOCK_EXAM_MODES.indexOf(
+                    examMode as (typeof FIXED_MOCK_EXAM_MODES)[number]
+                  );
+                  const nextFixedMode =
+                    fixedIdx >= 0 && fixedIdx < FIXED_MOCK_EXAM_MODES.length - 1
+                      ? FIXED_MOCK_EXAM_MODES[fixedIdx + 1]
+                      : null;
+                  const nextFixedNum = nextFixedMode
+                    ? String(fixedIdx + 2).padStart(2, '0')
+                    : null;
+                  return nextFixedMode ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => startExamWithMode(nextFixedMode)}
+                    >
+                      Thi tiếp Đề chuẩn {nextFixedNum} →
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => startExamWithMode('random_18')}
+                    >
+                      Rút đề ngẫu nhiên 18 câu mới
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   className="btn"
                   onClick={() => startExamWithMode(examMode)}
                 >
-                  Thi lại chế độ vừa chọn
+                  Thi lại {modeSpec.shortLabelVi}
                 </button>
                 <button
                   type="button"
@@ -817,7 +939,7 @@ export function MockExamView({
                     setStage('brief');
                   }}
                 >
-                  Đổi bộ đề (A / B / Tổng lực 36 câu)
+                  Chọn đề khác trong 10 đề
                 </button>
                 <button type="button" className="btn" onClick={onBackToRoadmap}>
                   Về lộ trình ôn luyện

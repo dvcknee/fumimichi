@@ -282,6 +282,7 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     let examAudioCount = 0;
     for (const lvl of ['n5', 'n4', 'n3', 'n2', 'n1'] as const) {
       const bank = await loadMockExamBankByLevel(lvl);
+      expect(bank.questions.filter((q) => q.section === 'listening')).toHaveLength(60);
       for (const q of bank.questions) {
         if (q.section !== 'listening') continue;
         const turnCount =
@@ -293,13 +294,13 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
         expect(turnCount).toBeGreaterThan(0);
         for (let idx = 0; idx < turnCount; idx++) {
           const mp3Path = path.join(publicDir, 'audio', 'exams', `${q.id}-${idx}.mp3`);
-          expect(fs.existsSync(mp3Path)).toBe(true);
+          expect(fs.existsSync(mp3Path), `Missing MP3 for ${q.id}-${idx}.mp3`).toBe(true);
           expect(fs.statSync(mp3Path).size).toBeGreaterThan(2000);
           examAudioCount += 1;
         }
       }
     }
-    expect(examAudioCount).toBe(94);
+    expect(examAudioCount).toBeGreaterThanOrEqual(450);
 
     const fontFiles = [
       'be-vietnam-pro-400-vietnamese.woff2',

@@ -222,6 +222,15 @@ export function sanitizeProgressPayload(
   }
 
   if (
+    obj.mockExamPapers !== undefined &&
+    (typeof obj.mockExamPapers !== 'object' ||
+      obj.mockExamPapers === null ||
+      Array.isArray(obj.mockExamPapers))
+  ) {
+    return null;
+  }
+
+  if (
     obj.dojoKatas !== undefined &&
     (typeof obj.dojoKatas !== 'object' || obj.dojoKatas === null || Array.isArray(obj.dojoKatas))
   ) {
@@ -234,6 +243,9 @@ export function sanitizeProgressPayload(
   const noteEntries = Object.entries(obj.notes as Record<string, unknown>);
   const placementEntries = Object.entries(obj.placementPassed as Record<string, unknown>);
   const mockEntries = Object.entries((obj.mockExams as Record<string, unknown> | undefined) ?? {});
+  const mockPaperEntries = Object.entries(
+    (obj.mockExamPapers as Record<string, unknown> | undefined) ?? {}
+  );
   const kataEntries = Object.entries((obj.dojoKatas as Record<string, unknown> | undefined) ?? {});
   const deletedEntries = Object.entries((obj.deletedCardIds as Record<string, unknown> | undefined) ?? {});
 
@@ -245,6 +257,7 @@ export function sanitizeProgressPayload(
     obj.studyDays.length > 1500 ||
     placementEntries.length > 10 ||
     mockEntries.length > 10 ||
+    mockPaperEntries.length > 80 ||
     kataEntries.length > 10 ||
     deletedEntries.length > 2000
   ) {
@@ -295,10 +308,8 @@ export function sanitizeProgressPayload(
     };
   }
 
-  // 3b. Reconstruct mockExams
-  const mockExams: Record<string, MockExamRecord> = {};
-  for (const [key, rawVal] of mockEntries) {
-    if (!allowedPlacements.has(key)) return null;
+  // 3b. Reconstruct mockExams & per-paper mockExamPapers
+  const parseMockRec = (rawVal: unknown): MockExamRecord | null => {
     if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) return null;
     const rec = rawVal as Record<string, unknown>;
     const tScore = rec.totalScore;
@@ -315,7 +326,7 @@ export function sanitizeProgressPayload(
     ) {
       return null;
     }
-    mockExams[key] = {
+    return {
       totalScore: Math.round(tScore),
       vocabScore: Math.round(vScore),
       grammarReadingScore: Math.round(gScore),
@@ -323,6 +334,23 @@ export function sanitizeProgressPayload(
       passed: rec.passed,
       completedAt: clampHistoricalIso(rec.completedAt, nowMs),
     };
+  };
+
+  const mockExams: Record<string, MockExamRecord> = {};
+  for (const [key, rawVal] of mockEntries) {
+    if (!allowedPlacements.has(key)) return null;
+    const parsed = parseMockRec(rawVal);
+    if (!parsed) return null;
+    mockExams[key] = parsed;
+  }
+
+  const MOCK_PAPER_KEY_REGEX = /^(n5|n4|n3|n2|n1):(set_[a-j]|random_18|full_36)$/;
+  const mockExamPapers: Record<string, MockExamRecord> = {};
+  for (const [key, rawVal] of mockPaperEntries) {
+    if (!MOCK_PAPER_KEY_REGEX.test(key) || FORBIDDEN_OBJECT_KEYS.has(key)) return null;
+    const parsed = parseMockRec(rawVal);
+    if (!parsed) return null;
+    mockExamPapers[key] = parsed;
   }
 
   // 3c. Reconstruct dojoKatas
@@ -454,6 +482,7 @@ export function sanitizeProgressPayload(
     unlockedLevels,
     placementPassed,
     mockExams,
+    mockExamPapers,
     dojoKatas,
     srsDeck,
     customCards,

@@ -36,6 +36,7 @@ export function createEmptyProgress(nowIso: string): UserProgressState {
     },
     placementPassed: {},
     mockExams: {},
+    mockExamPapers: {},
     dojoKatas: {},
     srsDeck: {},
     customCards: [],
@@ -102,6 +103,21 @@ export function computeTotalXp(progress: UserProgressState, lessons: ReadonlyArr
   for (const mockRec of Object.values(progress.mockExams ?? {})) {
     if (mockRec.passed) {
       xp += 180;
+    }
+  }
+
+  // Reward additional distinct passed fixed papers beyond the first per level (+60 XP each)
+  const passedFixedByLevel: Record<string, number> = {};
+  for (const [paperKey, paperRec] of Object.entries(progress.mockExamPapers ?? {})) {
+    if (!paperRec.passed) continue;
+    const [lvl, mode] = paperKey.split(':');
+    if (lvl && mode && /^set_[a-j]$/.test(mode)) {
+      passedFixedByLevel[lvl] = (passedFixedByLevel[lvl] ?? 0) + 1;
+    }
+  }
+  for (const count of Object.values(passedFixedByLevel)) {
+    if (count > 1) {
+      xp += (count - 1) * 60;
     }
   }
 
@@ -310,6 +326,20 @@ export function mergeProgressStates(
     }
   }
 
+  const mockExamPapers: NonNullable<UserProgressState['mockExamPapers']> = {
+    ...(remote.mockExamPapers ?? {}),
+  };
+  for (const [pKey, locPaper] of Object.entries(local.mockExamPapers ?? {})) {
+    const remPaper = mockExamPapers[pKey];
+    if (
+      !remPaper ||
+      (locPaper.passed && !remPaper.passed) ||
+      (locPaper.passed === remPaper.passed && locPaper.totalScore > remPaper.totalScore)
+    ) {
+      mockExamPapers[pKey] = locPaper;
+    }
+  }
+
   const dojoKatas: NonNullable<UserProgressState['dojoKatas']> = { ...(remote.dojoKatas ?? {}) };
   for (const [tierId, locKata] of Object.entries(local.dojoKatas ?? {})) {
     if (isBetterDojoKataRecord(locKata, dojoKatas[tierId])) {
@@ -376,6 +406,7 @@ export function mergeProgressStates(
     unlockedLevels,
     placementPassed,
     mockExams,
+    mockExamPapers,
     dojoKatas,
     srsDeck,
     customCards: Array.from(customMap.values()),

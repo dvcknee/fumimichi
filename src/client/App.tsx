@@ -23,6 +23,7 @@ import type {
   LessonOutline,
   LevelId,
   MockExamLevelId,
+  MockExamMode,
   MockExamRecord,
   PlacementTest,
   UserProgressState,
@@ -519,7 +520,11 @@ export function App() {
     });
   }
 
-  function handleCompleteMockExam(level: MockExamLevelId, record: MockExamRecord) {
+  function handleCompleteMockExam(
+    level: MockExamLevelId,
+    record: MockExamRecord,
+    mode?: MockExamMode
+  ) {
     const nowIso = new Date().toISOString();
     commitProgress((prev) => {
       const prevRec = prev.mockExams?.[level];
@@ -527,12 +532,28 @@ export function App() {
         !prevRec ||
         (record.passed && !prevRec.passed) ||
         (record.passed === prevRec.passed && record.totalScore >= prevRec.totalScore);
+
+      let nextMockExamPapers = prev.mockExamPapers ?? {};
+      if (mode) {
+        const paperKey = `${level}:${mode}`;
+        const prevPaper = nextMockExamPapers[paperKey];
+        const keepPaper =
+          !prevPaper ||
+          (record.passed && !prevPaper.passed) ||
+          (record.passed === prevPaper.passed && record.totalScore >= prevPaper.totalScore);
+        nextMockExamPapers = {
+          ...nextMockExamPapers,
+          [paperKey]: keepPaper ? record : prevPaper,
+        };
+      }
+
       return {
         ...prev,
         mockExams: {
           ...(prev.mockExams ?? {}),
           [level]: keepNew ? record : prevRec,
         },
+        mockExamPapers: nextMockExamPapers,
         studyDays: recordStudyToday(prev.studyDays),
         updatedAt: nowIso,
       };

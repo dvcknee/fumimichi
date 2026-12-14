@@ -198,7 +198,21 @@ export type MockExamLevelId = Exclude<LevelId, 'kana'>;
 
 export type MockExamSectionId = 'vocab' | 'grammar_reading' | 'listening';
 
-export type MockExamMode = 'set_a' | 'set_b' | 'random_18' | 'full_36';
+export type MockExamPaperSetId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J';
+
+export type MockExamFixedMode =
+  | 'set_a'
+  | 'set_b'
+  | 'set_c'
+  | 'set_d'
+  | 'set_e'
+  | 'set_f'
+  | 'set_g'
+  | 'set_h'
+  | 'set_i'
+  | 'set_j';
+
+export type MockExamMode = MockExamFixedMode | 'random_18' | 'full_36';
 
 export interface MockExamAudioTurn {
   role: 'A' | 'B';
@@ -209,7 +223,7 @@ export interface MockExamAudioTurn {
 export interface MockExamQuestion {
   id: string;
   section: MockExamSectionId;
-  paperSet?: 'A' | 'B';
+  paperSet?: MockExamPaperSetId;
   subType?: string;
   prompt: string;
   contextPassageJp?: string;
@@ -304,6 +318,7 @@ export interface UserProgressState {
   unlockedLevels: Record<LevelId, boolean>;
   placementPassed: Record<string, PlacementPassRecord>;
   mockExams?: Record<string, MockExamRecord>;
+  mockExamPapers?: Record<string, MockExamRecord>;
   dojoKatas?: Record<string, DojoKataRecord>;
   srsDeck: Record<string, SrsCardState>;
   customCards: CustomSrsCard[];

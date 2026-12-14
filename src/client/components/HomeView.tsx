@@ -305,6 +305,11 @@ export function HomeView({
                     adminUnlockAll,
                   });
                   const isCurrent = ls.id === resumeLesson.id;
+                  const compactSteppingTitle = ls.isUnitVocabSet
+                    ? `Bộ ${String(ls.unitSetOrder ?? 1).padStart(2, '0')} · ${ls.title
+                        .replace(/^Học phần Từ & Hán\s*\d+:\s*/i, '')
+                        .replace(/\s*\(\d+\s*từ\)\s*$/i, '')}`
+                    : ls.title;
 
                   return (
                     <button
@@ -315,12 +320,12 @@ export function HomeView({
                       onClick={() => unlocked && onOpenLesson(ls, 'learn')}
                     >
                       <span className={`skill-glyph-badge ${meta.toneClass}`}>
-                        {unlocked ? meta.glyph : <IconLock size={13} />}
+                        {unlocked ? (ls.isUnitVocabSet ? '集' : meta.glyph) : <IconLock size={13} />}
                       </span>
                       <span className="stepping-tile-copy">
-                        <span className="stepping-tile-title">{ls.title}</span>
+                        <span className="stepping-tile-title">{compactSteppingTitle}</span>
                         <span className="stepping-tile-meta">
-                          {meta.label} · +{ls.xpReward} XP
+                          {ls.isUnitVocabSet ? `${ls.cardCount} từ · Thi 10 câu` : meta.label} · +{ls.xpReward} XP
                         </span>
                       </span>
                       <span className="stepping-tile-status">

@@ -1644,12 +1644,16 @@ body::before {
   flex: 1 1 260px;
 }
 
+.unit-accordion-btn.is-open-header {
+  background: linear-gradient(135deg, var(--accent-soft), transparent 62%);
+}
+
 .unit-accordion-title {
-  font-family: 'Noto Serif JP', 'BIZ UDPMincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
-  font-size: 1.04rem;
-  font-weight: 600;
+  font-size: 1.1rem;
+  font-weight: 700;
   color: var(--text);
   line-height: 1.35;
+  letter-spacing: -0.01em;
 }
 
 .unit-accordion-right {
@@ -4009,6 +4013,199 @@ kbd {
   border-radius: 14px;
   border: 1px dashed var(--border);
   background-color: var(--surface-muted);
+}
+
+/* Proposal 2: Two-Group Stepping Timeline inside each Unit */
+.timeline-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.timeline-group-vocab {
+  padding-top: 1.05rem;
+  border-top: 1px dashed var(--border);
+}
+
+.timeline-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.2rem;
+}
+
+.timeline-group-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.stepping-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+}
+
+.stepping-timeline-item {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.stepping-timeline-item:hover {
+  border-color: var(--ink-rule);
+}
+
+.stepping-timeline-item.is-current {
+  border: 1.5px solid var(--accent);
+  background-color: var(--accent-soft);
+  box-shadow: 0 12px 26px -14px rgba(224, 62, 85, 0.34);
+}
+
+.stepping-timeline-item.is-expanded:not(.is-current) {
+  border-color: var(--ink-rule);
+  box-shadow: var(--card-shadow);
+}
+
+.stepping-timeline-item.is-locked {
+  background-color: var(--surface-muted);
+  opacity: 0.82;
+}
+
+.stepping-timeline-bar {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.82rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.82rem;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.stepping-timeline-bar:active {
+  transform: scale(0.997);
+}
+
+.stepping-timeline-num {
+  min-width: 44px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.stepping-timeline-item.is-current .stepping-timeline-num {
+  color: var(--accent);
+}
+
+.stepping-timeline-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+}
+
+.stepping-timeline-topic {
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.34;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.jp-sample-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.16rem 0.58rem;
+  border-radius: 8px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.stepping-timeline-item.is-current .jp-sample-chip {
+  background-color: var(--surface);
+}
+
+.stepping-timeline-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.timeline-count-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.stepping-timeline-item.is-current .timeline-count-chip {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.stepping-timeline-drawer {
+  padding: 0.1rem 1rem 0.95rem 6.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.stepping-drawer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  max-width: 60ch;
+}
+
+.stepping-drawer-summary {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.52;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .stepping-timeline-bar {
+    padding: 0.75rem 0.8rem;
+    gap: 0.55rem;
+  }
+
+  .stepping-timeline-num {
+    min-width: 36px;
+    font-size: 0.69rem;
+  }
+
+  .timeline-count-chip {
+    display: none;
+  }
+
+  .stepping-timeline-drawer {
+    padding: 0.15rem 0.85rem 0.85rem 0.85rem;
+  }
 }
 
 /* Full-Focus Study Theatre (ReviewView & LessonPlayer) */

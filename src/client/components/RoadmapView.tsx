@@ -45,12 +45,45 @@ const SKILL_TILE_META: Readonly<
   Record<LessonKind, { glyph: string; label: string; toneClass: string }>
 > = {
   kana: { glyph: 'あ', label: 'Kana', toneClass: 'tone-indigo' },
-  vocab: { glyph: '語', label: 'Từ vựng', toneClass: 'tone-indigo' },
-  kanji: { glyph: '漢', label: 'Từ & Chữ Hán', toneClass: 'tone-coral' },
+  vocab: { glyph: '語', label: 'Từ vựng nền', toneClass: 'tone-indigo' },
+  kanji: { glyph: '漢', label: 'Chữ Hán', toneClass: 'tone-coral' },
   grammar: { glyph: '文', label: 'Ngữ pháp', toneClass: 'tone-emerald' },
   reading: { glyph: '読', label: 'Đọc hiểu', toneClass: 'tone-amber' },
   listening: { glyph: '聴', label: 'Nghe hiểu', toneClass: 'tone-amber' },
 };
+
+const HAS_JP_SCRIPT_RE = /[\u3040-\u30ff\u4e00-\u9faf〜ー]/;
+const HAS_VI_DIACRITIC_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
+
+function parseCoreTopicDisplay(rawTitle: string): { cleanTitle: string; jpChips: string[] } {
+  const jpChips: string[] = [];
+  const stripped = rawTitle.replace(/\(([^()]+)\)/g, (full, inner: string) => {
+    const trimmed = inner.trim();
+    if (HAS_JP_SCRIPT_RE.test(trimmed) && !HAS_VI_DIACRITIC_RE.test(trimmed)) {
+      jpChips.push(trimmed);
+      return '';
+    }
+    return full;
+  });
+
+  const cleanTitle = stripped
+    .replace(/\s+([,:;.])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return {
+    cleanTitle: cleanTitle || rawTitle,
+    jpChips: jpChips.slice(0, 2),
+  };
+}
+
+function cleanUnitSetTopicTitle(rawTitle: string): string {
+  return rawTitle
+    .replace(/^Học phần Từ & Hán\s*\d+:\s*/i, '')
+    .replace(/^Bộ\s*\d+\s*[·:-]\s*/i, '')
+    .replace(/\s*\(\d+\s*từ\)\s*$/i, '')
+    .trim();
+}
 
 function findCurrentUnitIdForVolume(
   lessonsInVolume: readonly LessonOutline[],
@@ -121,23 +154,31 @@ export function RoadmapView({
     [selectedLevel]
   );
 
+  const currentNextId = useMemo(() => {
+    const cand = lessons.find(
+      (item) =>
+        (progress.lessonStars[item.id]?.stars ?? 0) === 0 &&
+        isLessonUnlocked(item, lessons, progress, { adminUnlockAll })
+    );
+    return cand?.id ?? null;
+  }, [lessons, progress, adminUnlockAll]);
+
   const currentFocusUnitId = useMemo(
     () => findCurrentUnitIdForVolume(lessons, progress),
     [lessons, progress]
   );
 
-  const [layoutMode, setLayoutMode] = useState<'tiles' | 'list'>('tiles');
   const [specsOpen, setSpecsOpen] = useState<boolean>(false);
   const [openUnitIds, setOpenUnitIds] = useState<Record<string, boolean>>(() =>
     currentFocusUnitId ? { [currentFocusUnitId]: true } : {}
   );
-  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
+  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(() => currentNextId);
 
   useEffect(() => {
     const targetUnit = findCurrentUnitIdForVolume(lessons, progress);
     setSpecsOpen(false);
     setOpenUnitIds(targetUnit ? { [targetUnit]: true } : {});
-    setExpandedLessonId(null);
+    setExpandedLessonId(currentNextId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLevel]);
 
@@ -170,15 +211,6 @@ export function RoadmapView({
     activeUnitGroups.length > 0 &&
     activeUnitGroups.every(({ unit }) => Boolean(openUnitIds[unit.id]));
 
-  const currentNextId = useMemo(() => {
-    const cand = lessons.find(
-      (item) =>
-        (progress.lessonStars[item.id]?.stars ?? 0) === 0 &&
-        isLessonUnlocked(item, lessons, progress, { adminUnlockAll })
-    );
-    return cand?.id ?? null;
-  }, [lessons, progress, adminUnlockAll]);
-
   function handleToggleUnit(unitId: string) {
     setOpenUnitIds((prev) => ({
       ...prev,
@@ -189,7 +221,7 @@ export function RoadmapView({
   function handleToggleAllUnits() {
     if (allUnitsExpanded) {
       setOpenUnitIds(currentFocusUnitId ? { [currentFocusUnitId]: true } : {});
-      setExpandedLessonId(null);
+      setExpandedLessonId(currentNextId);
     } else {
       const next: Record<string, boolean> = {};
       for (const { unit } of activeUnitGroups) {
@@ -199,111 +231,69 @@ export function RoadmapView({
     }
   }
 
-  function renderSteppingTile(lesson: LessonOutline) {
+  function renderTimelineStepRow(lesson: LessonOutline, stepNumberLabel: string) {
     const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
     const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
-    const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
     const skill = SKILL_TILE_META[lesson.kind];
     const isCurrentNext = unlocked && stars === 0 && currentNextId === lesson.id;
-    const kindLabel = lesson.isUnitVocabSet ? 'HỌC PHẦN BẮT BUỘC' : skill.label.toUpperCase();
+    const isExpanded = expandedLessonId === lesson.id;
+
+    const isVocabSet = Boolean(lesson.isUnitVocabSet);
+    const coreParsed = isVocabSet ? null : parseCoreTopicDisplay(lesson.title);
+    const displayTitle = isVocabSet
+      ? cleanUnitSetTopicTitle(lesson.title)
+      : coreParsed!.cleanTitle;
+    const jpChips = coreParsed?.jpChips ?? [];
+    const glyphChar = isVocabSet ? '集' : skill.glyph;
 
     return (
       <article
         key={lesson.id}
-        className={`adventure-lesson-tile ${isCurrentNext ? 'is-current' : ''} ${!unlocked ? 'is-locked' : ''}`}
+        className={`stepping-timeline-item ${isCurrentNext ? 'is-current' : ''} ${
+          isExpanded ? 'is-expanded' : ''
+        } ${!unlocked ? 'is-locked' : ''}`}
       >
-        <div className="adventure-tile-top">
-          <div className="adventure-tile-badge-row">
-            <span className={`skill-glyph-badge ${skill.toneClass}`}>
-              {unlocked ? skill.glyph : <IconLock size={13} />}
-            </span>
-            <div>
-              <span className="kicker">
-                MỤC {String(globalIdx).padStart(2, '0')} · {kindLabel}
-              </span>
-              <h4 className="adventure-tile-title">{lesson.title}</h4>
-            </div>
-          </div>
-
-          <div className="adventure-tile-seal">
-            {stars >= 1 ? (
-              <HankoSeal stars={stars} />
-            ) : isCurrentNext ? (
-              <span className="tile-pill-active">Đang mở</span>
-            ) : unlocked ? (
-              <span className="tile-pill-open">Sẵn sàng</span>
-            ) : (
-              <span className="tile-pill-locked">Khóa</span>
-            )}
-          </div>
-        </div>
-
-        <p className="adventure-tile-summary">{lesson.summary}</p>
-
-        <div className="adventure-tile-footer">
-          <span className="mono-folio text-xs text-muted">
-            +{lesson.xpReward} XP
-            {lesson.cardCount > 0 ? ` · ${lesson.cardCount} từ` : ''}
-            {lesson.isUnitVocabSet ? ' · Thi 10 câu' : ''}
-          </span>
-
-          {unlocked ? (
-            <div className="row-wrap">
-              <button
-                type="button"
-                className="link-action text-xs"
-                onClick={() => onOpenLesson(lesson, 'quiz', 1)}
-              >
-                Khảo thí ấn
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => onOpenLesson(lesson, 'learn')}
-              >
-                Vào học →
-              </button>
-            </div>
-          ) : (
-            <span className="text-xs text-muted">Đóng ấn mục đứng trước để mở</span>
-          )}
-        </div>
-      </article>
-    );
-  }
-
-  function renderCompactLessonRow(lesson: LessonOutline) {
-    const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
-    const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
-    const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
-    const skill = SKILL_TILE_META[lesson.kind];
-    const isExpanded = expandedLessonId === lesson.id;
-
-    return (
-      <article key={lesson.id} className={`toc-compact-item ${isExpanded ? 'expanded' : ''}`}>
         <button
           type="button"
-          className="toc-compact-btn"
+          className="stepping-timeline-bar"
           aria-expanded={isExpanded}
           onClick={() =>
             setExpandedLessonId((prev) => (prev === lesson.id ? null : lesson.id))
           }
         >
+          <span className="stepping-timeline-num mono-folio">{stepNumberLabel}</span>
+
           <span className={`skill-glyph-badge ${skill.toneClass}`}>
-            {unlocked ? skill.glyph : <IconLock size={13} />}
+            {unlocked ? glyphChar : <IconLock size={13} />}
           </span>
-          <span className="mono-folio text-xs text-muted">
-            {String(globalIdx).padStart(2, '0')}
+
+          <span className="stepping-timeline-main">
+            <span className="stepping-timeline-topic">{displayTitle}</span>
+            {jpChips.map((chip) => (
+              <span key={chip} className="jp-sample-chip jp-sans">
+                {chip}
+              </span>
+            ))}
           </span>
-          <span className="toc-compact-title">{lesson.title}</span>
-          <span className="toc-compact-meta">
+
+          <span className="stepping-timeline-right">
+            {isVocabSet && lesson.cardCount > 0 && (
+              <span className="timeline-count-chip mono-folio">
+                {lesson.cardCount} từ
+              </span>
+            )}
+            {!isVocabSet && (
+              <span className="timeline-count-chip">{skill.label}</span>
+            )}
+
             {stars >= 1 ? (
               <HankoSeal stars={stars} />
+            ) : isCurrentNext ? (
+              <span className="tile-pill-active">Đang học</span>
             ) : unlocked ? (
-              <span className="toc-status-pill open">Mở</span>
-            ) : (
-              <span className="toc-status-pill locked">Khóa</span>
-            )}
+              <span className="tile-pill-open">Mở</span>
+            ) : null}
+
             <span className="toc-chevron" aria-hidden="true">
               {isExpanded ? '▴' : '▾'}
             </span>
@@ -311,37 +301,40 @@ export function RoadmapView({
         </button>
 
         {isExpanded && (
-          <div className="toc-lesson-drawer">
-            <div className="row-between">
-              <p className="text-muted prose-measure text-sm">{lesson.summary}</p>
-              <span className="mono-folio text-muted text-xs">
+          <div className="stepping-timeline-drawer">
+            <div className="stepping-drawer-copy">
+              <p className="stepping-drawer-summary">{lesson.summary}</p>
+              <span className="mono-folio text-xs text-muted">
                 +{lesson.xpReward} XP
-                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} từ` : ''}
-                {lesson.isUnitVocabSet ? ' · Khảo thí 10 câu' : ''}
+                {lesson.cardCount > 0 ? ` · ${lesson.cardCount} mục từ` : ''}
+                {isVocabSet ? ' · Khảo thí đóng ấn 10 câu (≥80%)' : ''}
               </span>
             </div>
 
             {unlocked ? (
-              <div className="chapter-actions">
+              <div className="row-wrap">
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => onOpenLesson(lesson, 'learn')}
+                  className="pill-ghost-btn text-xs"
+                  onClick={() => onOpenLesson(lesson, 'quiz', 1)}
                 >
-                  Vào học phần →
+                  {stars >= 1 ? 'Khảo thí lại' : 'Khảo thí ấn'}
                 </button>
                 <button
                   type="button"
-                  className="link-action"
-                  onClick={() => onOpenLesson(lesson, 'quiz', 1)}
+                  className="cta-pill-btn"
+                  onClick={() => onOpenLesson(lesson, 'learn')}
                 >
-                  Khảo thí đóng ấn (可 · 良 · 極)
+                  <span>{stars >= 1 ? 'Xem lại bài học' : 'Vào học ngay'}</span>
+                  <span className="cta-arrow-orb" aria-hidden="true">
+                    ↗
+                  </span>
                 </button>
               </div>
             ) : (
-              <div className="text-muted text-xs">
-                Cần hoàn thành và đóng ấn tối thiểu bậc 可 (≥80%) ở mục đứng trước trong Chặng để mở khóa.
-              </div>
+              <span className="text-xs text-muted">
+                Đóng ấn hoàn thành mục đứng ngay trước để mở khóa
+              </span>
             )}
           </div>
         )}
@@ -424,7 +417,7 @@ export function RoadmapView({
             </div>
           </div>
 
-          {/* Clean Action Bar under Island Banner: Compact Benchmark Drawer Toggle + Layout Switcher */}
+          {/* Clean Action Bar under Island Banner */}
           <div className="roadmap-toolbar-strip">
             <div className="row-wrap">
               <span className="stat-pill tone-coral">
@@ -465,32 +458,13 @@ export function RoadmapView({
               )}
             </div>
 
-            <div className="row-wrap">
-              <div className="pill-switch-group" role="group" aria-label="Chế độ hiển thị chặng">
-                <button
-                  type="button"
-                  className={`pill-switch-btn ${layoutMode === 'tiles' ? 'active' : ''}`}
-                  onClick={() => setLayoutMode('tiles')}
-                >
-                  Ô bước chân
-                </button>
-                <button
-                  type="button"
-                  className={`pill-switch-btn ${layoutMode === 'list' ? 'active' : ''}`}
-                  onClick={() => setLayoutMode('list')}
-                >
-                  Danh sách gọn
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className="link-action text-xs"
-                onClick={handleToggleAllUnits}
-              >
-                {allUnitsExpanded ? 'Thu gọn chặng' : `Mở đủ ${activeUnitGroups.length} chặng`}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="pill-ghost-btn text-xs"
+              onClick={handleToggleAllUnits}
+            >
+              {allUnitsExpanded ? 'Thu gọn chặng' : `Mở đủ ${activeUnitGroups.length} chặng`}
+            </button>
           </div>
 
           {/* Tucked JLPT Benchmark & Curriculum Strategy Drawer */}
@@ -541,12 +515,18 @@ export function RoadmapView({
         </div>
       </section>
 
-      {/* Adventure Region Units (Chặng 1 .. 6) with Strict Mandatory Unit Gate */}
+      {/* Adventure Region Units (Chặng 1 .. 6) with Proposal 2 Two-Group Stepping Timeline */}
       <section className="unit-accordion-stack" aria-label={`Các chặng bắt buộc trên ${islandMeta.islandTitle}`}>
         {activeUnitGroups.map(({ unit, unitLessons }, uIdx) => {
-          const unitStamped = unitLessons.filter(
+          const corePillars = unitLessons.filter((l) => !l.isUnitVocabSet);
+          const vocabSets = unitLessons.filter((l) => Boolean(l.isUnitVocabSet));
+          const stampedCore = corePillars.filter(
             (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
           ).length;
+          const stampedSets = vocabSets.filter(
+            (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+          ).length;
+          const unitStamped = stampedCore + stampedSets;
           const unitPercent =
             unitLessons.length > 0 ? Math.round((unitStamped / unitLessons.length) * 100) : 0;
           const isUnitComplete = unitStamped === unitLessons.length;
@@ -555,6 +535,7 @@ export function RoadmapView({
             isLessonUnlocked(unitLessons[0], lessons, progress, { adminUnlockAll });
           const isCurrentFocus = unit.id === currentFocusUnitId && !isUnitComplete;
           const isUnitOpen = Boolean(openUnitIds[unit.id]);
+          const totalSetWords = vocabSets.reduce((acc, item) => acc + item.cardCount, 0);
           const totalUnitWords = unitLessons.reduce((acc, item) => acc + item.cardCount, 0);
           const stateClass = isUnitComplete
             ? 'unit-done'
@@ -570,7 +551,7 @@ export function RoadmapView({
               <div className="double-bezel-core unit-region-core">
                 <button
                   type="button"
-                  className="unit-accordion-btn"
+                  className={`unit-accordion-btn ${isUnitOpen ? 'is-open-header' : ''}`}
                   aria-expanded={isUnitOpen}
                   onClick={() => handleToggleUnit(unit.id)}
                 >
@@ -594,7 +575,7 @@ export function RoadmapView({
                     <span className="mono-folio text-xs text-muted">
                       {totalUnitWords > 0 ? `${totalUnitWords} từ · ` : ''}
                       <strong>
-                        {unitStamped}/{unitLessons.length} học phần ({unitPercent}%)
+                        {unitStamped}/{unitLessons.length} đã đóng ấn ({unitPercent}%)
                       </strong>
                     </span>
                     <span className="unit-toggle-label">{isUnitOpen ? '▴' : '▾'}</span>
@@ -602,22 +583,59 @@ export function RoadmapView({
                 </button>
 
                 {isUnitOpen && (
-                  <div className="unit-accordion-panel stack-md">
+                  <div className="unit-accordion-panel stack-lg">
                     {!firstInUnitUnlocked && uIdx > 0 && (
                       <div className="ruled-callout text-xs">
-                        <strong>Chặng {unit.unitNumber} đang khóa:</strong> Bạn cần hoàn thành và đóng
+                        <strong>Chặng {unit.unitNumber} đang khóa:</strong> Cần hoàn thành và đóng
                         ấn đủ <strong>100% học phần của Chặng {unit.unitNumber - 1}</strong> (bao gồm
-                        cả các học phần Từ vựng, Chữ Hán, Ngữ pháp và Đọc/Nghe) để mở khóa Chặng này.
+                        cả Nhóm Bài Trụ Cột và toàn bộ các Bộ Từ Vựng Chủ Đề) để mở khóa Chặng này.
                       </div>
                     )}
 
-                    {layoutMode === 'tiles' ? (
-                      <div className="adventure-tiles-grid">
-                        {unitLessons.map((lesson) => renderSteppingTile(lesson))}
+                    {/* Group 1: Core Pillar Lessons */}
+                    {corePillars.length > 0 && (
+                      <div className="timeline-group-block">
+                        <div className="timeline-group-header">
+                          <span className="timeline-group-label">
+                            NHÓM 1 · {corePillars.length} BÀI HỌC TRỤ CỘT CỦA CHẶNG (CHỮ HÁN · NGỮ PHÁP · ĐỌC / NGHE)
+                          </span>
+                          <span className="mono-folio text-xs text-muted">
+                            {stampedCore}/{corePillars.length} hoàn thành
+                          </span>
+                        </div>
+
+                        <div className="stepping-timeline-list">
+                          {corePillars.map((lesson) => {
+                            const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
+                            return renderTimelineStepRow(
+                              lesson,
+                              String(globalIdx).padStart(2, '0')
+                            );
+                          })}
+                        </div>
                       </div>
-                    ) : (
-                      <div className="toc-compact-list">
-                        {unitLessons.map((lesson) => renderCompactLessonRow(lesson))}
+                    )}
+
+                    {/* Group 2: Mandatory Thematic Vocab & Kanji Sets */}
+                    {vocabSets.length > 0 && (
+                      <div className="timeline-group-block timeline-group-vocab">
+                        <div className="timeline-group-header">
+                          <span className="timeline-group-label">
+                            NHÓM 2 · {vocabSets.length} BỘ TỪ VỰNG & CHỮ HÁN CHỦ ĐỀ BẮT BUỘC ({totalSetWords} TỪ · THI 10 CÂU/BỘ)
+                          </span>
+                          <span className="mono-folio text-xs text-muted">
+                            {stampedSets}/{vocabSets.length} bộ đã đóng ấn
+                          </span>
+                        </div>
+
+                        <div className="stepping-timeline-list">
+                          {vocabSets.map((vset, sIdx) =>
+                            renderTimelineStepRow(
+                              vset,
+                              `Bộ ${String(vset.unitSetOrder ?? sIdx + 1).padStart(2, '0')}`
+                            )
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

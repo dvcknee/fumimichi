@@ -493,7 +493,7 @@ export function NotebookView({
               className={`volume-tab ${tab === 'vocab' ? 'active' : ''}`}
               onClick={() => setTab('vocab')}
             >
-              <span>語彙索引 · Từ vựng ({allVocab.length})</span>
+              <span>語彙索引 · Từ vựng</span>
             </button>
             <button
               type="button"
@@ -502,7 +502,7 @@ export function NotebookView({
               className={`volume-tab ${tab === 'grammar' ? 'active' : ''}`}
               onClick={() => setTab('grammar')}
             >
-              <span>文法総覧 · Ngữ pháp N5-N1 ({allGrammar.length})</span>
+              <span>文法総覧 · Ngữ pháp N5-N1</span>
             </button>
             <button
               type="button"
@@ -511,7 +511,7 @@ export function NotebookView({
               className={`volume-tab ${tab === 'kanji' ? 'active' : ''}`}
               onClick={() => setTab('kanji')}
             >
-              <span>漢字総覧 · Chữ Hán ({allKanji.length})</span>
+              <span>漢字総覧 · Chữ Hán</span>
             </button>
             <button
               type="button"
@@ -520,7 +520,7 @@ export function NotebookView({
               className={`volume-tab ${tab === 'srs_deck' ? 'active' : ''}`}
               onClick={() => setTab('srs_deck')}
             >
-              <span>カード保管庫 · Kho thẻ SRS & Tự soạn ({totalSrsCount})</span>
+              <span>カード保管庫 · Kho thẻ SRS & Tự soạn</span>
             </button>
             <button
               type="button"
@@ -529,7 +529,7 @@ export function NotebookView({
               className={`volume-tab ${tab === 'notes' ? 'active' : ''}`}
               onClick={() => setTab('notes')}
             >
-              <span>個人手記 · Ghi chú ({lessonNotesList.length + (generalNote.trim() ? 1 : 0)})</span>
+              <span>個人手記 · Ghi chú</span>
             </button>
           </div>
         </header>
@@ -708,7 +708,11 @@ export function NotebookView({
         {/* ================= TAB 2: GRAMMAR COMPENDIUM (N5 - N1) ================= */}
         {tab === 'grammar' && (
           <section className="stack-md" aria-label="Tổng mục ngữ pháp từ N5 đến N1">
-            <span className="kicker">KẾT QUẢ KHỚP: {filteredGrammar.length} CHUYÊN ĐỀ NGỮ PHÁP</span>
+            <span className="kicker">
+              KẾT QUẢ KHỚP:{' '}
+              {filteredGrammar.reduce((sum, g) => sum + (g.grammar.patternCatalog?.length ?? 0), 0)}{' '}
+              MẪU NGỮ PHÁP ({filteredGrammar.length} CHUYÊN ĐỀ)
+            </span>
 
             {filteredGrammar.length === 0 ? (
               <div className="paper-sheet stack-sm">

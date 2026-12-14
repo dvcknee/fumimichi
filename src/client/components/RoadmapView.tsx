@@ -207,9 +207,9 @@ export function RoadmapView({
       : PLACEMENT_TESTS.find((t) => t.level === selectedLevel);
   const placementRecord = progress.placementPassed[selectedLevel];
 
-  const allUnitsExpanded =
+  const anyUnitExpanded =
     activeUnitGroups.length > 0 &&
-    activeUnitGroups.every(({ unit }) => Boolean(openUnitIds[unit.id]));
+    activeUnitGroups.some(({ unit }) => Boolean(openUnitIds[unit.id]));
 
   function handleToggleUnit(unitId: string) {
     setOpenUnitIds((prev) => ({
@@ -219,9 +219,8 @@ export function RoadmapView({
   }
 
   function handleToggleAllUnits() {
-    if (allUnitsExpanded) {
-      setOpenUnitIds(currentFocusUnitId ? { [currentFocusUnitId]: true } : {});
-      setExpandedLessonId(currentNextId);
+    if (anyUnitExpanded) {
+      setOpenUnitIds({});
     } else {
       const next: Record<string, boolean> = {};
       for (const { unit } of activeUnitGroups) {
@@ -463,7 +462,7 @@ export function RoadmapView({
               className="pill-ghost-btn text-xs"
               onClick={handleToggleAllUnits}
             >
-              {allUnitsExpanded ? 'Thu gọn chặng' : `Mở đủ ${activeUnitGroups.length} chặng`}
+              {anyUnitExpanded ? 'Thu gọn chặng' : 'Mở tất cả chặng'}
             </button>
           </div>
 

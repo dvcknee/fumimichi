@@ -531,10 +531,33 @@ export function App() {
   function handleApplyCalibratedPlacementUnlock(
     targetLevel: LevelId,
     clearedUnitsInTarget: number,
-    scorePercent: number
+    scorePercent: number,
+    serverProgress?: UserProgressState
   ) {
-    const nowIso = new Date().toISOString();
     setLastRoadmapLevel(targetLevel);
+    if (serverProgress) {
+      setProgress((prev) => {
+        const next: UserProgressState = {
+          ...prev,
+          placementPassed: serverProgress.placementPassed,
+          unlockedUpToUnit: serverProgress.unlockedUpToUnit,
+          unlockedLevels: serverProgress.unlockedLevels,
+          studyDays: recordStudyToday(prev.studyDays),
+          updatedAt: serverProgress.updatedAt,
+        };
+        const currentUser = activeUserRef.current;
+        if (currentUser) {
+          saveUserProgressCache(currentUser.id, next);
+          if (syncTimerRef.current === null) {
+            setUserSyncDirty(currentUser.id, false);
+            setSyncStatus('Đã đồng bộ đám mây');
+          }
+        }
+        return next;
+      });
+      return;
+    }
+    const nowIso = new Date().toISOString();
     commitProgress((prev) => {
       const calibrated = applyCalibratedPlacementUnlock(
         prev,

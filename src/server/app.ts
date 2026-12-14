@@ -11,8 +11,28 @@ import {
   type AdminReaderSummary,
   type UserRole,
 } from '../domain/admin_stats';
-import { createEmptyProgress, mergeProgressStates } from '../domain/progress';
+import {
+  applyCalibratedPlacementUnlock,
+  createEmptyProgress,
+  mergeProgressStates,
+  recomputeLevelUnlocks,
+} from '../domain/progress';
 import { gradeMockExam, type MockExamEvaluation } from '../domain/mock_exam';
+import {
+  decideNextAdaptiveStageTarget,
+  evaluateAdaptivePlacementOutcome,
+  gradeStratifiedGateExam,
+  isPlacementResponseCorrect,
+  isValidGateTargetLevel,
+  stripGatePaperForClient,
+  stripPlacementQuestionForClient,
+  type AdaptivePlacementResult,
+  type GateExamSessionPaper,
+  type GateExamVerdict,
+  type PlacementUserResponse,
+  type PrerequisiteJlptLevel,
+  type StratifiedPlacementQuestion,
+} from '../domain/placement_engine';
 import { sanitizeProgressPayload } from '../domain/schema';
 import {
   LEVEL_ORDER,
@@ -33,13 +53,13 @@ import {
 } from './crypto';
 import type { SqlDatabase } from './db';
 import {
+  assembleServerAdaptiveStage,
   assembleServerExamPaper,
-  buildPlacementExamSlice,
+  assembleServerGatePaper,
   extractReviewKey,
   getExamBankMeta,
   isValidMockExamLevel,
   isValidMockExamMode,
-  isValidPlacementLevel,
   stripPaperForClient,
 } from './exam_vault';
 
@@ -165,6 +185,81 @@ interface ExamAttemptRow {
   result_json: string | null;
   expires_at: string;
   submitted_at: string | null;
+}
+
+interface AdaptiveAttemptState {
+  stage: 1 | 2 | 3 | 4;
+  currentLevel: PrerequisiteJlptLevel;
+  currentBand: 'full' | 'first_half' | 'second_half';
+  questions: StratifiedPlacementQuestion[];
+  usedConcepts: string[];
+  usedSources: string[];
+  recentIds: string[];
+  responses: Record<string, PlacementUserResponse>;
+}
+
+function stripServerAuthoritativeProgressFields(
+  incoming: UserProgressState,
+  authoritative: UserProgressState
+): UserProgressState {
+  return {
+    ...incoming,
+    unlockedLevels: authoritative.unlockedLevels,
+    unlockedUpToUnit: authoritative.unlockedUpToUnit,
+    placementPassed: authoritative.placementPassed,
+    mockExams: authoritative.mockExams,
+    mockExamPapers: authoritative.mockExamPapers,
+  };
+}
+
+function sanitizePlacementResponses(
+  raw: unknown,
+  allowedQuestionIds: ReadonlySet<string>
+): Record<string, PlacementUserResponse> {
+  const clean: Record<string, PlacementUserResponse> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return clean;
+  }
+  for (const [qId, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!allowedQuestionIds.has(qId) || !val || typeof val !== 'object' || Array.isArray(val)) {
+      continue;
+    }
+    const obj = val as Record<string, unknown>;
+    const item: PlacementUserResponse = {};
+    if (
+      typeof obj.selectedIndex === 'number' &&
+      Number.isInteger(obj.selectedIndex) &&
+      obj.selectedIndex >= 0 &&
+      obj.selectedIndex <= 3
+    ) {
+      item.selectedIndex = obj.selectedIndex;
+    }
+    if (typeof obj.clozeText === 'string') {
+      const trimmed = obj.clozeText.trim().slice(0, 120);
+      if (trimmed.length > 0) {
+        item.clozeText = trimmed;
+      }
+    }
+    if (item.selectedIndex !== undefined || item.clozeText !== undefined) {
+      clean[qId] = item;
+    }
+  }
+  return clean;
+}
+
+function sanitizeRecentIds(raw: unknown): Set<string> {
+  const out = new Set<string>();
+  if (!Array.isArray(raw)) return out;
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (clean.length > 0 && clean.length <= 80) {
+        out.add(clean);
+      }
+    }
+    if (out.size >= 200) break;
+  }
+  return out;
 }
 
 // Constant dummy credentials for anti-enumeration timing equalization when email is absent
@@ -829,6 +924,70 @@ async function saveUserProgress(
   );
 }
 
+async function persistServerProgressUpdate(
+  db: SqlDatabase,
+  userId: string,
+  nowIso: string,
+  mutator: (prev: UserProgressState) => UserProgressState
+): Promise<UserProgressState> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await loadUserProgressWithRevision(db, userId, nowIso);
+    const nextProgress = mutator(current.progress);
+    const summary = computeProgressCompactSummary(nextProgress, CURRICULUM_OUTLINES);
+    const payloadText = JSON.stringify(nextProgress);
+    const summaryText = JSON.stringify(summary);
+
+    if (!current.existed) {
+      try {
+        await db.execute(
+          `INSERT INTO user_progress (
+             user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at, revision
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+          [
+            userId,
+            payloadText,
+            summaryText,
+            summary.highestUnlockedLevel,
+            summary.totalXp,
+            summary.completedChapters,
+            nowIso,
+          ]
+        );
+        return nextProgress;
+      } catch {
+        continue;
+      }
+    }
+
+    const updated = await db.queryFirst<{ revision: number }>(
+      `UPDATE user_progress
+       SET payload_json = ?,
+           summary_json = ?,
+           highest_level = ?,
+           total_xp = ?,
+           completed_chapters = ?,
+           updated_at = ?,
+           revision = revision + 1
+       WHERE user_id = ? AND revision = ?
+       RETURNING revision`,
+      [
+        payloadText,
+        summaryText,
+        summary.highestUnlockedLevel,
+        summary.totalXp,
+        summary.completedChapters,
+        nowIso,
+        userId,
+        current.revision,
+      ]
+    );
+    if (updated) {
+      return nextProgress;
+    }
+  }
+  return loadOrInitUserProgress(db, userId, nowIso);
+}
+
 export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   const app = new Hono<{ Bindings: ApiBindings }>();
 
@@ -965,7 +1124,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (body.guestProgress !== undefined) {
         const cleanGuest = sanitizeProgressPayload(body.guestProgress, nowMs);
         if (cleanGuest) {
-          initialProgress = mergeProgressStates(cleanGuest, initialProgress, nowIso);
+          const guardedGuest = stripServerAuthoritativeProgressFields(cleanGuest, initialProgress);
+          initialProgress = mergeProgressStates(guardedGuest, initialProgress, nowIso);
+          initialProgress.unlockedLevels = recomputeLevelUnlocks(initialProgress, CURRICULUM_OUTLINES);
         }
       }
       await saveUserProgress(c.env.DB, userId, initialProgress, nowIso);
@@ -1112,7 +1273,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (body.guestProgress !== undefined) {
         const cleanGuest = sanitizeProgressPayload(body.guestProgress, nowMs);
         if (cleanGuest) {
-          progress = mergeProgressStates(cleanGuest, progress, nowIso);
+          const guardedGuest = stripServerAuthoritativeProgressFields(cleanGuest, progress);
+          progress = mergeProgressStates(guardedGuest, progress, nowIso);
+          progress.unlockedLevels = recomputeLevelUnlocks(progress, CURRICULUM_OUTLINES);
           await saveUserProgress(c.env.DB, row.id, progress, nowIso);
         }
       }
@@ -1354,12 +1517,12 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
       for (let attempt = 0; attempt < 3; attempt++) {
         const current = await loadUserProgressWithRevision(c.env.DB, user.id, nowIso);
-        const guardedIncoming: UserProgressState = {
-          ...sanitizedIncoming,
-          mockExams: current.progress.mockExams,
-          mockExamPapers: current.progress.mockExamPapers,
-        };
+        const guardedIncoming = stripServerAuthoritativeProgressFields(
+          sanitizedIncoming,
+          current.progress
+        );
         const merged = mergeProgressStates(guardedIncoming, current.progress, nowIso);
+        merged.unlockedLevels = recomputeLevelUnlocks(merged, CURRICULUM_OUTLINES);
         const summary = computeProgressCompactSummary(merged, CURRICULUM_OUTLINES);
         const payloadText = JSON.stringify(merged);
         const summaryText = JSON.stringify(summary);
@@ -1614,75 +1777,16 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
       const attemptLevel = isValidMockExamLevel(row.level) ? row.level : storedPaper.level;
       const attemptMode = isValidMockExamMode(row.mode) ? row.mode : 'set_a';
-      let persistedProgress: UserProgressState | undefined;
-
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const current = await loadUserProgressWithRevision(c.env.DB, user.id, nowIso);
-        const nextProgress = applyServerMockExamRecordToProgress(
-          current.progress,
-          attemptLevel,
-          attemptMode,
-          record,
-          nowIso
-        );
-        const summary = computeProgressCompactSummary(nextProgress, CURRICULUM_OUTLINES);
-        const payloadText = JSON.stringify(nextProgress);
-        const summaryText = JSON.stringify(summary);
-
-        if (!current.existed) {
-          try {
-            await c.env.DB.execute(
-              `INSERT INTO user_progress (
-                 user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at, revision
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-              [
-                user.id,
-                payloadText,
-                summaryText,
-                summary.highestUnlockedLevel,
-                summary.totalXp,
-                summary.completedChapters,
-                nowIso,
-              ]
-            );
-            persistedProgress = nextProgress;
-            break;
-          } catch {
-            continue;
-          }
-        }
-
-        const progUpdated = await c.env.DB.queryFirst<{ revision: number }>(
-          `UPDATE user_progress
-           SET payload_json = ?,
-               summary_json = ?,
-               highest_level = ?,
-               total_xp = ?,
-               completed_chapters = ?,
-               updated_at = ?,
-               revision = revision + 1
-           WHERE user_id = ? AND revision = ?
-           RETURNING revision`,
-          [
-            payloadText,
-            summaryText,
-            summary.highestUnlockedLevel,
-            summary.totalXp,
-            summary.completedChapters,
-            nowIso,
-            user.id,
-            current.revision,
-          ]
-        );
-        if (progUpdated) {
-          persistedProgress = nextProgress;
-          break;
-        }
-      }
+      const persistedProgress = await persistServerProgressUpdate(
+        c.env.DB,
+        user.id,
+        nowIso,
+        (prev) => applyServerMockExamRecordToProgress(prev, attemptLevel, attemptMode, record, nowIso)
+      );
 
       return c.json({
         ...responsePayload,
-        progress: persistedProgress ?? (await loadOrInitUserProgress(c.env.DB, user.id, nowIso)),
+        progress: persistedProgress,
       });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
@@ -1695,7 +1799,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     }
   });
 
-  app.post('/api/exams/placement-pool', async (c) => {
+  app.post('/api/placement/gate/start', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const rawToken = readSessionCookie(c);
@@ -1707,8 +1811,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
     const rl = await checkAndConsumeRateLimit(
       c.env.DB,
-      `placement_pool:${user.id}`,
-      30,
+      `placement_start:${user.id}`,
+      20,
       60 * 60 * 1000,
       nowMs
     );
@@ -1718,11 +1822,27 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     }
 
     try {
-      const body = await readBoundedJson<{ level?: unknown }>(c.req.raw, EXAM_BODY_MAX_BYTES);
-      if (!isValidPlacementLevel(body.level)) {
-        return c.json({ error: 'Cấp độ thi vượt cấp không hợp lệ (n5 - n2).' }, 400);
+      const body = await readBoundedJson<{ targetLevel?: unknown; recentIds?: unknown }>(
+        c.req.raw,
+        EXAM_BODY_MAX_BYTES
+      );
+      if (!isValidGateTargetLevel(body.targetLevel)) {
+        return c.json({ error: 'Cấp độ thi mở cổng không hợp lệ (n4 - n1).' }, 400);
       }
-      return c.json({ examBank: buildPlacementExamSlice(body.level) });
+
+      const recentIds = sanitizeRecentIds(body.recentIds);
+      const paper = await assembleServerGatePaper(body.targetLevel, recentIds);
+      const attemptId = crypto.randomUUID();
+      const expiresIso = new Date(nowMs + EXAM_ATTEMPT_TTL_MS).toISOString();
+
+      await c.env.DB.execute(
+        `INSERT INTO exam_attempts (
+           id, user_id, level, mode, paper_json, result_json, created_at, expires_at, submitted_at
+         ) VALUES (?, ?, ?, 'placement_gate', ?, NULL, ?, ?, NULL)`,
+        [attemptId, user.id, body.targetLevel, JSON.stringify(paper), nowIso, expiresIso]
+      );
+
+      return c.json({ attemptId, paper: stripGatePaperForClient(paper) });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Yêu cầu vượt quá dung lượng cho phép.' }, 413);
@@ -1730,7 +1850,355 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (err instanceof JsonDepthExceededError) {
         return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
       }
-      return c.json({ error: 'Không thể tải dữ liệu đề vượt cấp lúc này.' }, 400);
+      return c.json({ error: 'Không thể khởi tạo bài thi mở cổng lúc này.' }, 400);
+    }
+  });
+
+  app.post('/api/placement/gate/grade', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
+    }
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `placement_grade:${user.id}`,
+      30,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Bạn đã nộp bài quá nhiều lần trong giờ qua. Vui lòng chờ giây lát.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{ attemptId?: unknown; responses?: unknown }>(
+        c.req.raw,
+        EXAM_BODY_MAX_BYTES
+      );
+      const attemptId = typeof body.attemptId === 'string' ? body.attemptId.trim() : '';
+      if (attemptId.length < 8 || attemptId.length > 80) {
+        return c.json({ error: 'Mã lượt thi vượt cấp không hợp lệ.' }, 400);
+      }
+
+      const row = await c.env.DB.queryFirst<ExamAttemptRow>(
+        `SELECT id, level, mode, paper_json, result_json, expires_at, submitted_at
+         FROM exam_attempts
+         WHERE id = ? AND user_id = ? AND mode = 'placement_gate'`,
+        [attemptId, user.id]
+      );
+      if (!row) {
+        return c.json({ error: 'Không tìm thấy lượt thi vượt cấp hợp lệ thuộc tài khoản này.' }, 404);
+      }
+
+      if (row.submitted_at && row.result_json) {
+        const saved = JSON.parse(row.result_json) as {
+          verdict: GateExamVerdict;
+          sourceItemIds: string[];
+        };
+        const currentProgress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+        return c.json({ ...saved, progress: currentProgress });
+      }
+
+      if (row.expires_at <= nowIso) {
+        return c.json(
+          { error: 'Phiên thi mở cổng đã quá hạn (3 giờ). Vui lòng bắt đầu lượt thi mới.' },
+          410
+        );
+      }
+
+      const storedPaper = JSON.parse(row.paper_json) as GateExamSessionPaper;
+      const allowedIds = new Set(storedPaper.questions.map((q) => q.id));
+      const cleanResponses = sanitizePlacementResponses(body.responses, allowedIds);
+      const verdict = gradeStratifiedGateExam(storedPaper, cleanResponses);
+      const sourceItemIds = storedPaper.questions.map((q) => q.sourceItemId);
+      const responsePayload = { verdict, sourceItemIds };
+
+      const updated = await c.env.DB.queryFirst<{ id: string }>(
+        `UPDATE exam_attempts
+         SET submitted_at = ?, result_json = ?
+         WHERE id = ? AND user_id = ? AND mode = 'placement_gate' AND submitted_at IS NULL
+         RETURNING id`,
+        [nowIso, JSON.stringify(responsePayload), attemptId, user.id]
+      );
+
+      if (!updated) {
+        const raceRow = await c.env.DB.queryFirst<{ result_json: string | null }>(
+          'SELECT result_json FROM exam_attempts WHERE id = ? AND user_id = ?',
+          [attemptId, user.id]
+        );
+        if (raceRow?.result_json) {
+          const currentProgress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+          return c.json({ ...JSON.parse(raceRow.result_json), progress: currentProgress });
+        }
+      }
+
+      const persistedProgress = verdict.passed
+        ? await persistServerProgressUpdate(c.env.DB, user.id, nowIso, (prev) =>
+            applyCalibratedPlacementUnlock(
+              prev,
+              storedPaper.targetLevel,
+              0,
+              verdict.scorePercent,
+              CURRICULUM_OUTLINES,
+              nowIso
+            )
+          )
+        : await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+
+      return c.json({ ...responsePayload, progress: persistedProgress });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu nộp bài vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
+      }
+      return c.json({ error: 'Không thể chấm bài thi mở cổng lúc này.' }, 400);
+    }
+  });
+
+  app.post('/api/placement/adaptive/start', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Vui lòng đăng nhập để mở bài định vị trình độ.' }, 401);
+    }
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `placement_start:${user.id}`,
+      20,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Bạn đã tạo quá nhiều lượt định vị trong giờ qua. Vui lòng thử lại sau.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{ recentIds?: unknown }>(c.req.raw, EXAM_BODY_MAX_BYTES);
+      const recentIds = sanitizeRecentIds(body.recentIds);
+      const usedConcepts = new Set<string>();
+      const usedSources = new Set<string>();
+      const stage1 = await assembleServerAdaptiveStage(
+        1,
+        'n5',
+        'full',
+        usedConcepts,
+        usedSources,
+        recentIds
+      );
+
+      const attemptId = crypto.randomUUID();
+      const expiresIso = new Date(nowMs + EXAM_ATTEMPT_TTL_MS).toISOString();
+      const state: AdaptiveAttemptState = {
+        stage: 1,
+        currentLevel: 'n5',
+        currentBand: 'full',
+        questions: stage1.questions,
+        usedConcepts: Array.from(usedConcepts),
+        usedSources: Array.from(usedSources),
+        recentIds: Array.from(recentIds),
+        responses: {},
+      };
+
+      await c.env.DB.execute(
+        `INSERT INTO exam_attempts (
+           id, user_id, level, mode, paper_json, result_json, created_at, expires_at, submitted_at
+         ) VALUES (?, ?, 'n5', 'placement_adaptive', ?, NULL, ?, ?, NULL)`,
+        [attemptId, user.id, JSON.stringify(state), nowIso, expiresIso]
+      );
+
+      return c.json({
+        attemptId,
+        stage: 1 as const,
+        currentLevel: 'n5' as const,
+        currentBand: 'full' as const,
+        durationMinutes: 15,
+        questions: stage1.questions.map(stripPlacementQuestionForClient),
+      });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Yêu cầu vượt quá dung lượng cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
+      }
+      return c.json({ error: 'Không thể khởi tạo bài định vị trình độ lúc này.' }, 400);
+    }
+  });
+
+  app.post('/api/placement/adaptive/next', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
+    }
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `placement_grade:${user.id}`,
+      60,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Tần suất gửi bài định vị quá nhanh. Vui lòng chờ giây lát.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{
+        attemptId?: unknown;
+        responses?: unknown;
+        forceFinalize?: unknown;
+      }>(c.req.raw, EXAM_BODY_MAX_BYTES);
+      const attemptId = typeof body.attemptId === 'string' ? body.attemptId.trim() : '';
+      if (attemptId.length < 8 || attemptId.length > 80) {
+        return c.json({ error: 'Mã lượt định vị trình độ không hợp lệ.' }, 400);
+      }
+
+      const row = await c.env.DB.queryFirst<ExamAttemptRow>(
+        `SELECT id, level, mode, paper_json, result_json, expires_at, submitted_at
+         FROM exam_attempts
+         WHERE id = ? AND user_id = ? AND mode = 'placement_adaptive'`,
+        [attemptId, user.id]
+      );
+      if (!row) {
+        return c.json({ error: 'Không tìm thấy lượt định vị hợp lệ thuộc tài khoản này.' }, 404);
+      }
+
+      if (row.submitted_at && row.result_json) {
+        const saved = JSON.parse(row.result_json) as {
+          outcome: AdaptivePlacementResult;
+          sourceItemIds: string[];
+        };
+        const currentProgress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+        return c.json({ done: true as const, ...saved, progress: currentProgress });
+      }
+
+      if (row.expires_at <= nowIso) {
+        return c.json(
+          { error: 'Phiên định vị trình độ đã quá hạn (3 giờ). Vui lòng mở lượt mới.' },
+          410
+        );
+      }
+
+      const state = JSON.parse(row.paper_json) as AdaptiveAttemptState;
+      const allowedIds = new Set(state.questions.map((q) => q.id));
+      const incomingResp = sanitizePlacementResponses(body.responses, allowedIds);
+      const mergedResponses: Record<string, PlacementUserResponse> = {
+        ...state.responses,
+        ...incomingResp,
+      };
+      const forceFinalize = body.forceFinalize === true;
+
+      if (!forceFinalize && state.stage < 4) {
+        const stageSlice = state.questions.slice(-4);
+        const stageCorrect = stageSlice.filter((q) =>
+          isPlacementResponseCorrect(q, mergedResponses[q.id])
+        ).length;
+        const decision = decideNextAdaptiveStageTarget(
+          state.currentLevel,
+          state.currentBand,
+          stageCorrect
+        );
+        const nextStage = (state.stage + 1) as 2 | 3 | 4;
+        const usedConcepts = new Set(state.usedConcepts);
+        const usedSources = new Set(state.usedSources);
+        const recentIds = new Set(state.recentIds);
+        const nextBatch = await assembleServerAdaptiveStage(
+          nextStage,
+          decision.nextLevel,
+          decision.nextBand,
+          usedConcepts,
+          usedSources,
+          recentIds
+        );
+
+        const nextState: AdaptiveAttemptState = {
+          stage: nextStage,
+          currentLevel: decision.nextLevel,
+          currentBand: decision.nextBand,
+          questions: [...state.questions, ...nextBatch.questions],
+          usedConcepts: Array.from(usedConcepts),
+          usedSources: Array.from(usedSources),
+          recentIds: state.recentIds,
+          responses: mergedResponses,
+        };
+
+        await c.env.DB.execute(
+          `UPDATE exam_attempts
+           SET paper_json = ?
+           WHERE id = ? AND user_id = ? AND mode = 'placement_adaptive' AND submitted_at IS NULL`,
+          [JSON.stringify(nextState), attemptId, user.id]
+        );
+
+        return c.json({
+          done: false as const,
+          stage: nextStage,
+          currentLevel: decision.nextLevel,
+          currentBand: decision.nextBand,
+          newQuestions: nextBatch.questions.map(stripPlacementQuestionForClient),
+        });
+      }
+
+      const outcome = evaluateAdaptivePlacementOutcome(state.questions, mergedResponses);
+      const sourceItemIds = state.questions.map((q) => q.sourceItemId);
+      const finalPayload = { outcome, sourceItemIds };
+
+      const updated = await c.env.DB.queryFirst<{ id: string }>(
+        `UPDATE exam_attempts
+         SET submitted_at = ?, result_json = ?
+         WHERE id = ? AND user_id = ? AND mode = 'placement_adaptive' AND submitted_at IS NULL
+         RETURNING id`,
+        [nowIso, JSON.stringify(finalPayload), attemptId, user.id]
+      );
+
+      if (!updated) {
+        const raceRow = await c.env.DB.queryFirst<{ result_json: string | null }>(
+          'SELECT result_json FROM exam_attempts WHERE id = ? AND user_id = ?',
+          [attemptId, user.id]
+        );
+        if (raceRow?.result_json) {
+          const currentProgress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
+          return c.json({ done: true as const, ...JSON.parse(raceRow.result_json), progress: currentProgress });
+        }
+      }
+
+      const persistedProgress = await persistServerProgressUpdate(c.env.DB, user.id, nowIso, (prev) =>
+        applyCalibratedPlacementUnlock(
+          prev,
+          outcome.recommendedLevel,
+          outcome.clearedUnitsInRecommendedLevel,
+          outcome.overallPercent,
+          CURRICULUM_OUTLINES,
+          nowIso
+        )
+      );
+
+      return c.json({ done: true as const, ...finalPayload, progress: persistedProgress });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
+      }
+      return c.json({ error: 'Không thể xử lý bài định vị trình độ lúc này.' }, 400);
     }
   });
 

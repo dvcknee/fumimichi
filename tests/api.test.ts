@@ -82,9 +82,13 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
     expect(loginBody.progress.lessonStars['kana-01'].stars).toBe(3);
     expect(loginBody.progress.lessonStars['n5-01'].stars).toBe(2);
 
-    // Sync update on Device B
+    // Sync update on Device B (notes sync cleanly, while forged unlockedLevels.n4 is rejected server-side)
     const nextState = structuredClone(loginBody.progress);
     nextState.unlockedLevels.n4 = true;
+    nextState.notes['n5-01'] = {
+      text: 'Synced device B note',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    };
     nextState.updatedAt = '2026-12-08T10:00:00.000Z';
 
     const syncRes = await app.request(
@@ -101,7 +105,7 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
     );
     expect(syncRes.status).toBe(200);
 
-    // Device A fetches /api/auth/me and receives the synced N4 unlock
+    // Device A fetches /api/auth/me and receives the synced note, while N4 remains locked
     const meRes = await app.request(
       'http://localhost/api/auth/me',
       { headers: { Cookie: cookieA } },
@@ -109,7 +113,8 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
     );
     const meBody = (await meRes.json()) as { user: { email: string } | null; progress: typeof guestProgress };
     expect(meBody.user?.email).toBe('learner@example.com');
-    expect(meBody.progress.unlockedLevels.n4).toBe(true);
+    expect(meBody.progress.notes['n5-01']?.text).toBe('Synced device B note');
+    expect(meBody.progress.unlockedLevels.n4).toBe(false);
 
     // Logout Device A -> form POST without application/json is rejected (415 Logout CSRF guard), JSON POST invalidates session
     const formLogoutAttempt = await app.request(
@@ -302,11 +307,14 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
       };
 
       const progressA = structuredClone(bodyA.progress);
-      progressA.placementPassed['n5'] = {
-        score: 90,
-        passedAt: '2026-12-09T10:00:00.000Z',
+      progressA.lessonStars['kana-01'] = {
+        stars: 3,
+        bestScore: 100,
+        updatedAt: '2026-12-09T10:00:00.000Z',
       };
       progressA.updatedAt = '2026-12-09T10:00:00.000Z';
+      const expectedXpA = computeTotalXp(progressA, LESSON_OUTLINES);
+      expect(expectedXpA).toBeGreaterThan(0);
 
       const syncA = await app.request(
         'http://localhost/api/progress/sync',
@@ -320,7 +328,7 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
       expect(syncA.status).toBe(200);
       saveActiveStorageOwner(bodyA.user.id);
       saveUserProgressCache(bodyA.user.id, progressA);
-      expect(computeTotalXp(loadInitialScopedProgress(), LESSON_OUTLINES)).toBe(120);
+      expect(computeTotalXp(loadInitialScopedProgress(), LESSON_OUTLINES)).toBe(expectedXpA);
 
       // 2. Account A logs out on the browser -> active owner switches to 'guest' (0 XP)
       saveActiveStorageOwner('guest');
@@ -352,10 +360,10 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
       expect(computeTotalXp(bodyB.progress, LESSON_OUTLINES)).toBe(0);
       expect(computeTotalXp(loadInitialScopedProgress(), LESSON_OUTLINES)).toBe(0);
 
-      // 4. Switching back to Account A restores Account A's exact 120 XP
+      // 4. Switching back to Account A restores Account A's exact XP
       saveActiveStorageOwner(bodyA.user.id);
       const restoredA = loadUserProgressCache(bodyA.user.id)!;
-      expect(computeTotalXp(restoredA, LESSON_OUTLINES)).toBe(120);
+      expect(computeTotalXp(restoredA, LESSON_OUTLINES)).toBe(expectedXpA);
     } finally {
       if (prevWindow === undefined) {
         delete (globalThis as unknown as { window?: unknown }).window;

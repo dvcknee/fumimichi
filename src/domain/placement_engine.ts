@@ -62,6 +62,42 @@ export interface GateExamSessionPaper {
   questions: StratifiedPlacementQuestion[];
 }
 
+export type ClientPlacementQuestion = Omit<
+  StratifiedPlacementQuestion,
+  'correctIndex' | 'clozeAnswer'
+> & {
+  isCloze: boolean;
+};
+
+export type ClientGateExamSessionPaper = Omit<GateExamSessionPaper, 'questions'> & {
+  questions: ClientPlacementQuestion[];
+};
+
+const VALID_GATE_TARGETS = new Set<string>(['n4', 'n3', 'n2', 'n1']);
+
+export function isValidGateTargetLevel(value: unknown): value is GateTargetLevel {
+  return typeof value === 'string' && VALID_GATE_TARGETS.has(value);
+}
+
+export function stripPlacementQuestionForClient(
+  q: StratifiedPlacementQuestion
+): ClientPlacementQuestion {
+  const { correctIndex: _c, clozeAnswer, ...rest } = q;
+  return {
+    ...rest,
+    isCloze: Boolean(clozeAnswer),
+  };
+}
+
+export function stripGatePaperForClient(
+  paper: GateExamSessionPaper
+): ClientGateExamSessionPaper {
+  return {
+    ...paper,
+    questions: paper.questions.map(stripPlacementQuestionForClient),
+  };
+}
+
 export interface GatePillarScore {
   pillar: PlacementPillarId;
   labelVi: string;

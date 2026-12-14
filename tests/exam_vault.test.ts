@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { MockExamEvaluation } from '../src/domain/mock_exam';
 import type {
+  AdaptivePlacementResult,
+  ClientGateExamSessionPaper,
+  ClientPlacementQuestion,
+  GateExamVerdict,
+} from '../src/domain/placement_engine';
+import type {
   ClientMockExamPaper,
   ExamReviewKeyEntry,
   MockExamBankMeta,
-  MockExamPaper,
   MockExamRecord,
   UserProgressState,
 } from '../src/domain/types';
@@ -73,16 +78,27 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
     );
     expect(gradeRes.status).toBe(401);
 
-    const placementRes = await app.request(
-      'http://localhost/api/exams/placement-pool',
+    const gateStartUnauth = await app.request(
+      'http://localhost/api/placement/gate/start',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ level: 'n5' }),
+        body: JSON.stringify({ targetLevel: 'n4', recentIds: [] }),
       },
       { DB: db }
     );
-    expect(placementRes.status).toBe(401);
+    expect(gateStartUnauth.status).toBe(401);
+
+    const adaptiveStartUnauth = await app.request(
+      'http://localhost/api/placement/adaptive/start',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recentIds: [] }),
+      },
+      { DB: db }
+    );
+    expect(adaptiveStartUnauth.status).toBe(401);
   });
 
   it('serves exam meta, strips answer keys before submission, grades server-side idempotently, and isolates attempts per user', async () => {
@@ -189,12 +205,14 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
     expect(gradeBody2.record.completedAt).toBe(gradeBody1.record.completedAt);
   });
 
-  it('bounds /api/exams/placement-pool to <= 28 questions and enforces rate limits on /api/exams/start', async () => {
+  it('removes legacy /api/exams/placement-pool (404), enforces server-graded gate & adaptive placement without answer leaks, and enforces rate limits', async () => {
     const db = createNodeSqliteDatabase(':memory:');
     const app = createApiApp();
     const cookie = await registerUser(app, db, 'vault-limit@example.com', 'Hoc Vien Limit');
+    const cookieOther = await registerUser(app, db, 'vault-other@example.com', 'Hoc Vien Other');
 
-    const placementRes = await app.request(
+    // Legacy endpoint must be gone (404)
+    const legacyRes = await app.request(
       'http://localhost/api/exams/placement-pool',
       {
         method: 'POST',
@@ -203,10 +221,103 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
       },
       { DB: db }
     );
-    expect(placementRes.status).toBe(200);
-    const placementBody = (await placementRes.json()) as { examBank: MockExamPaper };
-    expect(placementBody.examBank.questions.length).toBeGreaterThan(0);
-    expect(placementBody.examBank.questions.length).toBeLessThanOrEqual(28);
+    expect(legacyRes.status).toBe(404);
+
+    // 1. Server-graded Gate Exam start: 24 stripped questions, zero correctIndex / clozeAnswer
+    const gateStart = await app.request(
+      'http://localhost/api/placement/gate/start',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ targetLevel: 'n4', recentIds: [] }),
+      },
+      { DB: db }
+    );
+    expect(gateStart.status).toBe(200);
+    const gateBody = (await gateStart.json()) as {
+      attemptId: string;
+      paper: ClientGateExamSessionPaper;
+    };
+    expect(gateBody.paper.questions).toHaveLength(24);
+    for (const q of gateBody.paper.questions) {
+      const raw = q as unknown as Record<string, unknown>;
+      expect(raw.correctIndex).toBeUndefined();
+      expect(raw.clozeAnswer).toBeUndefined();
+      expect(typeof q.isCloze).toBe('boolean');
+    }
+
+    // Cross-user submission blocked (404)
+    const crossGrade = await app.request(
+      'http://localhost/api/placement/gate/grade',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieOther },
+        body: JSON.stringify({ attemptId: gateBody.attemptId, responses: {} }),
+      },
+      { DB: db }
+    );
+    expect(crossGrade.status).toBe(404);
+
+    // Legitimate gate submission returns verdict cleanly
+    const gateGrade = await app.request(
+      'http://localhost/api/placement/gate/grade',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ attemptId: gateBody.attemptId, responses: {} }),
+      },
+      { DB: db }
+    );
+    expect(gateGrade.status).toBe(200);
+    const gateVerdictBody = (await gateGrade.json()) as {
+      verdict: GateExamVerdict;
+      sourceItemIds: string[];
+    };
+    expect(gateVerdictBody.verdict.totalCount).toBe(24);
+    expect(gateVerdictBody.verdict.passed).toBe(false);
+    expect(gateVerdictBody.sourceItemIds).toHaveLength(24);
+
+    // 2. Server-driven Adaptive CAT: 4 stages with zero leaked keys
+    const adaptiveStart = await app.request(
+      'http://localhost/api/placement/adaptive/start',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ recentIds: [] }),
+      },
+      { DB: db }
+    );
+    expect(adaptiveStart.status).toBe(200);
+    const adaptiveBody = (await adaptiveStart.json()) as {
+      attemptId: string;
+      stage: number;
+      questions: ClientPlacementQuestion[];
+    };
+    expect(adaptiveBody.stage).toBe(1);
+    expect(adaptiveBody.questions).toHaveLength(4);
+    expect((adaptiveBody.questions[0] as unknown as Record<string, unknown>).correctIndex).toBeUndefined();
+
+    const adaptiveFinal = await app.request(
+      'http://localhost/api/placement/adaptive/next',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({
+          attemptId: adaptiveBody.attemptId,
+          responses: {},
+          forceFinalize: true,
+        }),
+      },
+      { DB: db }
+    );
+    expect(adaptiveFinal.status).toBe(200);
+    const adaptiveOutcomeBody = (await adaptiveFinal.json()) as {
+      done: boolean;
+      outcome: AdaptivePlacementResult;
+      progress: UserProgressState;
+    };
+    expect(adaptiveOutcomeBody.done).toBe(true);
+    expect(adaptiveOutcomeBody.outcome.recommendedLevel).toBe('kana');
 
     // Trigger rate limit on /api/exams/start (> 20 attempts in 1 hour)
     let gotRateLimited = false;
@@ -268,9 +379,14 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
     expect(gradeBody.progress.mockExams?.n5?.completedAt).toBe(gradeBody.record.completedAt);
     expect(gradeBody.progress.mockExamPapers?.['n5:set_a']?.completedAt).toBe(gradeBody.record.completedAt);
 
-    // 2. Client tries to forge N1 180/180 via /api/progress/sync -> server ignores forged mockExams
+    // 2. Client tries to forge N1 180/180 and N1 placement unlock via /api/progress/sync -> server ignores forged fields
     const forgedState: UserProgressState = {
       ...gradeBody.progress,
+      unlockedLevels: { kana: true, n5: true, n4: true, n3: true, n2: true, n1: true },
+      unlockedUpToUnit: { n1: 5 },
+      placementPassed: {
+        n2: { score: 100, passedAt: '2026-12-14T10:00:00.000Z' },
+      },
       mockExams: {
         ...(gradeBody.progress.mockExams ?? {}),
         n1: {
@@ -309,6 +425,9 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
     const syncBody = (await syncRes.json()) as { progress: UserProgressState };
     expect(syncBody.progress.mockExams?.n1).toBeUndefined();
     expect(syncBody.progress.mockExamPapers?.['n1:set_a']).toBeUndefined();
+    expect(syncBody.progress.unlockedLevels.n1).toBe(false);
+    expect(syncBody.progress.unlockedUpToUnit?.n1).toBeUndefined();
+    expect(syncBody.progress.placementPassed.n2).toBeUndefined();
     expect(syncBody.progress.mockExams?.n5?.totalScore).toBe(gradeBody.record.totalScore);
 
     // 3. Worker edge gates /audio/exams/* behind live session and splits HTML vs non-HTML CSP

@@ -1,39 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { loadUnitVocabSetsByLevel, loadVolumeLessons } from '../../content/index';
 import {
-  buildAdaptiveStageBatch,
-  buildStratifiedGateExam,
-  createCryptoOrFallbackRng,
-  decideNextAdaptiveStageTarget,
-  evaluateAdaptivePlacementOutcome,
   GATE_PREREQUISITE_LEVEL,
-  gradeStratifiedGateExam,
-  isPlacementResponseCorrect,
   type AdaptivePlacementResult,
-  type GateExamSessionPaper,
+  type ClientGateExamSessionPaper,
+  type ClientPlacementQuestion,
   type GateExamVerdict,
   type GateTargetLevel,
-  type PlacementPoolBundle,
   type PlacementUserResponse,
-  type PrerequisiteJlptLevel,
   type StratifiedPlacementQuestion,
 } from '../../domain/placement_engine';
 import { romajiToHiragana } from '../../domain/romaji';
-import type { LevelId } from '../../domain/types';
+import type { LevelId, UserProgressState } from '../../domain/types';
 import { ISLAND_THEMES } from '../island_themes';
-import { apiFetchPlacementExamSlice, speakDialogueTurns, stopJapaneseSpeech } from '../storage';
+import {
+  apiAdvancePlacementAdaptive,
+  apiGradePlacementGate,
+  apiStartPlacementAdaptive,
+  apiStartPlacementGate,
+  speakDialogueTurns,
+  stopJapaneseSpeech,
+} from '../storage';
 import { HankoSeal, IconVolume } from './Icons';
-
-async function fetchServerBackedPlacementPool(
-  level: PrerequisiteJlptLevel
-): Promise<PlacementPoolBundle> {
-  const [lessons, unitSets, examBank] = await Promise.all([
-    loadVolumeLessons(level),
-    loadUnitVocabSetsByLevel(level),
-    apiFetchPlacementExamSlice(level),
-  ]);
-  return { level, lessons, unitSets, examBank };
-}
 
 const COOLDOWN_STORAGE_PREFIX = 'fumimichi_placement_cooldown_v1:';
 const MAX_COOLDOWN_RUNS = 3;
@@ -103,7 +90,8 @@ interface PlacementExamViewProps {
   onApplyCalibratedUnlock: (
     targetLevel: LevelId,
     clearedUnitsInTarget: number,
-    scorePercent: number
+    scorePercent: number,
+    serverProgress?: UserProgressState
   ) => void;
   onOpenIslandRoadmap: (level: LevelId) => void;
   onExit: () => void;
@@ -123,31 +111,23 @@ export function PlacementExamView({
 
   const [phase, setPhase] = useState<'lobby' | 'loading' | 'running' | 'verdict'>('lobby');
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(mode === 'adaptive' ? 15 * 60 : 18 * 60);
   const [playingAudioQId, setPlayingAudioQId] = useState<string | null>(null);
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
 
   // Gate Exam State (24 Questions)
-  const [gatePaper, setGatePaper] = useState<GateExamSessionPaper | null>(null);
+  const [gatePaper, setGatePaper] = useState<ClientGateExamSessionPaper | null>(null);
   const [gateCursor, setGateCursor] = useState<number>(0);
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const [confirmingSubmit, setConfirmingSubmit] = useState<boolean>(false);
   const [gateVerdict, setGateVerdict] = useState<GateExamVerdict | null>(null);
 
   // Adaptive CAT State (4 Stages x 4 Questions = 16 Questions)
-  const [adaptivePools, setAdaptivePools] = useState<Record<
-    PrerequisiteJlptLevel,
-    PlacementPoolBundle
-  > | null>(null);
-  const [adaptiveQuestions, setAdaptiveQuestions] = useState<StratifiedPlacementQuestion[]>([]);
+  const [adaptiveQuestions, setAdaptiveQuestions] = useState<ClientPlacementQuestion[]>([]);
   const [adaptiveCursor, setAdaptiveCursor] = useState<number>(0);
   const [adaptiveStageNum, setAdaptiveStageNum] = useState<1 | 2 | 3 | 4>(1);
-  const [adaptiveCurrentBand, setAdaptiveCurrentBand] = useState<
-    'full' | 'first_half' | 'second_half'
-  >('full');
-  const [adaptiveCurrentLevel, setAdaptiveCurrentLevel] = useState<PrerequisiteJlptLevel>('n5');
-  const [adaptiveUsedConcepts] = useState<Set<string>>(() => new Set<string>());
-  const [adaptiveUsedSources] = useState<Set<string>>(() => new Set<string>());
   const [adaptiveResult, setAdaptiveResult] = useState<AdaptivePlacementResult | null>(null);
 
   // Shared Response Map
@@ -176,10 +156,11 @@ export function PlacementExamView({
 
   const timeoutFinalizeRef = useRef<() => void>(() => {});
   timeoutFinalizeRef.current = () => {
-    if (mode === 'gate' && gatePaper) {
-      finalizeGatePaper(gatePaper, responses);
-    } else if (mode === 'adaptive' && adaptiveQuestions.length > 0) {
-      finalizeAdaptiveRun(adaptiveQuestions, responses);
+    if (submitting) return;
+    if (mode === 'gate' && gatePaper && attemptId) {
+      void finalizeGatePaper(attemptId, responses);
+    } else if (mode === 'adaptive' && attemptId && adaptiveQuestions.length > 0) {
+      void finalizeAdaptiveRun(attemptId, responses);
     }
   };
 
@@ -195,23 +176,15 @@ export function PlacementExamView({
     stopJapaneseSpeech();
     try {
       const recentIds = loadCooldownIds(cooldownScope);
-      const pool = await fetchServerBackedPlacementPool(testedPrereqLevel);
-      const rng = createCryptoOrFallbackRng();
-      const paper = buildStratifiedGateExam(gateTargetLevel, pool, {
-        recentIds,
-        rng,
-      });
-      recordCooldownRun(
-        cooldownScope,
-        paper.questions.map((q) => q.sourceItemId)
-      );
-      setGatePaper(paper);
+      const started = await apiStartPlacementGate(gateTargetLevel, Array.from(recentIds));
+      setAttemptId(started.attemptId);
+      setGatePaper(started.paper);
       setResponses({});
       setFlaggedIds({});
       setConfirmingSubmit(false);
       setGateVerdict(null);
       setGateCursor(0);
-      setSecondsLeft(paper.durationMinutes * 60);
+      setSecondsLeft(started.paper.durationMinutes * 60);
       setPhase('running');
     } catch (err) {
       setLoadError(
@@ -229,41 +202,14 @@ export function PlacementExamView({
     stopJapaneseSpeech();
     try {
       const recentIds = loadCooldownIds(cooldownScope);
-      const [n5Pool, n4Pool, n3Pool, n2Pool] = await Promise.all([
-        fetchServerBackedPlacementPool('n5'),
-        fetchServerBackedPlacementPool('n4'),
-        fetchServerBackedPlacementPool('n3'),
-        fetchServerBackedPlacementPool('n2'),
-      ]);
-      const allPools: Record<PrerequisiteJlptLevel, PlacementPoolBundle> = {
-        n5: n5Pool,
-        n4: n4Pool,
-        n3: n3Pool,
-        n2: n2Pool,
-      };
-      adaptiveUsedConcepts.clear();
-      adaptiveUsedSources.clear();
-      const rng = createCryptoOrFallbackRng();
-      const stage1 = buildAdaptiveStageBatch(
-        1,
-        'n5',
-        'full',
-        n5Pool,
-        adaptiveUsedConcepts,
-        adaptiveUsedSources,
-        recentIds,
-        rng
-      );
-
-      setAdaptivePools(allPools);
-      setAdaptiveQuestions(stage1.questions);
+      const started = await apiStartPlacementAdaptive(Array.from(recentIds));
+      setAttemptId(started.attemptId);
+      setAdaptiveQuestions(started.questions);
       setAdaptiveCursor(0);
       setAdaptiveStageNum(1);
-      setAdaptiveCurrentLevel('n5');
-      setAdaptiveCurrentBand('full');
       setResponses({});
       setAdaptiveResult(null);
-      setSecondsLeft(15 * 60);
+      setSecondsLeft(started.durationMinutes * 60);
       setPhase('running');
     } catch (err) {
       setLoadError(
@@ -275,41 +221,75 @@ export function PlacementExamView({
     }
   }
 
-  function finalizeGatePaper(
-    paper: GateExamSessionPaper,
+  async function finalizeGatePaper(
+    activeAttemptId: string,
     finalResponses: Record<string, PlacementUserResponse>
   ) {
+    if (submitting || !gatePaper) return;
+    setSubmitting(true);
+    setLoadError(null);
     stopJapaneseSpeech();
     setPlayingAudioQId(null);
-    const verdict = gradeStratifiedGateExam(paper, finalResponses);
-    setGateVerdict(verdict);
-    if (verdict.passed) {
-      onApplyCalibratedUnlock(paper.targetLevel, 0, verdict.scorePercent);
+    try {
+      const res = await apiGradePlacementGate(activeAttemptId, finalResponses);
+      recordCooldownRun(cooldownScope, res.sourceItemIds);
+      setGateVerdict(res.verdict);
+      if (res.verdict.passed) {
+        onApplyCalibratedUnlock(
+          gatePaper.targetLevel,
+          0,
+          res.verdict.scorePercent,
+          res.progress
+        );
+      }
+      setPhase('verdict');
+    } catch (err) {
+      setConfirmingSubmit(false);
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể nộp bài thi mở cổng lên máy chủ. Vui lòng thử lại.'
+      );
+    } finally {
+      setSubmitting(false);
     }
-    setPhase('verdict');
   }
 
-  function finalizeAdaptiveRun(
-    finalQuestions: StratifiedPlacementQuestion[],
+  async function finalizeAdaptiveRun(
+    activeAttemptId: string,
     finalResponses: Record<string, PlacementUserResponse>
   ) {
+    if (submitting) return;
+    setSubmitting(true);
+    setLoadError(null);
     stopJapaneseSpeech();
     setPlayingAudioQId(null);
-    recordCooldownRun(
-      cooldownScope,
-      finalQuestions.map((q) => q.sourceItemId)
-    );
-    const outcome = evaluateAdaptivePlacementOutcome(finalQuestions, finalResponses);
-    setAdaptiveResult(outcome);
-    onApplyCalibratedUnlock(
-      outcome.recommendedLevel,
-      outcome.clearedUnitsInRecommendedLevel,
-      outcome.overallPercent
-    );
-    setPhase('verdict');
+    try {
+      const res = await apiAdvancePlacementAdaptive(activeAttemptId, finalResponses, true);
+      if (!res.done) {
+        throw new Error('Máy chủ chưa chốt được kết quả định vị.');
+      }
+      recordCooldownRun(cooldownScope, res.sourceItemIds);
+      setAdaptiveResult(res.outcome);
+      onApplyCalibratedUnlock(
+        res.outcome.recommendedLevel,
+        res.outcome.clearedUnitsInRecommendedLevel,
+        res.outcome.overallPercent,
+        res.progress
+      );
+      setPhase('verdict');
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể nộp bài định vị lên máy chủ. Vui lòng thử lại.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function handlePlayQuestionAudio(q: StratifiedPlacementQuestion) {
+  function handlePlayQuestionAudio(q: ClientPlacementQuestion) {
     if (!q.audioExamQuestionId) return;
     if (playingAudioQId === q.id) {
       stopJapaneseSpeech();
@@ -350,52 +330,49 @@ export function PlacementExamView({
     }
   }
 
-  function handleAdvanceAdaptive() {
-    if (!adaptivePools) return;
+  async function handleAdvanceAdaptive() {
+    if (!attemptId || submitting) return;
     if (adaptiveCursor + 1 < adaptiveQuestions.length) {
       setAdaptiveCursor((c) => c + 1);
       return;
     }
 
     if (adaptiveStageNum >= 4) {
-      finalizeAdaptiveRun(adaptiveQuestions, responses);
+      await finalizeAdaptiveRun(attemptId, responses);
       return;
     }
 
-    // Evaluate the 4 questions of the just-finished stage to adapt difficulty!
-    const stageSlice = adaptiveQuestions.slice(-4);
-    const stageCorrect = stageSlice.filter((q) =>
-      isPlacementResponseCorrect(q, responses[q.id])
-    ).length;
-
-    const decision = decideNextAdaptiveStageTarget(
-      adaptiveCurrentLevel,
-      adaptiveCurrentBand,
-      stageCorrect
-    );
-    const nextStage = (adaptiveStageNum + 1) as 2 | 3 | 4;
-    const recentIds = loadCooldownIds(cooldownScope);
-    const rng = createCryptoOrFallbackRng();
-    const nextBatch = buildAdaptiveStageBatch(
-      nextStage,
-      decision.nextLevel,
-      decision.nextBand,
-      adaptivePools[decision.nextLevel],
-      adaptiveUsedConcepts,
-      adaptiveUsedSources,
-      recentIds,
-      rng
-    );
-
-    const combined = [...adaptiveQuestions, ...nextBatch.questions];
-    setAdaptiveQuestions(combined);
-    setAdaptiveStageNum(nextStage);
-    setAdaptiveCurrentLevel(decision.nextLevel);
-    setAdaptiveCurrentBand(decision.nextBand);
-    setAdaptiveCursor((c) => c + 1);
+    setSubmitting(true);
+    setLoadError(null);
+    try {
+      const next = await apiAdvancePlacementAdaptive(attemptId, responses, false);
+      if (next.done) {
+        recordCooldownRun(cooldownScope, next.sourceItemIds);
+        setAdaptiveResult(next.outcome);
+        onApplyCalibratedUnlock(
+          next.outcome.recommendedLevel,
+          next.outcome.clearedUnitsInRecommendedLevel,
+          next.outcome.overallPercent,
+          next.progress
+        );
+        setPhase('verdict');
+        return;
+      }
+      setAdaptiveQuestions((prev) => [...prev, ...next.newQuestions]);
+      setAdaptiveStageNum(next.stage);
+      setAdaptiveCursor((c) => c + 1);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải chặng câu hỏi kế tiếp từ máy chủ. Vui lòng thử lại.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  const activeQuestion: StratifiedPlacementQuestion | undefined =
+  const activeQuestion: ClientPlacementQuestion | undefined =
     mode === 'gate'
       ? gatePaper?.questions[gateCursor]
       : adaptiveQuestions[adaptiveCursor];
@@ -411,7 +388,7 @@ export function PlacementExamView({
     return gatePaper.questions.filter((q) => {
       const r = responses[q.id];
       if (!r) return false;
-      return q.clozeAnswer
+      return q.isCloze
         ? Boolean(r.clozeText && r.clozeText.trim().length > 0)
         : r.selectedIndex !== undefined && r.selectedIndex !== null;
     }).length;
@@ -581,11 +558,16 @@ export function PlacementExamView({
       {/* ==================== RUNNING EXAM ==================== */}
       {phase === 'running' && activeQuestion && (
         <div className="stack-md">
+          {loadError && (
+            <div className="ruled-callout text-danger text-sm" role="alert">
+              {loadError}
+            </div>
+          )}
           {mode === 'gate' && gatePaper && (
             <div className="exam-palette" role="navigation" aria-label="Bảng câu hỏi 01 đến 24">
               {gatePaper.questions.map((q, idx) => {
                 const r = responses[q.id];
-                const isAns = q.clozeAnswer
+                const isAns = q.isCloze
                   ? Boolean(r?.clozeText && r.clozeText.trim().length > 0)
                   : r?.selectedIndex !== undefined && r?.selectedIndex !== null;
                 const isFlag = Boolean(flaggedIds[q.id]);
@@ -616,7 +598,7 @@ export function PlacementExamView({
                 const qAtIdx = adaptiveQuestions[idx];
                 const r = qAtIdx ? responses[qAtIdx.id] : undefined;
                 const done = qAtIdx
-                  ? qAtIdx.clozeAnswer
+                  ? qAtIdx.isCloze
                     ? Boolean(r?.clozeText && r.clozeText.trim().length > 0)
                     : r?.selectedIndex !== undefined && r?.selectedIndex !== null
                   : false;
@@ -679,7 +661,7 @@ export function PlacementExamView({
 
             <h2 className="title-section jp-sans">{activeQuestion.prompt}</h2>
 
-            {activeQuestion.clozeAnswer ? (
+            {activeQuestion.isCloze ? (
               <form
                 className="stack-sm"
                 onSubmit={(e: FormEvent) => {
@@ -768,9 +750,10 @@ export function PlacementExamView({
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        onClick={() => finalizeGatePaper(gatePaper, responses)}
+                        disabled={submitting || !attemptId}
+                        onClick={() => attemptId && void finalizeGatePaper(attemptId, responses)}
                       >
-                        Xác nhận nộp bài
+                        {submitting ? 'Đang chấm bài...' : 'Xác nhận nộp bài'}
                       </button>
                     </div>
                   </div>
@@ -822,17 +805,20 @@ export function PlacementExamView({
                   type="button"
                   className="cta-pill-btn"
                   disabled={
-                    activeQuestion.clozeAnswer
+                    submitting ||
+                    (activeQuestion.isCloze
                       ? !(activeResp?.clozeText && activeResp.clozeText.trim().length > 0)
                       : activeResp?.selectedIndex === undefined ||
-                        activeResp?.selectedIndex === null
+                        activeResp?.selectedIndex === null)
                   }
-                  onClick={handleAdvanceAdaptive}
+                  onClick={() => void handleAdvanceAdaptive()}
                 >
                   <span>
-                    {adaptiveStageNum === 4 && adaptiveCursor === 15
-                      ? 'Hoàn tất & Định vị trình độ'
-                      : 'Xác nhận · Câu kế tiếp'}
+                    {submitting
+                      ? 'Đang xử lý...'
+                      : adaptiveStageNum === 4 && adaptiveCursor === 15
+                        ? 'Hoàn tất & Định vị trình độ'
+                        : 'Xác nhận · Câu kế tiếp'}
                   </span>
                   <span className="cta-arrow-orb" aria-hidden="true">
                     ↗

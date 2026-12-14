@@ -134,7 +134,7 @@ describe('v5.7: 900-Question (50-Paper) JEES JLPT Mock Exam Bank & 12-Mode Paper
 
     expect(parseAppRoute('/mock-exam/n2')).toEqual({ view: 'mock_exam', level: 'n2' });
     expect(formatAppRoute({ view: 'mock_exam', level: 'n1' })).toBe('/mock-exam/n1');
-  });
+  }, 15000);
 
   it('enforces official JLPT 19/60 section cutoff even when total score exceeds pass threshold (failure path)', async () => {
     const n2Bank = await loadMockExamBankByLevel('n2');

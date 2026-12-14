@@ -160,7 +160,8 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(dash.overview.totalStampedChapters).toBe(2);
     expect(dash.overview.totalThreeStarChapters).toBe(1);
     expect(dash.overview.totalSrsCards).toBe(1);
-    expect(dash.overview.totalMockExamsPassed).toBe(1);
+    // Client-submitted guestProgress.mockExams is stripped server-side so unverified mock scores cannot inflate admin stats
+    expect(dash.overview.totalMockExamsPassed).toBe(0);
     expect(dash.overview.volumeFunnel).toHaveLength(6);
     expect(dash.overview.volumeFunnel.find((v) => v.level === 'kana')?.startedCount).toBe(1);
     expect(dash.overview.volumeFunnel.find((v) => v.level === 'n5')?.startedCount).toBe(1);

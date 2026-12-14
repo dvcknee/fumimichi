@@ -1,6 +1,14 @@
 import type { AdminDashboardReport, UserRole } from '../domain/admin_stats';
 import type { MockExamEvaluation } from '../domain/mock_exam';
-import type { PrerequisiteJlptLevel } from '../domain/placement_engine';
+import type {
+  AdaptivePlacementResult,
+  ClientGateExamSessionPaper,
+  ClientPlacementQuestion,
+  GateExamVerdict,
+  GateTargetLevel,
+  PlacementUserResponse,
+  PrerequisiteJlptLevel,
+} from '../domain/placement_engine';
 import { createEmptyProgress } from '../domain/progress';
 import { sanitizeProgressPayload } from '../domain/schema';
 import type {
@@ -9,7 +17,6 @@ import type {
   MockExamBankMeta,
   MockExamLevelId,
   MockExamMode,
-  MockExamPaper,
   MockExamRecord,
   UserProgressState,
 } from '../domain/types';
@@ -404,20 +411,153 @@ export async function apiGradeExamAttempt(
   };
 }
 
-export async function apiFetchPlacementExamSlice(
-  level: PrerequisiteJlptLevel
-): Promise<MockExamPaper> {
-  const res = await fetch('/api/exams/placement-pool', {
+export async function apiStartPlacementGate(
+  targetLevel: GateTargetLevel,
+  recentIds: string[]
+): Promise<{ attemptId: string; paper: ClientGateExamSessionPaper }> {
+  const res = await fetch('/api/placement/gate/start', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ level }),
+    body: JSON.stringify({ targetLevel, recentIds }),
   });
-  const data = (await res.json()) as { examBank?: MockExamPaper; error?: string };
-  if (!res.ok || !data.examBank) {
-    throw new Error(data.error ?? 'Không thể tải dữ liệu đề thi vượt cấp từ máy chủ.');
+  const data = (await res.json()) as {
+    attemptId?: string;
+    paper?: ClientGateExamSessionPaper;
+    error?: string;
+  };
+  if (!res.ok || !data.attemptId || !data.paper) {
+    throw new Error(data.error ?? 'Không thể khởi tạo bài thi mở cổng từ máy chủ.');
   }
-  return data.examBank;
+  return { attemptId: data.attemptId, paper: data.paper };
+}
+
+export async function apiGradePlacementGate(
+  attemptId: string,
+  responses: Record<string, PlacementUserResponse>
+): Promise<{
+  verdict: GateExamVerdict;
+  sourceItemIds: string[];
+  progress?: UserProgressState;
+}> {
+  const res = await fetch('/api/placement/gate/grade', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ attemptId, responses }),
+  });
+  const data = (await res.json()) as {
+    verdict?: GateExamVerdict;
+    sourceItemIds?: string[];
+    progress?: UserProgressState;
+    error?: string;
+  };
+  if (!res.ok || !data.verdict || !data.sourceItemIds) {
+    throw new Error(data.error ?? 'Không thể chấm bài thi mở cổng trên máy chủ.');
+  }
+  return {
+    verdict: data.verdict,
+    sourceItemIds: data.sourceItemIds,
+    progress: data.progress,
+  };
+}
+
+export async function apiStartPlacementAdaptive(recentIds: string[]): Promise<{
+  attemptId: string;
+  stage: 1;
+  currentLevel: PrerequisiteJlptLevel;
+  currentBand: 'full' | 'first_half' | 'second_half';
+  durationMinutes: number;
+  questions: ClientPlacementQuestion[];
+}> {
+  const res = await fetch('/api/placement/adaptive/start', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recentIds }),
+  });
+  const data = (await res.json()) as {
+    attemptId?: string;
+    stage?: 1;
+    currentLevel?: PrerequisiteJlptLevel;
+    currentBand?: 'full' | 'first_half' | 'second_half';
+    durationMinutes?: number;
+    questions?: ClientPlacementQuestion[];
+    error?: string;
+  };
+  if (!res.ok || !data.attemptId || !data.questions || !data.currentLevel || !data.currentBand) {
+    throw new Error(data.error ?? 'Không thể khởi tạo bài định vị trình độ từ máy chủ.');
+  }
+  return {
+    attemptId: data.attemptId,
+    stage: 1,
+    currentLevel: data.currentLevel,
+    currentBand: data.currentBand,
+    durationMinutes: data.durationMinutes ?? 15,
+    questions: data.questions,
+  };
+}
+
+export async function apiAdvancePlacementAdaptive(
+  attemptId: string,
+  responses: Record<string, PlacementUserResponse>,
+  forceFinalize = false
+): Promise<
+  | {
+      done: false;
+      stage: 2 | 3 | 4;
+      currentLevel: PrerequisiteJlptLevel;
+      currentBand: 'full' | 'first_half' | 'second_half';
+      newQuestions: ClientPlacementQuestion[];
+    }
+  | {
+      done: true;
+      outcome: AdaptivePlacementResult;
+      sourceItemIds: string[];
+      progress?: UserProgressState;
+    }
+> {
+  const res = await fetch('/api/placement/adaptive/next', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ attemptId, responses, forceFinalize }),
+  });
+  const data = (await res.json()) as {
+    done?: boolean;
+    stage?: 2 | 3 | 4;
+    currentLevel?: PrerequisiteJlptLevel;
+    currentBand?: 'full' | 'first_half' | 'second_half';
+    newQuestions?: ClientPlacementQuestion[];
+    outcome?: AdaptivePlacementResult;
+    sourceItemIds?: string[];
+    progress?: UserProgressState;
+    error?: string;
+  };
+  if (!res.ok || typeof data.done !== 'boolean') {
+    throw new Error(data.error ?? 'Không thể xử lý bước định vị trình độ trên máy chủ.');
+  }
+  if (!data.done) {
+    if (!data.newQuestions || !data.stage || !data.currentLevel || !data.currentBand) {
+      throw new Error('Phản hồi chặng kế tiếp từ máy chủ không đầy đủ.');
+    }
+    return {
+      done: false,
+      stage: data.stage,
+      currentLevel: data.currentLevel,
+      currentBand: data.currentBand,
+      newQuestions: data.newQuestions,
+    };
+  }
+  if (!data.outcome || !data.sourceItemIds) {
+    throw new Error('Phản hồi kết quả định vị từ máy chủ không đầy đủ.');
+  }
+  return {
+    done: true,
+    outcome: data.outcome,
+    sourceItemIds: data.sourceItemIds,
+    progress: data.progress,
+  };
 }
 
 export interface AdminPinStatusResponse {

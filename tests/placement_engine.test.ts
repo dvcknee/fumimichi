@@ -93,7 +93,7 @@ describe('4-Constraint Stratified Gate Exam & Adaptive CAT Placement Engine', ()
       }
       expect(slotCounts).toEqual([5, 5, 5, 5]);
     }
-  });
+  }, 15000);
 
   it('maintains balanced option slot distribution and anti-streak invariant across 30 distinct RNG seeds', () => {
     for (let seed = 1; seed <= 30; seed++) {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGrammarClozeQuestion,
   buildKanjiThreeTierQuestion,
+  buildSentenceAssemblyQuestion,
   buildVocabContextQuestion,
+  evaluateSentenceAssembly,
   PRACTICE_LEVEL_RANK,
   selectAdaptivePracticeRound,
   sliceSrsMicroSession,
@@ -280,5 +282,40 @@ describe('Adaptive & Level-Locked Practice Engine (Vocab 2-Way, Kanji 3-Tier, Gr
     expect(capstoneRound.isSynthesisFallback).toBe(true);
     expect(capstoneRound.roundItems.map((x) => x.id)).toEqual(['k-hard', 'k-12', 'k-4']);
     expect(capstoneRound.roundItems.every((x) => x.level === 'n5')).toBe(true);
+  });
+
+  it('builds shuffled 4-chunk JLPT star sentence assembly puzzles and grades order accurately (v7.4)', () => {
+    const sampleItem: GrammarPracticeItem = {
+      id: 'gp-n2-001',
+      level: 'n2',
+      unitId: 'n2-u1',
+      lessonId: 'n2-02',
+      lessonTitle: 'Kinh tế & Thủ tục',
+      lessonOrder: 1,
+      patternJp: '〜に際して',
+      meaningVi: 'Nhân dịp / Khi tiến hành việc trang trọng',
+      connection: 'N / V-る + に際して',
+      exampleRubyHtml: 'お申し込み<strong>に際して</strong>は、注意事項をよくお読みください。',
+      examplePlain: 'お申し込みに際しては、注意事項をよくお読みください。',
+      exampleVi: 'Khi tiến hành đăng ký, xin vui lòng đọc kỹ lưu ý.',
+    };
+
+    const puzzle = buildSentenceAssemblyQuestion(sampleItem, fixedRng);
+    expect(puzzle).not.toBeNull();
+    expect(puzzle!.orderedChunks).toHaveLength(4);
+    expect(puzzle!.shuffledChunks).toHaveLength(4);
+    expect(puzzle!.prefix + puzzle!.orderedChunks.join('') + puzzle!.suffix).toBe(
+      sampleItem.examplePlain
+    );
+    expect(puzzle!.shuffledChunks.map((c) => c.text).join('')).not.toBe(
+      puzzle!.orderedChunks.join('')
+    );
+
+    const rightEval = evaluateSentenceAssembly(puzzle!, [0, 1, 2, 3]);
+    expect(rightEval.isExactOrder).toBe(true);
+    expect(rightEval.starCorrect).toBe(true);
+
+    const wrongEval = evaluateSentenceAssembly(puzzle!, [3, 2, 1, 0]);
+    expect(wrongEval.isExactOrder).toBe(false);
   });
 });

@@ -374,6 +374,7 @@ export interface GrammarPracticeItem {
   exampleRubyHtml: string;
   examplePlain: string;
   exampleVi: string;
+  nuanceNoteVi?: string;
 }
 
 export interface GrammarClozeQuestion {
@@ -438,6 +439,131 @@ export function buildGrammarClozeQuestion(
     maskedPlain: mask.maskedPlain,
     options,
     correctIndex,
+  };
+}
+
+export interface SentenceAssemblyQuestion {
+  target: GrammarPracticeItem;
+  prefix: string;
+  suffix: string;
+  orderedChunks: [string, string, string, string];
+  shuffledChunks: Array<{ origIdx: number; text: string }>;
+  starSlotIndex: 0 | 1 | 2 | 3;
+}
+
+function balanceIntoFourChunks(rawBody: string): {
+  prefix: string;
+  chunks: [string, string, string, string];
+} {
+  const segs = rawBody
+    .split(/(?<=、)|(?<=は|が|を|に|で|と|の|も|へ|て|から|ので|ため|ながら|ても)(?=[^\u3001\u3002])/)
+    .map((s) => s)
+    .filter((s) => s.length > 0);
+
+  // Coalesce tiny segments (< 2 chars) into neighbors
+  const merged: string[] = [];
+  for (const s of segs) {
+    if (merged.length > 0 && (s.length < 2 || merged[merged.length - 1].length < 2)) {
+      merged[merged.length - 1] += s;
+    } else {
+      merged.push(s);
+    }
+  }
+
+  if (merged.length >= 5) {
+    const prefix = merged.slice(0, merged.length - 4).join('');
+    const tail = merged.slice(merged.length - 4);
+    if (tail.every((c) => c.length >= 1)) {
+      return {
+        prefix,
+        chunks: [tail[0], tail[1], tail[2], tail[3]],
+      };
+    }
+  }
+
+  if (merged.length === 4 && merged.every((c) => c.length >= 1)) {
+    return {
+      prefix: '',
+      chunks: [merged[0], merged[1], merged[2], merged[3]],
+    };
+  }
+
+  // Fallback character-balanced 4-way split on body (preserves exact concatenation)
+  const chars = Array.from(rawBody);
+  const len = chars.length;
+  const cuts = [
+    Math.floor(len * 0.25),
+    Math.floor(len * 0.5),
+    Math.floor(len * 0.75),
+    len,
+  ];
+  const c0 = chars.slice(0, Math.max(1, cuts[0])).join('');
+  const c1 = chars.slice(c0.length, Math.max(c0.length + 1, cuts[1])).join('');
+  const c2 = chars.slice(c0.length + c1.length, Math.max(c0.length + c1.length + 1, cuts[2])).join('');
+  const c3 = chars.slice(c0.length + c1.length + c2.length).join('');
+  return {
+    prefix: '',
+    chunks: [c0, c1, c2, c3],
+  };
+}
+
+export function buildSentenceAssemblyQuestion(
+  target: GrammarPracticeItem,
+  rng: () => number = Math.random
+): SentenceAssemblyQuestion | null {
+  const full = target.examplePlain.trim();
+  if (full.length < 6) return null;
+
+  let body = full;
+  let suffix = '';
+  const trailingMatch = /[。！？]+$/.exec(full);
+  if (trailingMatch && trailingMatch.index >= 4) {
+    body = full.slice(0, trailingMatch.index);
+    suffix = trailingMatch[0];
+  }
+
+  const { prefix, chunks } = balanceIntoFourChunks(body);
+  if (chunks.some((c) => c.length === 0)) {
+    return null;
+  }
+
+  const indexed = chunks.map((text, origIdx) => ({ origIdx, text }));
+  let shuffled = shuffleDeterministic(indexed, rng);
+  const exactJoined = chunks.join('');
+  if (shuffled.map((x) => x.text).join('') === exactJoined) {
+    shuffled = [shuffled[1], shuffled[3], shuffled[0], shuffled[2]];
+  }
+
+  const starSlotIndex: 0 | 1 | 2 | 3 = rng() >= 0.5 ? 2 : 1;
+
+  return {
+    target,
+    prefix,
+    suffix,
+    orderedChunks: chunks,
+    shuffledChunks: shuffled,
+    starSlotIndex,
+  };
+}
+
+export function evaluateSentenceAssembly(
+  question: SentenceAssemblyQuestion,
+  placedOrigIndices: readonly number[]
+): { isExactOrder: boolean; starCorrect: boolean } {
+  if (placedOrigIndices.length !== 4) {
+    return { isExactOrder: false, starCorrect: false };
+  }
+  const built = placedOrigIndices
+    .map((idx) => question.orderedChunks[idx] ?? '')
+    .join('');
+  const expected = question.orderedChunks.join('');
+  const starIdx = placedOrigIndices[question.starSlotIndex];
+  const starCorrect =
+    question.orderedChunks[starIdx] === question.orderedChunks[question.starSlotIndex];
+
+  return {
+    isExactOrder: built === expected,
+    starCorrect,
   };
 }
 

@@ -515,6 +515,111 @@ body::before {
   color: var(--text-muted);
 }
 
+.stroke-svg-interactive {
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.stroke-path-measure {
+  fill: none;
+  stroke: none;
+  pointer-events: none;
+}
+
+.stroke-path-user {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stroke-start-dot {
+  fill: var(--accent);
+  opacity: 0.9;
+}
+
+/* JLPT Star (★) Sentence Assembly Slots & Chunk Tiles */
+.assembly-sentence-frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--surface-muted);
+  line-height: 1.7;
+}
+
+.assembly-slot {
+  min-width: 78px;
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border: 1.5px dashed var(--ink-rule);
+  border-radius: 6px;
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 0.92rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;
+}
+
+.assembly-slot.filled {
+  border-style: solid;
+  border-color: var(--indigo);
+  background-color: var(--indigo-soft);
+  font-weight: 600;
+}
+
+.assembly-slot.is-star {
+  border-color: var(--accent);
+}
+
+.assembly-slot.is-star.filled {
+  background-color: var(--accent-soft);
+}
+
+.assembly-slot:active {
+  transform: scale(0.98);
+}
+
+.assembly-tile-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.assembly-tile-btn {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 0.94rem;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;
+}
+
+.assembly-tile-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.assembly-tile-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.assembly-tile-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* JLPT Choukai (聴解) Multi-Turn Dialogue Rows */
 .dialogue-row {
   display: grid;

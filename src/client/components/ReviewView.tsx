@@ -11,7 +11,9 @@ import {
 import {
   buildGrammarClozeQuestion,
   buildKanjiThreeTierQuestion,
+  buildSentenceAssemblyQuestion,
   buildVocabContextQuestion,
+  evaluateSentenceAssembly,
   parseUpperLevelId,
   PRACTICE_LEVEL_RANK,
   PRACTICE_SESSION_SIZES,
@@ -48,7 +50,7 @@ export type ReviewZoneId = 'srs' | 'focused' | 'dojo' | 'topics';
 
 type SrsLevelScope = 'unlocked' | 'all' | LevelId;
 type SrsCategoryScope = 'all' | 'vocab' | 'kanji' | 'grammar';
-type FocusedPillar = 'vocab' | 'kanji' | 'grammar';
+type FocusedPillar = 'vocab' | 'kanji' | 'grammar' | 'assembly';
 type TopicLevelFilter = 'unlocked' | 'all' | Exclude<LevelId, 'kana'>;
 
 interface ReviewViewProps {
@@ -218,6 +220,8 @@ export function ReviewView({
   const [focusedChoiceIdx, setFocusedChoiceIdx] = useState<number | null>(null);
   const [focusedReadingInput, setFocusedReadingInput] = useState<string>('');
   const [focusedReadingChecked, setFocusedReadingChecked] = useState<RecallAttemptOutcome | null>(null);
+  const [assemblySlots, setAssemblySlots] = useState<Array<number | null>>([null, null, null, null]);
+  const [assemblySubmitted, setAssemblySubmitted] = useState<boolean>(false);
   const [focusedFuriganaOverride, setFocusedFuriganaOverride] = useState<boolean | null>(null);
 
   // Loaded corpora
@@ -425,6 +429,7 @@ export function ReviewView({
           exampleRubyHtml: pat.exampleRubyHtml,
           examplePlain: pat.examplePlain,
           exampleVi: pat.exampleVi,
+          nuanceNoteVi: pat.nuanceNoteVi,
         });
       }
     }
@@ -914,7 +919,7 @@ export function ReviewView({
         byUnit: focusedUnitCounts.kanjiByUnit,
       };
     }
-    if (focusedPillar === 'grammar') {
+    if (focusedPillar === 'grammar' || focusedPillar === 'assembly') {
       return {
         noun: 'mẫu',
         levelTotal: focusedUnitCounts.grammarTotal,
@@ -989,7 +994,12 @@ export function ReviewView({
     const items = focusedCustomItems
       ? rankables.filter((r) => focusedCustomItems.includes(r.id))
       : base.roundItems;
-    return { kind: 'grammar' as const, items, meta: base, ceiling };
+    return {
+      kind: focusedPillar === 'assembly' ? ('assembly' as const) : ('grammar' as const),
+      items,
+      meta: base,
+      ceiling,
+    };
   }, [
     focusedPillar,
     focusedLevel,
@@ -1009,6 +1019,8 @@ export function ReviewView({
     setFocusedChoiceIdx(null);
     setFocusedReadingInput('');
     setFocusedReadingChecked(null);
+    setAssemblySlots([null, null, null, null]);
+    setAssemblySubmitted(false);
     setActiveStrokeViewer(null);
     setFocusedFuriganaOverride(null);
   }
@@ -1054,6 +1066,17 @@ export function ReviewView({
         q: buildKanjiThreeTierQuestion(target, kanjiPool, ceiling, detRng),
       };
     }
+    if (focusedRoundBundle.kind === 'assembly') {
+      const target = focusedRoundBundle.items[idx];
+      const q = buildSentenceAssemblyQuestion(target, detRng);
+      if (q) {
+        return {
+          kind: 'assembly' as const,
+          id: target.id,
+          q,
+        };
+      }
+    }
     const target = focusedRoundBundle.items[idx];
     return {
       kind: 'grammar' as const,
@@ -1071,7 +1094,9 @@ export function ReviewView({
   ]);
 
   function handleSelectFocusedChoice(choiceIdx: number) {
-    if (!activeFocusedExercise || focusedChoiceIdx !== null) return;
+    if (!activeFocusedExercise || activeFocusedExercise.kind === 'assembly' || focusedChoiceIdx !== null) {
+      return;
+    }
     setFocusedChoiceIdx(choiceIdx);
     const isRight = choiceIdx === activeFocusedExercise.q.correctIndex;
     if (isRight) {
@@ -1094,6 +1119,50 @@ export function ReviewView({
     if (!expectedReading) return;
     const res = evaluateActiveRecallAttempt(focusedReadingInput, expectedReading);
     setFocusedReadingChecked(res);
+  }
+
+  function handleAssemblyTilePick(shuffledIdx: number) {
+    if (assemblySubmitted) return;
+    if (assemblySlots.includes(shuffledIdx)) return;
+    const emptySlotIdx = assemblySlots.findIndex((s) => s === null);
+    if (emptySlotIdx < 0) return;
+    setAssemblySlots((prev) => {
+      const next = [...prev];
+      next[emptySlotIdx] = shuffledIdx;
+      return next;
+    });
+  }
+
+  function handleAssemblySlotClear(slotIdx: number) {
+    if (assemblySubmitted) return;
+    setAssemblySlots((prev) => {
+      const next = [...prev];
+      next[slotIdx] = null;
+      return next;
+    });
+  }
+
+  function handleAssemblySubmit() {
+    if (!activeFocusedExercise || activeFocusedExercise.kind !== 'assembly' || assemblySubmitted) {
+      return;
+    }
+    if (assemblySlots.some((s) => s === null)) return;
+    const placedOrigIndices = assemblySlots.map(
+      (shuffledIdx) => activeFocusedExercise.q.shuffledChunks[shuffledIdx!].origIdx
+    );
+    const evalRes = evaluateSentenceAssembly(activeFocusedExercise.q, placedOrigIndices);
+    setAssemblySubmitted(true);
+    if (evalRes.isExactOrder) {
+      setFocusedRightCount((n) => n + 1);
+      setComboStreak((c) => c + 1);
+      setFocusedOutcomesLog((prev) => [...prev, 'right']);
+    } else {
+      setComboStreak(0);
+      setFocusedOutcomesLog((prev) => [...prev, 'wrong']);
+      setFocusedMissedIds((prev) =>
+        prev.includes(activeFocusedExercise.id) ? prev : [...prev, activeFocusedExercise.id]
+      );
+    }
   }
 
   // ================= ZONE 4 & STANDALONE ROADMAP UNIT SET READER =================
@@ -2257,6 +2326,20 @@ export function ReviewView({
                   <button
                     type="button"
                     role="tab"
+                    aria-selected={focusedPillar === 'assembly'}
+                    className={`pill-switch-btn ${focusedPillar === 'assembly' ? 'active' : ''}`}
+                    onClick={() => {
+                      setFocusedPillar('assembly');
+                      if (focusedLevel === 'kana') setFocusedLevel('n5');
+                      setFocusedUnitId('ALL');
+                      resetFocusedRound(0, null);
+                    }}
+                  >
+                    <span>Lắp ghép câu ★</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
                     aria-selected={focusedPillar === 'vocab'}
                     className={`pill-switch-btn ${focusedPillar === 'vocab' ? 'active' : ''}`}
                     onClick={() => {
@@ -2714,6 +2797,187 @@ export function ReviewView({
                     )}
                   </div>
                 )}
+
+                {/* FOCUSED JLPT ★ SENTENCE ASSEMBLY DRILL */}
+                {activeFocusedExercise.kind === 'assembly' &&
+                  (() => {
+                    const aQuestion = activeFocusedExercise.q;
+                    const aTarget = aQuestion.target;
+                    const defaultFuri = aTarget.level === 'n5' || aTarget.level === 'n4';
+                    const furiOn = focusedFuriganaOverride ?? defaultFuri;
+                    const allFilled = assemblySlots.every((s) => s !== null);
+                    const placedOrig = allFilled
+                      ? assemblySlots.map((s) => aQuestion.shuffledChunks[s!].origIdx)
+                      : [];
+                    const evalRes = assemblySubmitted
+                      ? evaluateSentenceAssembly(aQuestion, placedOrig)
+                      : null;
+                    const srsGrammarId = `grammar-${aTarget.id}`;
+                    const isPinned = Boolean(progress.srsDeck[srsGrammarId]);
+
+                    return (
+                      <div className="stack-md" data-furigana={furiOn ? 'on' : 'off'}>
+                        <div className="ruled-callout stack-xs">
+                          <div className="row-between">
+                            <span className="kicker">
+                              文の組み立て · LẮP GHÉP CÂU CHUẨN JLPT ★ · {aTarget.level.toUpperCase()} · {aTarget.lessonTitle}
+                            </span>
+                            <button
+                              type="button"
+                              className="link-action text-xs"
+                              onClick={() => setFocusedFuriganaOverride(!furiOn)}
+                            >
+                              Furigana: {furiOn ? 'Bật' : 'Ẩn'}
+                            </button>
+                          </div>
+                          <div className="text-sm">
+                            Nghĩa câu đích: <strong>{aTarget.exampleVi}</strong>
+                          </div>
+                          <div className="text-xs text-muted">
+                            Sắp xếp 4 mảnh câu bên dưới theo đúng trật tự tự nhiên (bấm vào ô đã điền để tháo mảnh ra).
+                          </div>
+                        </div>
+
+                        <div
+                          className="assembly-sentence-frame jp-sans"
+                          role="group"
+                          aria-label="Khung 4 ô lắp ghép câu tiếng Nhật"
+                        >
+                          {aQuestion.prefix && <span>{aQuestion.prefix}</span>}
+                          {assemblySlots.map((pickedShuffledIdx, slotIdx) => {
+                            const isStar = slotIdx === aQuestion.starSlotIndex;
+                            const pickedText =
+                              pickedShuffledIdx !== null
+                                ? aQuestion.shuffledChunks[pickedShuffledIdx].text
+                                : isStar
+                                  ? '★'
+                                  : String(slotIdx + 1);
+                            return (
+                              <button
+                                key={`aslot-${slotIdx}`}
+                                type="button"
+                                className={`assembly-slot ${pickedShuffledIdx !== null ? 'filled' : ''} ${
+                                  isStar ? 'is-star' : ''
+                                }`}
+                                disabled={assemblySubmitted || pickedShuffledIdx === null}
+                                aria-label={`Ô số ${slotIdx + 1}${isStar ? ' đánh dấu sao' : ''}: ${pickedText}`}
+                                onClick={() => handleAssemblySlotClear(slotIdx)}
+                              >
+                                {pickedText}
+                              </button>
+                            );
+                          })}
+                          {aQuestion.suffix && <span>{aQuestion.suffix}</span>}
+                        </div>
+
+                        <div className="assembly-tile-grid" role="group" aria-label="Bốn mảnh câu để chọn">
+                          {aQuestion.shuffledChunks.map((chunk, shuffledIdx) => {
+                            const alreadyUsed = assemblySlots.includes(shuffledIdx);
+                            return (
+                              <button
+                                key={`atile-${shuffledIdx}`}
+                                type="button"
+                                className="assembly-tile-btn jp-sans"
+                                disabled={assemblySubmitted || alreadyUsed}
+                                onClick={() => handleAssemblyTilePick(shuffledIdx)}
+                              >
+                                {chunk.text}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {!assemblySubmitted && (
+                          <div className="row-between">
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => setAssemblySlots([null, null, null, null])}
+                              disabled={assemblySlots.every((s) => s === null)}
+                            >
+                              Xóa các ô đã điền
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              disabled={!allFilled}
+                              onClick={handleAssemblySubmit}
+                            >
+                              Kiểm tra trật tự câu ★
+                            </button>
+                          </div>
+                        )}
+
+                        {assemblySubmitted && evalRes && (
+                          <div className="stack-sm hairline-top" role="status" aria-live="polite">
+                            <div className="row-between">
+                              <strong className={evalRes.isExactOrder ? 'text-success' : 'text-danger'}>
+                                {evalRes.isExactOrder
+                                  ? `Chính xác trọn vẹn · Mẫu cốt lõi: ${aTarget.patternJp}`
+                                  : evalRes.starCorrect
+                                    ? `Đúng vị trí sao (★) nhưng sai trật tự vế khác · Mẫu: ${aTarget.patternJp}`
+                                    : `Chưa đúng trật tự · Mẫu chuẩn: ${aTarget.patternJp}`}
+                              </strong>
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() => playAudio(aTarget.examplePlain)}
+                              >
+                                <IconVolume size={13} /> Nghe câu hoàn chỉnh
+                              </button>
+                            </div>
+                            <div className="text-sm text-muted">
+                              {aTarget.meaningVi} ({aTarget.connection})
+                            </div>
+                            <div className="ruled-callout jp-serif jp-ruby">
+                              <RubyText markup={aTarget.exampleRubyHtml} />
+                            </div>
+                            {aTarget.nuanceNoteVi && (
+                              <div className="text-xs text-muted">
+                                <strong>Phân biệt:</strong> {aTarget.nuanceNoteVi}
+                              </div>
+                            )}
+                            <div className="row-between">
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${isPinned ? 'btn-soft' : ''}`}
+                                disabled={isPinned}
+                                onClick={() =>
+                                  onAddCustomCards([
+                                    {
+                                      id: srsGrammarId,
+                                      headword: aTarget.patternJp,
+                                      reading: aTarget.connection,
+                                      meaningVi: aTarget.meaningVi,
+                                      examplePlain: `${aTarget.examplePlain} (${aTarget.exampleVi})`.slice(
+                                        0,
+                                        390
+                                      ),
+                                      createdAt: new Date().toISOString(),
+                                    },
+                                  ])
+                                }
+                              >
+                                {isPinned ? 'Đã kẹp trong SRS' : '+ Kẹp mẫu này vào SRS'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() => {
+                                  setFocusedCursor((c) => c + 1);
+                                  resetFocusedInteraction();
+                                }}
+                              >
+                                {focusedCursor + 1 < focusedRoundBundle.items.length
+                                  ? 'Câu tiếp theo →'
+                                  : 'Xem kết quả hiệp →'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                 {/* FOCUSED GRAMMAR SENTENCE CLOZE */}
                 {activeFocusedExercise.kind === 'grammar' &&

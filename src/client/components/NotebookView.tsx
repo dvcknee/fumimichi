@@ -1,22 +1,38 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   LESSON_OUTLINES,
+  LEVEL_METAS,
+  loadAllStudyCardsWithMeta,
   loadCourseDictionary,
   loadCourseGrammarIndex,
   loadCourseKanjiIndex,
   type DictionaryEntry,
   type GrammarIndexEntry,
+  type IndexedStudyCard,
   type KanjiIndexEntry,
 } from '../../content/index';
-import { isLessonUnlocked } from '../../domain/progress';
+import {
+  buildSrsAnkiTsv,
+  computeStudyAnalytics,
+  type SrsExportCardRow,
+} from '../../domain/analytics';
+import { isLessonUnlocked, parseBulkCustomCards } from '../../domain/progress';
 import { romajiToHiragana } from '../../domain/romaji';
-import type { KanjiBreakdownItem, LevelId, UserProgressState } from '../../domain/types';
-import { speakJapanese } from '../storage';
+import { isSrsLeech } from '../../domain/srs';
+import type {
+  CustomSrsCard,
+  KanjiBreakdownItem,
+  LevelId,
+  UserProgressState,
+} from '../../domain/types';
+import { getTodayYmd, speakJapanese } from '../storage';
 import { IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
 
-export type NotebookTab = 'vocab' | 'grammar' | 'kanji' | 'notes';
+export type NotebookTab = 'vocab' | 'grammar' | 'kanji' | 'srs_deck' | 'notes';
+
+type DeckBoxFilter = 'all' | 'leech' | 'box0' | 'young' | 'mature';
 
 const KANJI_LEVEL_RANK: Readonly<Record<string, number>> = {
   KANA: 0,
@@ -35,6 +51,7 @@ interface NotebookViewProps {
     cardId: string,
     customPayload?: { headword: string; reading: string; meaningVi: string; examplePlain: string }
   ) => void;
+  onAddCustomCards?: (cards: CustomSrsCard[]) => void;
   onDeleteCard: (cardId: string) => void;
   onSaveNote: (noteKey: string, text: string) => void;
   onOpenLessonById?: (lessonId: string) => void;
@@ -57,6 +74,7 @@ export function NotebookView({
   adminUnlockAll = false,
   initialTab = 'vocab',
   onBookmarkCard,
+  onAddCustomCards,
   onDeleteCard,
   onSaveNote,
   onOpenLessonById,
@@ -75,8 +93,18 @@ export function NotebookView({
   const [allVocab, setAllVocab] = useState<DictionaryEntry[]>([]);
   const [allGrammar, setAllGrammar] = useState<GrammarIndexEntry[]>([]);
   const [allKanji, setAllKanji] = useState<KanjiIndexEntry[]>([]);
+  const [indexedCards, setIndexedCards] = useState<IndexedStudyCard[]>([]);
   const [expandedGrammarId, setExpandedGrammarId] = useState<string | null>(null);
   const [activeStrokeItem, setActiveStrokeItem] = useState<KanjiBreakdownItem | null>(null);
+
+  const [deckSearch, setDeckSearch] = useState('');
+  const [deckBoxFilter, setDeckBoxFilter] = useState<DeckBoxFilter>('all');
+  const [headword, setHeadword] = useState('');
+  const [reading, setReading] = useState('');
+  const [meaning, setMeaning] = useState('');
+  const [example, setExample] = useState('');
+  const [bulkText, setBulkText] = useState('');
+  const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -89,11 +117,13 @@ export function NotebookView({
       loadCourseDictionary(),
       loadCourseGrammarIndex(),
       loadCourseKanjiIndex(),
-    ]).then(([vocabList, grammarList, kanjiList]) => {
+      loadAllStudyCardsWithMeta(),
+    ]).then(([vocabList, grammarList, kanjiList, studyCards]) => {
       if (!cancelled) {
         setAllVocab(vocabList);
         setAllGrammar(grammarList);
         setAllKanji(kanjiList);
+        setIndexedCards(studyCards);
       }
     });
     return () => {
@@ -242,6 +272,201 @@ export function NotebookView({
     }
   }
 
+  const cardLookup = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        headword: string;
+        reading: string;
+        sinoViet?: string;
+        meaningVi: string;
+        examplePlain: string;
+        levelLabel: string;
+      }
+    >();
+    for (const item of indexedCards) {
+      map.set(item.card.id, {
+        headword: item.card.headword,
+        reading: item.card.reading,
+        sinoViet: item.card.sinoViet,
+        meaningVi: item.card.meaningVi,
+        examplePlain: item.card.examplePlain,
+        levelLabel: item.level.toUpperCase(),
+      });
+    }
+    for (const d of allVocab) {
+      if (map.has(d.id)) continue;
+      map.set(d.id, {
+        headword: d.headword,
+        reading: d.reading,
+        sinoViet: d.sinoViet,
+        meaningVi: d.meaningVi,
+        examplePlain: d.examplePlain,
+        levelLabel: d.level,
+      });
+    }
+    for (const c of progress.customCards) {
+      if (map.has(c.id)) continue;
+      map.set(c.id, {
+        headword: c.headword,
+        reading: c.reading,
+        meaningVi: c.meaningVi,
+        examplePlain: c.examplePlain,
+        levelLabel: 'CÁ NHÂN',
+      });
+    }
+    return map;
+  }, [indexedCards, allVocab, progress.customCards]);
+
+  const totalSrsCount = Object.keys(progress.srsDeck).length;
+
+  const filteredDeckItems = useMemo(() => {
+    const nowMs = Date.now();
+    const q = deckSearch.trim().toLowerCase();
+    const qPlain = stripViAccents(q);
+    const hiraQ = q ? romajiToHiragana(q) : '';
+
+    return Object.values(progress.srsDeck)
+      .map((st) => {
+        const meta = cardLookup.get(st.cardId);
+        if (!meta) return null;
+        const leech = isSrsLeech(st);
+        if (deckBoxFilter === 'leech' && !leech) return null;
+        if (deckBoxFilter === 'box0' && st.box !== 0) return null;
+        if (deckBoxFilter === 'young' && (st.box < 1 || st.box > 2)) return null;
+        if (deckBoxFilter === 'mature' && st.box < 3) return null;
+
+        const dueMs = Date.parse(st.dueAt);
+        const isDueNow = Number.isNaN(dueMs) || dueMs <= nowMs;
+        return {
+          id: st.cardId,
+          ...meta,
+          box: st.box,
+          lapses: st.lapses,
+          leech,
+          dueYmd: st.dueAt.slice(0, 10),
+          dueMs: Number.isNaN(dueMs) ? 0 : dueMs,
+          isDueNow,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => {
+        if (!row) return false;
+        if (!q) return true;
+        return (
+          row.headword.toLowerCase().includes(q) ||
+          row.reading.toLowerCase().includes(q) ||
+          (hiraQ.length > 0 && row.reading.includes(hiraQ)) ||
+          Boolean(
+            row.sinoViet &&
+              (row.sinoViet.toLowerCase().includes(q) ||
+                stripViAccents(row.sinoViet).includes(qPlain))
+          ) ||
+          row.meaningVi.toLowerCase().includes(q) ||
+          stripViAccents(row.meaningVi).includes(qPlain)
+        );
+      })
+      .sort((a, b) => a.dueMs - b.dueMs);
+  }, [progress.srsDeck, cardLookup, deckSearch, deckBoxFilter]);
+
+  const analytics = useMemo(
+    () => computeStudyAnalytics(progress, LESSON_OUTLINES),
+    [progress]
+  );
+
+  const dojoSealsEarned = useMemo(() => {
+    const tiers = ['10_bouts', '20_bouts', '30_bouts'] as const;
+    return tiers.filter((t) => (progress.dojoKatas?.[t]?.bestSeal ?? 0) >= 1).length;
+  }, [progress.dojoKatas]);
+
+  const exportableRows: SrsExportCardRow[] = useMemo(() => {
+    const rows: SrsExportCardRow[] = [];
+    for (const st of Object.values(progress.srsDeck)) {
+      const meta = cardLookup.get(st.cardId);
+      if (!meta) continue;
+      rows.push({
+        headword: meta.headword,
+        reading: meta.reading,
+        sinoViet: meta.sinoViet,
+        meaningVi: meta.meaningVi,
+        examplePlain: meta.examplePlain,
+        box: st.box,
+      });
+    }
+    return rows;
+  }, [progress.srsDeck, cardLookup]);
+
+  function handleExportTsv() {
+    if (exportableRows.length === 0) return;
+    const tsvContent = buildSrsAnkiTsv(exportableRows, {
+      includeHeader: true,
+      includeBom: true,
+    });
+    const blob = new Blob([tsvContent], {
+      type: 'text/tab-separated-values;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `fumimichi-srs-deck-${getTodayYmd()}.tsv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  }
+
+  function handleAddSingle(e: FormEvent) {
+    e.preventDefault();
+    setFormMsg(null);
+    if (!headword.trim() || !reading.trim() || !meaning.trim()) {
+      setFormMsg({ kind: 'err', text: 'Vui lòng điền đủ mặt chữ, cách đọc và nghĩa tiếng Việt.' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const card: CustomSrsCard = {
+      id: `custom-${Date.now()}`,
+      headword: headword.trim(),
+      reading: romajiToHiragana(reading.trim()),
+      meaningVi: meaning.trim(),
+      examplePlain: example.trim(),
+      createdAt: nowIso,
+    };
+    if (onAddCustomCards) {
+      onAddCustomCards([card]);
+    } else {
+      onBookmarkCard(card.id, {
+        headword: card.headword,
+        reading: card.reading,
+        meaningVi: card.meaningVi,
+        examplePlain: card.examplePlain,
+      });
+    }
+    setHeadword('');
+    setReading('');
+    setMeaning('');
+    setExample('');
+    setFormMsg({ kind: 'ok', text: `Đã lưu thẻ "${card.headword}" vào kho thẻ SRS.` });
+  }
+
+  function handleBulkImport(e: FormEvent) {
+    e.preventDefault();
+    setFormMsg(null);
+    if (!onAddCustomCards) return;
+    try {
+      const parsed = parseBulkCustomCards(bulkText, new Date().toISOString()).map((c) => ({
+        ...c,
+        reading: romajiToHiragana(c.reading),
+      }));
+      onAddCustomCards(parsed);
+      setBulkText('');
+      setFormMsg({ kind: 'ok', text: `Đã nhập thành công ${parsed.length} thẻ mới vào kho SRS.` });
+    } catch (err) {
+      setFormMsg({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Định dạng dòng chưa khớp.',
+      });
+    }
+  }
+
   return (
     <div className="book-spread">
       <aside className="book-spine" aria-hidden="true">
@@ -251,12 +476,12 @@ export function NotebookView({
 
       <div className="stack-xl">
         <header className="stack-sm section-divider-bottom">
-          <span className="kicker">総合索引 · CẨM NANG TRA CỨU TOÀN KHÓA (KANA → JLPT N1)</span>
+          <span className="kicker">総合索引 · CẨM NANG TRA CỨU & QUẢN LÝ KHO THẺ TOÀN KHÓA (KANA → JLPT N1)</span>
           <h1 className="title-section">
-            Sổ tay Từ vựng, Hệ thống Ngữ pháp, 269 Chữ Hán & Bản thảo cá nhân
+            Sổ tay Từ vựng, Ngữ pháp, {allKanji.length || 2137} Chữ Hán, Kho thẻ SRS & Bản thảo cá nhân
           </h1>
           <p className="text-muted prose-measure text-sm">
-            Tra cứu tức thời toàn bộ từ vựng kèm trọng âm, các chuyên đề ngữ pháp từ N5 đến N1, bảng chiết tự {allKanji.length || 319} chữ Hán tích hợp đồ họa nét viết KanjiVG và sổ ghi chép riêng của bạn.
+            Tra cứu tức thời toàn bộ từ vựng kèm trọng âm, các chuyên đề ngữ pháp từ N5 đến N1, bảng chiết tự {allKanji.length || 2137} chữ Hán tích hợp đồ họa nét viết KanjiVG, quản lý/xuất kho thẻ SRS và sổ ghi chép riêng của bạn.
           </p>
 
           <div className="volume-strip" role="tablist" aria-label="Chọn ngăn tra cứu trong Sổ tay">
@@ -285,7 +510,16 @@ export function NotebookView({
               className={`volume-tab ${tab === 'kanji' ? 'active' : ''}`}
               onClick={() => setTab('kanji')}
             >
-              <span>漢字総覧 · Chữ Hán & Nét viết ({allKanji.length})</span>
+              <span>漢字総覧 · Chữ Hán ({allKanji.length})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'srs_deck'}
+              className={`volume-tab ${tab === 'srs_deck' ? 'active' : ''}`}
+              onClick={() => setTab('srs_deck')}
+            >
+              <span>カード保管庫 · Kho thẻ SRS & Tự soạn ({totalSrsCount})</span>
             </button>
             <button
               type="button"
@@ -294,7 +528,7 @@ export function NotebookView({
               className={`volume-tab ${tab === 'notes' ? 'active' : ''}`}
               onClick={() => setTab('notes')}
             >
-              <span>個人手記 · Bản thảo ghi chú ({lessonNotesList.length + (generalNote.trim() ? 1 : 0)})</span>
+              <span>個人手記 · Ghi chú ({lessonNotesList.length + (generalNote.trim() ? 1 : 0)})</span>
             </button>
           </div>
         </header>
@@ -305,7 +539,7 @@ export function NotebookView({
           </div>
         )}
 
-        {tab !== 'notes' && (
+        {tab !== 'notes' && tab !== 'srs_deck' && (
           <div className="paper-sheet split-2">
             <div className="field">
               <label htmlFor="notebook-search-input">
@@ -809,7 +1043,262 @@ export function NotebookView({
           </section>
         )}
 
-        {/* ================= TAB 4: PERSONAL MARGIN NOTES ================= */}
+        {/* ================= TAB 4: SRS CARD REPOSITORY & CUSTOM AUTHORING ================= */}
+        {tab === 'srs_deck' && (
+          <div className="stack-xl">
+            <section className="okuzuke-frame stack-lg" aria-label="Hồ sơ độ chín thẻ SRS và xuất dữ liệu">
+              <div className="row-between hairline-bottom">
+                <div>
+                  <span className="kicker">学習統計・カード保管庫 · HỒ SƠ KHO THẺ SRS & TIẾN ĐỘ 6 QUYỂN</span>
+                  <h2 className="title-item mt-xs">
+                    Tổng hợp độ chín trí nhớ, tiến độ đóng ấn 6 quyển và xuất dữ liệu Anki / Excel
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  disabled={exportableRows.length === 0}
+                  onClick={handleExportTsv}
+                >
+                  Xuất Sổ thẻ .tsv ({exportableRows.length} thẻ)
+                </button>
+              </div>
+
+              <div className="exam-score-grid">
+                <div className="exam-score-cell">
+                  <span className="kicker">PHÂN BỔ TRÍ NHỚ SRS</span>
+                  <span className="mono-folio title-item">
+                    {analytics.srs.mature} nhớ sâu / {analytics.srs.totalCards} thẻ
+                  </span>
+                  <span className="text-muted text-xs">
+                    Mới kẹp (Hộp 0): {analytics.srs.newLearning} · Đang quen (Hộp 1-2): {analytics.srs.young} · Hay nhầm: {analytics.srs.leechCount}
+                  </span>
+                </div>
+                <div className="exam-score-cell">
+                  <span className="kicker">CHƯƠNG ĐÃ ĐÓNG DẤU</span>
+                  <span className="mono-folio title-item">
+                    {analytics.totalStampedChapters}/{analytics.totalChapters} ({analytics.overallCompletionPercent}%)
+                  </span>
+                  <span className="text-muted text-xs">
+                    Tinh thông ấn 極 (100%): {analytics.totalPerfectChapters} chương
+                  </span>
+                </div>
+                <div className="exam-score-cell">
+                  <span className="kicker">VÕ ĐƯỜNG & CHUYÊN CẦN</span>
+                  <span className="mono-folio title-item">
+                    {dojoSealsEarned}/3 đẳng Võ đường đạt ấn
+                  </span>
+                  <span className="text-muted text-xs">
+                    Tổng số ngày mở sách: {analytics.totalStudyDays} ngày
+                  </span>
+                </div>
+              </div>
+
+              <table className="okuzuke-table">
+                <thead>
+                  <tr>
+                    <th>Quyển trình độ</th>
+                    <th>Chương hoàn thành trong Lộ trình</th>
+                    <th>Số ấn Tinh thông 極 (100%)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analytics.volumes.map((vol) => {
+                    const meta = LEVEL_METAS.find((m) => m.id === vol.level);
+                    return (
+                      <tr key={vol.level}>
+                        <th>{meta ? meta.code : vol.level.toUpperCase()}</th>
+                        <td className="mono-folio">
+                          {vol.stampedChapters}/{vol.totalChapters} chương ({vol.completionPercent}%)
+                        </td>
+                        <td className="mono-folio">
+                          {vol.perfectChapters} chương đạt ấn 極
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+
+            <section className="paper-sheet stack-md" aria-label="Danh sách toàn bộ thẻ đang lưu trong kho SRS">
+              <div className="row-between hairline-bottom">
+                <div>
+                  <span className="kicker">
+                    総カード一覧 · TRA CỨU & DỌN KHO THẺ ĐANG KẸP ({filteredDeckItems.length}/{totalSrsCount} THẺ)
+                  </span>
+                  <h2 className="title-item mt-xs">
+                    Kiểm tra lịch hẹn ôn, lọc theo bậc hộp nhớ Leitner và xóa thẻ không còn cần
+                  </h2>
+                </div>
+              </div>
+
+              <div className="split-2">
+                <div className="field">
+                  <label htmlFor="notebook-srs-search">
+                    Tìm trong kho thẻ (Chữ Nhật / Hán Việt / Romaji / Nghĩa tiếng Việt)
+                  </label>
+                  <input
+                    id="notebook-srs-search"
+                    className="input"
+                    type="text"
+                    value={deckSearch}
+                    onChange={(e) => setDeckSearch(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="notebook-srs-box-filter">Lọc theo bậc hộp nhớ</label>
+                  <select
+                    id="notebook-srs-box-filter"
+                    className="select"
+                    value={deckBoxFilter}
+                    onChange={(e) => setDeckBoxFilter(e.target.value as DeckBoxFilter)}
+                  >
+                    <option value="all">Tất cả thẻ đang kẹp ({totalSrsCount})</option>
+                    <option value="leech">Riêng thẻ Hay nhầm · Quên &gt;= 3 lần ({analytics.srs.leechCount})</option>
+                    <option value="box0">Hộp 0 · Mới kẹp / Chờ học ({analytics.srs.newLearning})</option>
+                    <option value="young">Hộp 1 - 2 · Đang làm quen ({analytics.srs.young})</option>
+                    <option value="mature">Hộp 3 - 5 · Đã nhớ sâu ({analytics.srs.mature})</option>
+                  </select>
+                </div>
+              </div>
+
+              {filteredDeckItems.length === 0 ? (
+                <p className="text-muted text-sm">
+                  {totalSrsCount === 0
+                    ? 'Kho thẻ SRS hiện chưa có thẻ nào. Bạn có thể bấm "+ Kẹp Sổ ôn" ở bất kỳ bài học / từ điển nào hoặc tự viết thẻ mới ở biểu mẫu phía dưới.'
+                    : 'Không có thẻ nào khớp từ khóa hoặc bộ lọc hộp nhớ đang chọn.'}
+                </p>
+              ) : (
+                <div className="toc-list">
+                  {filteredDeckItems.slice(0, 100).map((item) => (
+                    <div key={item.id} className="row-between ruled-list-row">
+                      <div className="row-wrap">
+                        <span className="rubric-tag">{item.levelLabel}</span>
+                        <strong className="jp-serif dict-headword">{item.headword}</strong>
+                        <span className="text-muted jp-sans">({item.reading})</span>
+                        {item.sinoViet && <span className="sino-tag">[{item.sinoViet}]</span>}
+                        <span>· {item.meaningVi}</span>
+                      </div>
+                      <div className="row-wrap">
+                        <span className="rubric-tag">Hộp {item.box}</span>
+                        {item.leech && <span className="leech-tag">Quên {item.lapses} lần</span>}
+                        <span
+                          className={`mono-folio text-xs ${item.isDueNow ? 'text-danger font-semibold' : 'text-muted'}`}
+                        >
+                          {item.isDueNow ? 'Đến hạn hôm nay' : `Hẹn ôn ${item.dueYmd}`}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label={`Nghe ${item.headword}`}
+                          onClick={() => playAudio(item.headword)}
+                        >
+                          <IconVolume size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="link-action danger text-xs"
+                          onClick={() => onDeleteCard(item.id)}
+                        >
+                          Bỏ kẹp
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <div className="split-2">
+              <form className="paper-sheet stack-md" onSubmit={handleAddSingle}>
+                <div className="kicker">GHI THẺ CÁ NHÂN</div>
+                <h2 className="title-item">Viết thêm tờ thẻ mới vào kho SRS</h2>
+                <div className="field">
+                  <label htmlFor="notebook-custom-headword">
+                    Mặt chữ tiếng Nhật (Kanji hoặc Kana)
+                  </label>
+                  <input
+                    id="notebook-custom-headword"
+                    className="input jp-sans"
+                    type="text"
+                    value={headword}
+                    onChange={(e) => setHeadword(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="notebook-custom-reading">
+                    Cách đọc (Hiragana hoặc Romaji)
+                  </label>
+                  <input
+                    id="notebook-custom-reading"
+                    className="input jp-sans"
+                    type="text"
+                    value={reading}
+                    onChange={(e) => setReading(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="notebook-custom-meaning">Nghĩa tiếng Việt</label>
+                  <input
+                    id="notebook-custom-meaning"
+                    className="input"
+                    type="text"
+                    value={meaning}
+                    onChange={(e) => setMeaning(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="notebook-custom-example">Câu văn ví dụ (tùy chọn)</label>
+                  <input
+                    id="notebook-custom-example"
+                    className="input jp-sans"
+                    type="text"
+                    value={example}
+                    onChange={(e) => setExample(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary">
+                  Lưu thẻ vào kho SRS
+                </button>
+              </form>
+
+              <form className="paper-sheet stack-md" onSubmit={handleBulkImport}>
+                <div className="kicker">NHẬP HÀNG LOẠT TỪ BẢNG TÍNH</div>
+                <h2 className="title-item">Dán danh sách mục từ riêng của bạn</h2>
+                <p className="text-muted prose-measure text-sm">
+                  Mỗi dòng một mục theo định dạng: <code>Chữ Nhật | Cách đọc | Nghĩa tiếng Việt</code>.
+                </p>
+                <div className="field">
+                  <label htmlFor="notebook-bulk-textarea">
+                    Danh sách mục từ cần chép vào kho thẻ
+                  </label>
+                  <textarea
+                    id="notebook-bulk-textarea"
+                    className="textarea jp-sans"
+                    rows={6}
+                    value={bulkText}
+                    onChange={(e) => setBulkText(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="btn btn-soft" disabled={!onAddCustomCards}>
+                  Chép toàn bộ vào kho SRS
+                </button>
+              </form>
+            </div>
+
+            {formMsg && (
+              <div
+                role="status"
+                className={`font-semibold ${formMsg.kind === 'ok' ? 'text-success' : 'text-danger'}`}
+              >
+                {formMsg.text}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= TAB 5: PERSONAL MARGIN NOTES ================= */}
         {tab === 'notes' && (
           <section className="paper-sheet stack-md" aria-label="Bản thảo ghi chú cá nhân">
             <div className="kicker">個人手記 · BẢN THẢO GHI CHÚ CÁ NHÂN</div>

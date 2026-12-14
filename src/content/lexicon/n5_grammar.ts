@@ -659,7 +659,7 @@ export const N5_GRAMMAR_PATTERNS_BY_LESSON: Readonly<Record<string, ReadonlyArra
       patternJp: 'Câu hỏi thể ngắn (lên giọng cuối câu)',
       meaningVi: 'Hỏi thân mật không dùng か, riêng N / A-な lược bỏ luôn だ ở cuối',
       connection: 'V-る？ / A-い？ / N？ (lên giọng)',
-      exampleRubyHtml: 'コーヒー、<ruby>飲<rt>の</rt></ruby>む？',
+      exampleRubyHtml: 'コーヒー、<strong><ruby>飲<rt>の</rt></ruby>む？</strong>',
       examplePlain: 'コーヒー、飲む？',
       exampleVi: 'Cậu uống cà phê không?',
     },

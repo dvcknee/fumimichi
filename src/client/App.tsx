@@ -885,10 +885,6 @@ export function App() {
               handleRecordStudyActivity();
               navigate({ view: 'conjugation' });
             }}
-            onOpenNotebookKanji={() => {
-              setNotebookTab('kanji');
-              navigate({ view: 'notebook' });
-            }}
           />
         ) : route.view === 'notebook' ? (
           <NotebookView
@@ -896,6 +892,7 @@ export function App() {
             adminUnlockAll={adminUnlockAll}
             initialTab={notebookTab}
             onBookmarkCard={handleBookmarkCard}
+            onAddCustomCards={handleAddCustomCards}
             onDeleteCard={handleDeleteCard}
             onSaveNote={handleSaveNote}
             onOpenLessonById={(lessonId) => {

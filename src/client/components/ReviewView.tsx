@@ -190,6 +190,7 @@ export function ReviewView({
   const [srsLevelScope, setSrsLevelScope] = useState<SrsLevelScope>('unlocked');
   const [srsCategoryScope, setSrsCategoryScope] = useState<SrsCategoryScope>('all');
   const [seedFeedback, setSeedFeedback] = useState<string | null>(null);
+  const [showSrsFilters, setShowSrsFilters] = useState<boolean>(false);
 
   // Micro-session round state for SRS & Cram
   const [srsRoundQueue, setSrsRoundQueue] = useState<UnifiedReviewCard[] | null>(null);
@@ -1495,60 +1496,23 @@ export function ReviewView({
     );
   }
 
+  const srsScopeLabel =
+    srsLevelScope === 'unlocked'
+      ? highestUnlockedLevel === 'kana'
+        ? 'Kana'
+        : `Kana → ${highestUnlockedLevel.toUpperCase()}`
+      : srsLevelScope === 'all'
+        ? 'Toàn bộ'
+        : srsLevelScope.toUpperCase();
+
   return (
     <div className="review-studio-canvas stack-lg">
       {!inFocusTheatre && (
         <header className="review-hub-header">
-          <div className="row-between">
-            <div>
-              <span className="eyebrow-pill">
-                TRẠM LUYỆN PHẢN XẠ · TRẦN BẬC {highestUnlockedLevel.toUpperCase()}
-              </span>
-              <h1 className="title-section mt-xs">Luyện trí nhớ theo hiệp ngắn</h1>
-            </div>
-            <span className="stat-pill tone-coral">
-              Đến hạn hôm nay: {filteredDueQueue.length}
-            </span>
-          </div>
-
-          <div className="island-selector-strip" role="tablist" aria-label="Chọn trạm thực hành trong mục Ôn tập">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={zone === 'srs'}
-              className={`island-tab-pill ${zone === 'srs' ? 'active' : ''}`}
-              onClick={() => selectZone('srs')}
-            >
-              <span>Ôn thẻ SRS ({filteredDueQueue.length})</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={zone === 'focused'}
-              className={`island-tab-pill ${zone === 'focused' ? 'active' : ''}`}
-              onClick={() => selectZone('focused')}
-            >
-              <span>Rèn theo Chặng</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={zone === 'dojo'}
-              className={`island-tab-pill ${zone === 'dojo' ? 'active' : ''}`}
-              onClick={() => selectZone('dojo')}
-            >
-              <span>Võ đường phản xạ</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={zone === 'topics'}
-              className={`island-tab-pill ${zone === 'topics' ? 'active' : ''}`}
-              onClick={() => selectZone('topics')}
-            >
-              <span>12 Chuyên đề ({thematicPacks.length * 20 || 240} từ)</span>
-            </button>
-          </div>
+          <h1 className="title-section">Luyện trí nhớ theo hiệp ngắn</h1>
+          <p className="text-sm text-muted">
+            Trần trình độ đang mở: {highestUnlockedLevel === 'kana' ? 'Kana' : `Kana → ${highestUnlockedLevel.toUpperCase()}`}
+          </p>
         </header>
       )}
 
@@ -1558,136 +1522,223 @@ export function ReviewView({
         </div>
       )}
 
-      {/* ================= ZONE 1: SMART MULTI-MECHANISM SRS MICRO-SESSIONS ================= */}
-      {zone === 'srs' && (
-        <div className="stack-lg">
-          {!inFocusTheatre && (
-            <section className="paper-sheet stack-md" aria-label="Bộ lọc phạm vi và nhịp độ hiệp ôn SRS">
-              <div className="exam-score-grid">
-                <div className="exam-score-cell">
-                  <div className="field">
-                    <label htmlFor="srs-level-scope">Phạm vi đảo trình độ</label>
-                    <select
-                      id="srs-level-scope"
-                      className="select"
-                      value={srsLevelScope}
-                      onChange={(e) => {
-                        setSrsLevelScope(e.target.value as SrsLevelScope);
-                        setSeedFeedback(null);
-                      }}
-                    >
-                      <option value="unlocked">
-                        Đúng bậc đã mở (Kana → {highestUnlockedLevel.toUpperCase()})
-                      </option>
-                      <option value="kana">Chỉ Đảo 0 · Kana</option>
-                      <option value="n5">Chỉ Đảo 1 · JLPT N5</option>
-                      <option value="n4">Chỉ Đảo 2 · JLPT N4</option>
-                      <option value="n3">Chỉ Đảo 3 · JLPT N3</option>
-                      <option value="n2">Chỉ Đảo 4 · JLPT N2</option>
-                      <option value="n1">Chỉ Đảo 5 · JLPT N1</option>
-                      {adminUnlockAll && <option value="all">Toàn bộ mọi bậc (Admin)</option>}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="exam-score-cell">
-                  <div className="field">
-                    <label htmlFor="srs-category-scope">Nhóm thẻ cần ôn</label>
-                    <select
-                      id="srs-category-scope"
-                      className="select"
-                      value={srsCategoryScope}
-                      onChange={(e) => setSrsCategoryScope(e.target.value as SrsCategoryScope)}
-                    >
-                      <option value="all">Tất cả (Tự đổi bài tập theo loại thẻ)</option>
-                      <option value="kanji">Chữ Hán (3 tầng & chữ dễ nhầm)</option>
-                      <option value="vocab">Từ vựng (2 chiều & đục lỗ câu)</option>
-                      <option value="grammar">Ngữ pháp & Câu sai đề thi</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="exam-score-cell">
-                  <div className="field">
-                    <label htmlFor="srs-session-size">Độ dài mỗi hiệp</label>
-                    <select
-                      id="srs-session-size"
-                      className="select"
-                      value={sessionSize}
-                      onChange={(e) => setSessionSize(Number(e.target.value) as PracticeSessionSize)}
-                    >
-                      {PRACTICE_SESSION_SIZES.map((sz) => (
-                        <option key={sz} value={sz}>
-                          {sz} thẻ / hiệp ({sz === 10 ? '~3 phút' : sz === 15 ? '~5 phút' : '~7 phút'})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+      <div className={inFocusTheatre ? 'stack-lg' : 'review-workspace-grid'}>
+        {!inFocusTheatre && (
+          <nav
+            className="review-rail-card"
+            role="tablist"
+            aria-label="Chọn trạm thực hành trong mục Ôn tập"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={zone === 'srs'}
+              className={`review-rail-btn ${zone === 'srs' ? 'active' : ''}`}
+              onClick={() => selectZone('srs')}
+            >
+              <div>
+                <div className="review-rail-title">Ôn thẻ SRS</div>
+                <p className="review-rail-sub">Lịch nhắc lại SM-2</p>
               </div>
+              {filteredDueQueue.length > 0 && (
+                <span className="review-rail-count">{filteredDueQueue.length}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={zone === 'focused'}
+              className={`review-rail-btn ${zone === 'focused' ? 'active' : ''}`}
+              onClick={() => selectZone('focused')}
+            >
+              <div>
+                <div className="review-rail-title">Rèn theo Chặng</div>
+                <p className="review-rail-sub">Hán · Ngữ pháp · Câu ★</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={zone === 'dojo'}
+              className={`review-rail-btn ${zone === 'dojo' ? 'active' : ''}`}
+              onClick={() => selectZone('dojo')}
+            >
+              <div>
+                <div className="review-rail-title">Võ đường phản xạ</div>
+                <p className="review-rail-sub">17 thể động &amp; tính từ</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={zone === 'topics'}
+              className={`review-rail-btn ${zone === 'topics' ? 'active' : ''}`}
+              onClick={() => selectZone('topics')}
+            >
+              <div>
+                <div className="review-rail-title">12 Chuyên đề</div>
+                <p className="review-rail-sub">
+                  {thematicPacks.length * 20 || 240} từ theo chủ điểm
+                </p>
+              </div>
+            </button>
+          </nav>
+        )}
 
-              {(seedableFromStamped.kanjiIds.length > 0 || seedableFromStamped.vocabIds.length > 0) && (
-                <div className="ruled-callout row-between">
-                  <span className="text-sm">
-                    Có thẻ từ chương mới đóng ấn chưa nạp vào lịch ôn SRS:
-                  </span>
-                  <div className="row-wrap">
-                    {seedableFromStamped.kanjiIds.length > 0 && (
+        <div className="review-workspace-main">
+          {/* ================= ZONE 1: SMART MULTI-MECHANISM SRS MICRO-SESSIONS ================= */}
+          {zone === 'srs' && (
+            <div className="stack-lg">
+              {!inFocusTheatre && (
+                <section
+                  className="paper-sheet review-srs-card"
+                  aria-label="Bắt đầu hiệp ôn SRS và bộ lọc phạm vi"
+                >
+                  <div className="review-pane-top">
+                    <h2 className="title-item">Ôn thẻ SRS đến hạn</h2>
+                    <button
+                      type="button"
+                      className="review-filter-toggle"
+                      aria-expanded={showSrsFilters}
+                      aria-controls="srs-filter-drawer"
+                      onClick={() => setShowSrsFilters((prev) => !prev)}
+                    >
+                      {srsScopeLabel} · {sessionSize} thẻ/hiệp · Chỉnh lọc {showSrsFilters ? '▴' : '▾'}
+                    </button>
+                  </div>
+
+                  {showSrsFilters && (
+                    <div id="srs-filter-drawer" className="review-filter-drawer">
+                      <div className="field">
+                        <label htmlFor="srs-level-scope">Phạm vi đảo trình độ</label>
+                        <select
+                          id="srs-level-scope"
+                          className="select"
+                          value={srsLevelScope}
+                          onChange={(e) => {
+                            setSrsLevelScope(e.target.value as SrsLevelScope);
+                            setSeedFeedback(null);
+                          }}
+                        >
+                          <option value="unlocked">
+                            Đúng bậc đã mở (Kana → {highestUnlockedLevel.toUpperCase()})
+                          </option>
+                          <option value="kana">Chỉ Đảo 0 · Kana</option>
+                          <option value="n5">Chỉ Đảo 1 · JLPT N5</option>
+                          <option value="n4">Chỉ Đảo 2 · JLPT N4</option>
+                          <option value="n3">Chỉ Đảo 3 · JLPT N3</option>
+                          <option value="n2">Chỉ Đảo 4 · JLPT N2</option>
+                          <option value="n1">Chỉ Đảo 5 · JLPT N1</option>
+                          {adminUnlockAll && <option value="all">Toàn bộ mọi bậc (Admin)</option>}
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label htmlFor="srs-category-scope">Nhóm thẻ cần ôn</label>
+                        <select
+                          id="srs-category-scope"
+                          className="select"
+                          value={srsCategoryScope}
+                          onChange={(e) => setSrsCategoryScope(e.target.value as SrsCategoryScope)}
+                        >
+                          <option value="all">Tất cả (Tự đổi bài tập theo loại thẻ)</option>
+                          <option value="kanji">Chữ Hán (3 tầng &amp; chữ dễ nhầm)</option>
+                          <option value="vocab">Từ vựng (2 chiều &amp; đục lỗ câu)</option>
+                          <option value="grammar">Ngữ pháp &amp; Câu sai đề thi</option>
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label htmlFor="srs-session-size">Độ dài mỗi hiệp</label>
+                        <select
+                          id="srs-session-size"
+                          className="select"
+                          value={sessionSize}
+                          onChange={(e) => setSessionSize(Number(e.target.value) as PracticeSessionSize)}
+                        >
+                          {PRACTICE_SESSION_SIZES.map((sz) => (
+                            <option key={sz} value={sz}>
+                              {sz} thẻ / hiệp ({sz === 10 ? '~3 phút' : sz === 15 ? '~5 phút' : '~7 phút'})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveSrsQueue.length > 0 && (
+                    <div className="review-srs-hero">
+                      <div>
+                        <div className="review-due-focus">
+                          <span className="review-due-number">{effectiveSrsQueue.length}</span>
+                          <span className="review-due-unit">thẻ đến hạn hôm nay</span>
+                        </div>
+                        <p className="text-xs text-muted mt-xs">
+                          Ước tính ~{Math.max(1, Math.round(effectiveSrsQueue.length * 0.3))} phút · Tự động ẩn thanh điều hướng ngoài khi bắt đầu.
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        className="btn btn-sm btn-primary"
-                        onClick={() => handleSeedStampedCards('kanji')}
+                        className="cta-pill-btn"
+                        onClick={() => {
+                          setSrsOutcomesLog([]);
+                          setComboStreak(0);
+                          setInFocusTheatre(true);
+                        }}
                       >
-                        + Nạp {seedableFromStamped.kanjiIds.length} Chữ Hán
+                        <span>Bắt đầu hiệp {effectiveSrsQueue.length} thẻ</span>
+                        <span className="cta-arrow-orb" aria-hidden="true">
+                          ↗
+                        </span>
                       </button>
-                    )}
-                    {seedableFromStamped.vocabIds.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => handleSeedStampedCards('vocab')}
-                      >
-                        + Nạp {seedableFromStamped.vocabIds.length} Từ vựng
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+                    </div>
+                  )}
 
-              {seedFeedback && (
-                <div className="text-sm font-semibold text-success" role="status">
-                  {seedFeedback}
-                </div>
-              )}
+                  {(seedableFromStamped.kanjiIds.length > 0 || seedableFromStamped.vocabIds.length > 0) && (
+                    <div className="review-seed-strip">
+                      <div className="review-seed-copy">
+                        <span className="review-seed-dot" aria-hidden="true" />
+                        <span>
+                          Chưa nạp từ chương mới đóng ấn:{' '}
+                          {seedableFromStamped.kanjiIds.length > 0 && (
+                            <strong>{seedableFromStamped.kanjiIds.length} Chữ Hán</strong>
+                          )}
+                          {seedableFromStamped.kanjiIds.length > 0 && seedableFromStamped.vocabIds.length > 0 && ' · '}
+                          {seedableFromStamped.vocabIds.length > 0 && (
+                            <strong>{seedableFromStamped.vocabIds.length} Từ vựng</strong>
+                          )}
+                        </span>
+                      </div>
+                      <div className="row-wrap">
+                        {seedableFromStamped.kanjiIds.length > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => handleSeedStampedCards('kanji')}
+                          >
+                            + Nạp {seedableFromStamped.kanjiIds.length} Chữ Hán
+                          </button>
+                        )}
+                        {seedableFromStamped.vocabIds.length > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => handleSeedStampedCards('vocab')}
+                          >
+                            + Nạp {seedableFromStamped.vocabIds.length} Từ vựng
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
-              {effectiveSrsQueue.length > 0 && (
-                <div className="lobby-launch-row">
-                  <div className="stack-xs">
-                    <strong className="title-item">
-                      Sẵn sàng hiệp ngắn {effectiveSrsQueue.length} thẻ đến hạn
-                    </strong>
-                    <span className="text-xs text-muted">
-                      Khi bấm bắt đầu, thanh menu ngoài sẽ ẩn để bạn tập trung tối đa vào mặt chữ Nhật.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="cta-pill-btn"
-                    onClick={() => {
-                      setSrsOutcomesLog([]);
-                      setComboStreak(0);
-                      setInFocusTheatre(true);
-                    }}
-                  >
-                    <span>Bắt đầu hiệp {effectiveSrsQueue.length} thẻ</span>
-                    <span className="cta-arrow-orb" aria-hidden="true">
-                      ↗
-                    </span>
-                  </button>
-                </div>
+                  {seedFeedback && (
+                    <div className="review-seed-feedback text-sm font-semibold text-success" role="status">
+                      {seedFeedback}
+                    </div>
+                  )}
+                </section>
               )}
-            </section>
-          )}
 
           {inFocusTheatre && isSrsRoundFinished ? (
             <section className="okuzuke-frame stack-md" role="status" aria-live="polite">
@@ -3659,6 +3710,8 @@ export function ReviewView({
             )}
           </div>
         )}
+        </div>
+      </div>
     </div>
   );
 }

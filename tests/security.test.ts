@@ -592,6 +592,9 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     expect(swText).toContain('extractAppShellAssetsFromHtml');
     expect(swText).toContain('SHELL_CACHE_NAME');
     expect(swText).toContain('MEDIA_CACHE_NAME');
+
+    const robotsText = fs.readFileSync(path.join(rootDir, 'public', 'robots.txt'), 'utf8');
+    expect(robotsText).not.toContain('/admin');
   });
 
   it('rejects trivial/repeated/email-matching passwords on register and change-password, and enforces HTTPS Origin/Sec-Fetch-Site (v6.8)', async () => {

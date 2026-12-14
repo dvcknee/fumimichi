@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /admin
 
 Sitemap: https://fumimichi.fumimichi.workers.dev/sitemap.xml

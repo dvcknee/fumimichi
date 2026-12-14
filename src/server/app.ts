@@ -1428,12 +1428,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   });
 
   app.get('/api/exams/meta', async (c) => {
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!user) {
       return c.json({ error: 'Vui lòng đăng nhập để mở kho đề thi thử.' }, 401);
+    }
+
+    const metaLimit = await checkAndConsumeRateLimit(c.env.DB, `exam_meta:${user.id}`, 60, 60 * 1000, nowMs);
+    if (!metaLimit.allowed) {
+      c.header('Retry-After', String(metaLimit.retryAfterSec));
+      return c.json({ error: 'Tần suất tải thông tin kho đề quá nhanh. Vui lòng chờ giây lát.' }, 429);
     }
 
     const level = c.req.query('level');
@@ -1733,11 +1740,20 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
-    if (session.user.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
+
+    const statusLimit = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `admin_pin_status:${session.user.id}`,
+      60,
+      60 * 1000,
+      nowMs
+    );
+    if (!statusLimit.allowed) {
+      c.header('Retry-After', String(statusLimit.retryAfterSec));
+      return c.json({ error: 'Tần suất kiểm tra trạng thái quản trị quá nhanh. Vui lòng chờ giây lát.' }, 429);
     }
 
     const row = await c.env.DB.queryFirst<{ updated_at: string }>(
@@ -1764,11 +1780,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
-    }
-    if (session.user.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
 
     const row = await c.env.DB.queryFirst<AdminSecurityRow>(
@@ -1873,11 +1886,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
-    }
-    if (session.user.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
     await c.env.DB.execute(
       'UPDATE sessions SET admin_stepup_until = NULL WHERE token_hash = ?',
@@ -1892,13 +1902,11 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!adminUser) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
-    if (adminUser.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
-    }
+    const adminUser = session.user;
 
     const setupLimit = await checkAndConsumeRateLimit(
       c.env.DB,
@@ -2026,13 +2034,10 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
     const user = session.user;
-    if (user.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
-    }
 
     const pinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!pinGate.allowed) {
@@ -2205,13 +2210,10 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
     const adminUser = session.user;
-    if (adminUser.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền chẩn đoán máy chủ.' }, 403);
-    }
 
     const pinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!pinGate.allowed) {
@@ -2289,13 +2291,10 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
     const adminUser = session.user;
-    if (adminUser.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
-    }
 
     const resetPinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!resetPinGate.allowed) {
@@ -2382,13 +2381,10 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
     const adminUser = session.user;
-    if (adminUser.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
-    }
 
     const resetPinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!resetPinGate.allowed) {
@@ -2445,13 +2441,10 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
     const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!session) {
-      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    if (!session || session.user.role !== 'admin') {
+      return c.json({ error: 'Not found.' }, 404);
     }
     const adminUser = session.user;
-    if (adminUser.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
-    }
 
     const resetPinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!resetPinGate.allowed) {
@@ -2514,6 +2507,8 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       return c.json({ error: 'Không thể xóa hồ sơ độc giả này.' }, 400);
     }
   });
+
+  app.notFound((c) => c.json({ error: 'Not found.' }, 404));
 
   return app;
 }

@@ -285,16 +285,25 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(auditActions).toContain('USER_DELETED');
   });
 
-  it('blocks unauthenticated or regular readers (401/403), prevents role spoofing on registration, and guards against accidental or self-admin deletion (failure path)', async () => {
+  it('returns stealth 404 for unauthenticated or regular readers, prevents role spoofing on registration, and guards against accidental or self-admin deletion (failure path)', async () => {
     const db = createNodeSqliteDatabase(':memory:');
     const app = createApiApp();
     const env = { DB: db, ADMIN_EMAILS: 'owner-admin@example.com' };
 
-    // Unauthenticated -> 401
-    const unauthRes = await app.request('http://localhost/api/admin/dashboard', {}, env);
-    expect(unauthRes.status).toBe(401);
+    // Unauthenticated -> stealth 404 matching unknown endpoints
+    const unknownRes = await app.request('http://localhost/api/nonexistent-route', {}, env);
+    expect(unknownRes.status).toBe(404);
+    const unknownBody = (await unknownRes.json()) as { error: string };
 
-    // Attacker tries spoofing role='admin' during registration -> remains 'reader' and receives 403
+    const unauthRes = await app.request('http://localhost/api/admin/dashboard', {}, env);
+    expect(unauthRes.status).toBe(404);
+    expect(await unauthRes.json()).toEqual(unknownBody);
+
+    const unauthPinRes = await app.request('http://localhost/api/admin/pin-status', {}, env);
+    expect(unauthPinRes.status).toBe(404);
+    expect(await unauthPinRes.json()).toEqual(unknownBody);
+
+    // Attacker tries spoofing role='admin' during registration -> remains 'reader' and receives stealth 404
     const spoofReg = await app.request(
       'http://localhost/api/auth/register',
       {
@@ -318,7 +327,8 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       { headers: { Cookie: intruderCookie } },
       env
     );
-    expect(forbiddenDash.status).toBe(403);
+    expect(forbiddenDash.status).toBe(404);
+    expect(await forbiddenDash.json()).toEqual(unknownBody);
 
     const forbiddenReset = await app.request(
       `http://localhost/api/admin/users/${intruderBody.user.id}/reset-password`,
@@ -329,7 +339,8 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       },
       env
     );
-    expect(forbiddenReset.status).toBe(403);
+    expect(forbiddenReset.status).toBe(404);
+    expect(await forbiddenReset.json()).toEqual(unknownBody);
 
     // Real admin registers
     const adminReg = await app.request(

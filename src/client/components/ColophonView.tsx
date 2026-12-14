@@ -25,16 +25,19 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
           <table className="okuzuke-table">
             <tbody>
               <tr>
-                <th>Quy mô hệ thống (v6.3)</th>
+                <th>Quy mô hệ thống (v6.7)</th>
                 <td>
                   6 vùng đảo lộ trình từ Kana đến JLPT N1 gồm 33 chặng khóa tuần tự và 405 học phần
                   chính khóa bắt buộc đóng ấn (100 chương kỹ năng + 305 học phần Từ vựng & Chữ Hán
                   khảo thí 10 câu) kèm 12 chuyên đề giao tiếp thực tế: tổng cộng 10.009 mục từ vựng
-                  độc nhất, 2.137 chữ Hán kèm sơ đồ nét viết động (bao phủ 100% bảng 2.136 chữ Joyo
-                  Kanji), 827 mẫu ngữ pháp N5 - N1, Võ đường phản xạ 17 thể (~1.400 câu), hệ thống
-                  Định vị trình độ CAT thích ứng 16 câu cùng Kỳ thi mở cổng Đảo phân tầng 24 câu
-                  (6/6 Chặng, điểm sàn 3 trụ cột và khóa lặp đề 3 lượt) và 50 đề thi thử JLPT chuẩn
-                  JEES (900 câu hỏi có âm thanh hội thoại MP3 hai giọng nam - nữ).
+                  độc nhất (toàn bộ động từ trong kho từ vựng được gắn nhãn rõ Nhóm 1/2/3), 2.137 chữ
+                  Hán kèm sơ đồ nét viết động (bao phủ 100% bảng 2.136 chữ Joyo Kanji), 827 mẫu ngữ
+                  pháp N5 - N1, Võ đường phản xạ 17 thể (~1.400 câu), hệ thống Định vị trình độ CAT
+                  thích ứng 16 câu cùng Kỳ thi mở cổng Đảo phân tầng 24 câu (6/6 Chặng, điểm sàn 3 trụ
+                  cột và khóa lặp đề 3 lượt), 50 đề thi thử Mini-JLPT rút gọn mô phỏng 3 phần thi và
+                  ngưỡng điểm liệt 19/60 (900 câu kèm băng nghe MP3 hai giọng) và sổ thẻ SRS SM-2. Dữ
+                  liệu trọng âm Tokyo (pitch accent) hiện phủ chuẩn hóa trên bảng Kana và các mục từ
+                  cốt lõi trong 100 chương chính khóa.
                 </td>
               </tr>
               <tr>

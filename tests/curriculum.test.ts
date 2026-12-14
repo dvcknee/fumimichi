@@ -361,4 +361,56 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
       }
     }
   });
+
+  it('enforces 100% verb group tagging (Nhóm 1/2/3) across all 305 lexicon sets and checks long-form/comparative readings (v6.7)', async () => {
+    const allSets = await loadAllUnitVocabSets();
+    const byId = new Map<string, string>();
+    const untaggedVerbs: string[] = [];
+
+    for (const setItem of allSets) {
+      for (const card of setItem.cards) {
+        byId.set(card.id, card.pos ?? '');
+        const pos = card.pos ?? '';
+        if (!/động từ/i.test(pos)) continue;
+        if (!/nhóm\s*[123]|godan|ichidan|suru|する/i.test(pos)) {
+          untaggedVerbs.push(`${card.id}:${card.headword}:${pos}`);
+        }
+      }
+    }
+
+    expect(untaggedVerbs).toEqual([]);
+    expect(byId.get('n5s-461')).toMatch(/NHÓM 1/i);
+    expect(byId.get('n4s-037')).toMatch(/NHÓM 2/i);
+    expect(byId.get('n4s-192')).toMatch(/NHÓM 1/i);
+    expect(byId.get('n1s-0582')).toMatch(/nhóm 1/i);
+    expect(byId.get('n5s-204')).toMatch(/NHÓM 3/i);
+
+    const bundle = await loadAllVolumesBundle();
+    const stripRubyPlain = (paras: readonly string[]) =>
+      paras
+        .join('')
+        .replace(/<rt>[\s\S]*?<\/rt>/g, '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, '');
+
+    const targets: ReadonlyArray<[string, number, boolean]> = [
+      ['n3-18', 480, false],
+      ['n2-17', 600, true],
+      ['n2-18', 600, false],
+      ['n1-13', 680, true],
+      ['n1-18', 780, false],
+    ];
+
+    for (const [lessonId, minChars, needsAB] of targets) {
+      const lesson = bundle.lessons.find((l) => l.id === lessonId);
+      expect(lesson?.reading).toBeDefined();
+      const joined = lesson!.reading!.paragraphsRubyHtml.join('');
+      const plain = stripRubyPlain(lesson!.reading!.paragraphsRubyHtml);
+      expect(plain.length, `${lessonId} plainChars=${plain.length}`).toBeGreaterThanOrEqual(minChars);
+      if (needsAB) {
+        expect(joined).toContain('【文章A】');
+        expect(joined).toContain('【文章B】');
+      }
+    }
+  });
 });

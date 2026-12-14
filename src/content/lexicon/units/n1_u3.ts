@@ -13651,7 +13651,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
         "reading": "ぼうにふる",
         "romaji": "bounifuru",
         "meaningVi": "làm tiêu tan thành quả, bỏ phí công sức gây dựng bấy lâu",
-        "pos": "Cụm động từ",
+        "pos": "Cụm động từ nhóm 1",
         "exampleRubyHtml": "<ruby>一瞬<rt>いっしゅん</rt></ruby>の<ruby>油断<rt>ゆだん</rt></ruby>から、<ruby>長期間<rt>ちょうきかん</rt></ruby>にわたって<ruby>築<rt>きず</rt></ruby>いてきた<ruby>信用<rt>しんよう</rt></ruby>を<strong><ruby>棒<rt>ぼう</rt></ruby>に<ruby>振<rt>ふ</rt></ruby>って</strong>しまった。",
         "examplePlain": "一瞬の油断から、長期間にわたって築いてきた信用を棒に振ってしまった。",
         "exampleVi": "Chỉ vì một thoáng chủ quan, anh đã đánh mất sạch uy tín dày công gây dựng suốt thời gian dài.",

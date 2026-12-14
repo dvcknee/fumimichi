@@ -380,7 +380,7 @@ export function MockExamView({
                 <div className="row-between hairline-bottom">
                   <div>
                     <span className="kicker">
-                      模擬試験問題集 · NGÂN HÀNG 10 ĐỀ KHẢO THÍ JLPT MỖI CẤP ({bankPaper.questions.length} CÂU CẤP{' '}
+                      模擬試験問題集 · NGÂN HÀNG 10 ĐỀ MINI-JLPT RÚT GỌN MỖI CẤP ({bankPaper.questions.length} CÂU CẤP{' '}
                       {selectedLevel.toUpperCase()} · 50 ĐỀ TOÀN KHÓA)
                     </span>
                     <h1 className="title-section mt-xs">{bankPaper.title}</h1>
@@ -396,7 +396,7 @@ export function MockExamView({
                 <div className="stack-sm">
                   <div className="row-between">
                     <span className="kicker">
-                      十巻試験票 · CHỌN 1 TRONG 10 BỘ ĐỀ ĐỘC LẬP (MỖI ĐỀ 18 CÂU · 25 PHÚT · KHÔNG TRÙNG CÂU HỎI)
+                      十巻試験票 · CHỌN 1 TRONG 10 ĐỀ MINI-JLPT ĐỘC LẬP (MỖI ĐỀ 18 CÂU · 25 PHÚT · KHÔNG TRÙNG CÂU HỎI)
                     </span>
                     <span className="mono-folio text-xs text-muted">
                       Đang chọn: <strong>{modeSpec.shortLabelVi}</strong>
@@ -424,7 +424,7 @@ export function MockExamView({
                             <div className="row-wrap">
                               <span className="exam-paper-num">ĐỀ {numStr}</span>
                               <strong className="text-sm">
-                                Bộ đề chuẩn {numStr}
+                                Mini-JLPT Đề {numStr}
                               </strong>
                             </div>
                             {paperRec ? (
@@ -500,6 +500,12 @@ export function MockExamView({
                       <th>Điều kiện Đỗ (合格)</th>
                       <td>
                         Tổng điểm đạt từ <strong>{bankPaper.passTotalScore} / 180 điểm</strong> trở lên, đồng thời <strong>không có phần thi nào bị điểm liệt dưới {bankPaper.sectionCutoffScore} / 60 điểm</strong>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Thang chấm quy đổi</th>
+                      <td>
+                        Mô phỏng cấu trúc 3 kỹ năng JLPT và ngưỡng điểm liệt {bankPaper.sectionCutoffScore}/60 dưới dạng bài bấm giờ rút gọn (18 câu / 25 phút hoặc 36 câu / 45 phút). Điểm từng phần được quy đổi tuyến tính trên thang 60 để tự chẩn đoán lỗ hổng, không phải thuật toán IRT của kỳ thi JEES chính thức.
                       </td>
                     </tr>
                     <tr>
@@ -847,9 +853,12 @@ export function MockExamView({
                       ? `Chưa đạt do dính điểm liệt thành phần: Dù tổng điểm đủ ${evaluation.totalScore}/180, có kỹ năng chưa đạt tối thiểu ${evaluation.sectionCutoffScore}/60 điểm.`
                       : `Chưa đạt ngưỡng tổng điểm ${evaluation.passTotalScore}/180.`}
                 </div>
-                <div className="text-muted text-sm">
-                  Chẩn đoán trọng tâm cần bồi đắp thêm: <strong>{evaluation.weakestSectionLabelVi}</strong>.
-                </div>
+                  <div className="text-muted text-sm">
+                    Chẩn đoán trọng tâm cần bồi đắp thêm: <strong>{evaluation.weakestSectionLabelVi}</strong>.
+                  </div>
+                  <div className="text-muted text-xs">
+                    Ghi chú học thuật: Điểm số từng kỹ năng là điểm quy đổi tuyến tính cho bài thi rút gọn Mini-JLPT nhằm khoanh vùng kỹ năng yếu, dùng để tham khảo tự luyện thay cho thang IRT của kỳ thi JEES chính thức.
+                  </div>
               </div>
 
               {onAddCustomCards &&
@@ -921,7 +930,7 @@ export function MockExamView({
                       className="btn btn-primary"
                       onClick={() => startExamWithMode(nextFixedMode)}
                     >
-                      Thi tiếp Đề chuẩn {nextFixedNum} →
+                      Thi tiếp Mini-JLPT Đề {nextFixedNum} →
                     </button>
                   ) : (
                     <button

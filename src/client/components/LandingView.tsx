@@ -107,7 +107,7 @@ export function LandingView({
 
               <p className="landing-lead-copy">
                 Chinh phục mặt chữ qua nét vẽ KanjiVG động, lắp ghép khối Ngữ pháp trực quan, luyện
-                nghe hội thoại song thanh và thử sức cùng 50 đề thi chuẩn JEES trong không gian tập
+                nghe hội thoại song thanh và thử sức cùng 50 đề thi thử Mini-JLPT mô phỏng 3 kỹ năng & điểm liệt trong không gian tập
                 trung toàn màn hình.
               </p>
             </div>

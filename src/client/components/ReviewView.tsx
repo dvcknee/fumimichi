@@ -807,6 +807,70 @@ export function ReviewView({
   // ================= ZONE 2: FOCUSED PILLAR MICRO-SESSION COMPUTATION =================
   const focusedUnitsForLevel = useMemo(() => getUnitsForLevel(focusedLevel), [focusedLevel]);
 
+  const focusedUnitCounts = useMemo(() => {
+    const vocabByUnit: Record<string, number> = {};
+    const kanjiByUnit: Record<string, number> = {};
+    const grammarByUnit: Record<string, number> = {};
+    let vocabTotal = 0;
+    let kanjiTotal = 0;
+    let grammarTotal = 0;
+
+    for (const v of vocabPool) {
+      if (v.level !== focusedLevel) continue;
+      vocabTotal += 1;
+      if (v.unitId) vocabByUnit[v.unitId] = (vocabByUnit[v.unitId] ?? 0) + 1;
+    }
+    for (const k of kanjiPool) {
+      if (k.level !== focusedLevel) continue;
+      kanjiTotal += 1;
+      if (k.unitId) kanjiByUnit[k.unitId] = (kanjiByUnit[k.unitId] ?? 0) + 1;
+    }
+    for (const g of grammarPool) {
+      if (g.level !== focusedLevel) continue;
+      grammarTotal += 1;
+      if (g.unitId) grammarByUnit[g.unitId] = (grammarByUnit[g.unitId] ?? 0) + 1;
+    }
+
+    return {
+      vocabByUnit,
+      kanjiByUnit,
+      grammarByUnit,
+      vocabTotal,
+      kanjiTotal,
+      grammarTotal,
+    };
+  }, [vocabPool, kanjiPool, grammarPool, focusedLevel]);
+
+  const focusedActivePillarMeta = useMemo(() => {
+    if (focusedPillar === 'kanji') {
+      return {
+        noun: 'chữ Hán',
+        levelTotal: focusedUnitCounts.kanjiTotal,
+        byUnit: focusedUnitCounts.kanjiByUnit,
+      };
+    }
+    if (focusedPillar === 'grammar') {
+      return {
+        noun: 'mẫu',
+        levelTotal: focusedUnitCounts.grammarTotal,
+        byUnit: focusedUnitCounts.grammarByUnit,
+      };
+    }
+    return {
+      noun: 'từ',
+      levelTotal: focusedUnitCounts.vocabTotal,
+      byUnit: focusedUnitCounts.vocabByUnit,
+    };
+  }, [focusedPillar, focusedUnitCounts]);
+
+  const selectedFocusedUnitObj = useMemo(
+    () =>
+      focusedUnitId === 'ALL'
+        ? null
+        : focusedUnitsForLevel.find((u) => u.id === focusedUnitId) ?? null,
+    [focusedUnitId, focusedUnitsForLevel]
+  );
+
   const focusedRoundBundle = useMemo(() => {
     const ceiling = adminUnlockAll ? 'n1' : highestUnlockedLevel === 'kana' ? 'n5' : highestUnlockedLevel;
     if (focusedPillar === 'vocab') {
@@ -2104,13 +2168,23 @@ export function ReviewView({
                       }}
                     >
                       <option value="ALL">
-                        Toàn bộ các chặng {focusedLevel.toUpperCase()} ({focusedRoundBundle.meta.totalEligible} mục · chia {focusedRoundBundle.meta.totalRounds} hiệp)
+                        Toàn bộ {focusedUnitsForLevel.length} chặng {focusedLevel.toUpperCase()} (
+                        {focusedActivePillarMeta.levelTotal} {focusedActivePillarMeta.noun} · chia{' '}
+                        {Math.max(1, Math.ceil(focusedActivePillarMeta.levelTotal / sessionSize))}{' '}
+                        hiệp)
                       </option>
-                      {focusedUnitsForLevel.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          Chặng {u.unitNumber}: {u.title}
-                        </option>
-                      ))}
+                      {focusedUnitsForLevel.map((u) => {
+                        const directCount = focusedActivePillarMeta.byUnit[u.id] ?? 0;
+                        const countBadge =
+                          directCount > 0
+                            ? `${directCount} ${focusedActivePillarMeta.noun}`
+                            : `Ôn tổng kết ${focusedActivePillarMeta.levelTotal} ${focusedActivePillarMeta.noun}`;
+                        return (
+                          <option key={u.id} value={u.id}>
+                            Chặng {u.unitNumber} ({countBadge}): {u.title}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 </div>
@@ -2136,6 +2210,69 @@ export function ReviewView({
                   </div>
                 </div>
               </div>
+
+              {focusedRoundBundle.meta.isSynthesisFallback && selectedFocusedUnitObj && (
+                <div className="ruled-callout stack-xs" role="note">
+                  <span className="kicker">
+                    総括復習 · HIỆP ÔN TỔNG KẾT QUYỂN {focusedLevel.toUpperCase()}
+                  </span>
+                  <p className="text-sm">
+                    Chặng {selectedFocusedUnitObj.unitNumber} là chặng tổng kết quyển{' '}
+                    {focusedLevel.toUpperCase()} (toàn bộ {focusedActivePillarMeta.levelTotal}{' '}
+                    {focusedActivePillarMeta.noun} mở mới đã phân bổ ở các chặng trước). Hệ thống
+                    đang rút hiệp ôn tổng hợp {focusedActivePillarMeta.noun} trọng tâm của toàn
+                    quyển {focusedLevel.toUpperCase()}.
+                  </p>
+                  {((focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 ||
+                    (focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 ||
+                    (focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id] ?? 0) > 0) && (
+                    <div className="row-wrap">
+                      {(focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
+                        focusedPillar !== 'kanji' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setFocusedPillar('kanji');
+                              resetFocusedRound(0, null);
+                            }}
+                          >
+                            Luyện {focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id]} chữ Hán
+                            mới Chặng {selectedFocusedUnitObj.unitNumber} →
+                          </button>
+                        )}
+                      {(focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
+                        focusedPillar !== 'grammar' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setFocusedPillar('grammar');
+                              resetFocusedRound(0, null);
+                            }}
+                          >
+                            Luyện {focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id]} mẫu
+                            Ngữ pháp Chặng {selectedFocusedUnitObj.unitNumber} →
+                          </button>
+                        )}
+                      {(focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
+                        focusedPillar !== 'vocab' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setFocusedPillar('vocab');
+                              resetFocusedRound(0, null);
+                            }}
+                          >
+                            Luyện {focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id]} Từ vựng
+                            Chặng {selectedFocusedUnitObj.unitNumber} →
+                          </button>
+                        )}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {isFocusedRoundFinished ? (

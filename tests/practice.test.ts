@@ -267,6 +267,18 @@ describe('Adaptive & Level-Locked Practice Engine (Vocab 2-Way, Kanji 3-Tier, Gr
       sessionSize: 10,
     });
     expect(round.roundItems.map((x) => x.id)).toEqual(['k-hard', 'k-4', 'k-12']);
+    expect(round.isSynthesisFallback).toBe(false);
     expect(round.roundItems.every((x) => PRACTICE_LEVEL_RANK[x.level] <= PRACTICE_LEVEL_RANK.n5)).toBe(true);
+
+    // Capstone synthesis unit (e.g., n5-u6 with 0 newly introduced Kanji) automatically opens a cumulative N5 synthesis round
+    const capstoneRound = selectAdaptivePracticeRound(items, progress, {
+      targetLevel: 'n5',
+      targetUnitId: 'n5-u6',
+      ceilingLevel: 'n5',
+      sessionSize: 10,
+    });
+    expect(capstoneRound.isSynthesisFallback).toBe(true);
+    expect(capstoneRound.roundItems.map((x) => x.id)).toEqual(['k-hard', 'k-12', 'k-4']);
+    expect(capstoneRound.roundItems.every((x) => x.level === 'n5')).toBe(true);
   });
 });

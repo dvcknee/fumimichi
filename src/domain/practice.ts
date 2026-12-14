@@ -459,23 +459,41 @@ export function selectAdaptivePracticeRound<T extends AdaptiveRankable>(
     sessionSize: PracticeSessionSize;
     roundIndex?: number;
   }
-): { roundItems: T[]; totalEligible: number; totalRounds: number; activeRoundIndex: number } {
+): {
+  roundItems: T[];
+  totalEligible: number;
+  totalRounds: number;
+  activeRoundIndex: number;
+  isSynthesisFallback: boolean;
+} {
   const maxRank = Math.max(
     PRACTICE_LEVEL_RANK[options.ceilingLevel],
     PRACTICE_LEVEL_RANK[options.targetLevel]
   );
 
-  const eligible = candidates.filter((item) => {
-    if (PRACTICE_LEVEL_RANK[item.level] > maxRank) return false;
-    if (item.level !== options.targetLevel) return false;
-    if (options.targetUnitId && options.targetUnitId !== 'ALL') {
-      return item.unitId === options.targetUnitId;
-    }
-    return true;
-  });
+  const levelEligible = candidates.filter(
+    (item) => PRACTICE_LEVEL_RANK[item.level] <= maxRank && item.level === options.targetLevel
+  );
+
+  const hasSpecificUnit = Boolean(options.targetUnitId && options.targetUnitId !== 'ALL');
+  const directUnitEligible = hasSpecificUnit
+    ? levelEligible.filter((item) => item.unitId === options.targetUnitId)
+    : levelEligible;
+
+  // Capstone units (such as N5/N4 Unit 6 for Kanji, N3 Unit 6 for Grammar, Kana Unit 3 for Vocab)
+  // synthesize the entire volume rather than introducing new items in that pillar.
+  const isSynthesisFallback =
+    hasSpecificUnit && directUnitEligible.length === 0 && levelEligible.length > 0;
+  const eligible = isSynthesisFallback ? levelEligible : directUnitEligible;
 
   if (eligible.length === 0) {
-    return { roundItems: [], totalEligible: 0, totalRounds: 1, activeRoundIndex: 0 };
+    return {
+      roundItems: [],
+      totalEligible: 0,
+      totalRounds: 1,
+      activeRoundIndex: 0,
+      isSynthesisFallback: false,
+    };
   }
 
   const ranked = [...eligible]
@@ -498,6 +516,9 @@ export function selectAdaptivePracticeRound<T extends AdaptiveRankable>(
     })
     .sort((a, b) => {
       if (b.priority !== a.priority) return b.priority - a.priority;
+      if (isSynthesisFallback) {
+        return b.item.difficultyOrder - a.item.difficultyOrder;
+      }
       return a.item.difficultyOrder - b.item.difficultyOrder;
     })
     .map((entry) => entry.item);
@@ -512,5 +533,6 @@ export function selectAdaptivePracticeRound<T extends AdaptiveRankable>(
     totalEligible: ranked.length,
     totalRounds,
     activeRoundIndex: safeRoundIndex,
+    isSynthesisFallback,
   };
 }

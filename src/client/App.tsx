@@ -802,7 +802,14 @@ export function App() {
             <button
               type="button"
               className="brand-btn"
-              onClick={() => navigate({ view: 'home' })}
+              onClick={() => {
+                if (route.view === 'home') {
+                  window.location.reload();
+                } else {
+                  navigate({ view: 'home' });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
             >
               <img src="/favicon.svg" alt="" width={26} height={26} className="brand-mark-img" />
               <span className="brand-name">Fumimichi</span>

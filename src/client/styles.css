@@ -2804,6 +2804,13 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.landing-brand-cluster:active {
+  opacity: 0.85;
 }
 
 .landing-brand-tag {

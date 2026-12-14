@@ -34,11 +34,11 @@ export function LandingView({
     <div className="landing-canvas stack-xl">
       {/* Floating Fluid-Island Public Header */}
       <header className="landing-pill-nav" aria-label="Thanh điều hướng trang giới thiệu">
-        <div className="landing-brand-cluster">
+        <a href="/" className="landing-brand-cluster" aria-label="Fumimichi - Tải lại trang chủ">
           <img src="/favicon.svg" alt="" width={28} height={28} className="brand-mark-img" />
           <span className="brand-name">Fumimichi</span>
           <span className="landing-brand-tag">文道 · Kana đến N1</span>
-        </div>
+        </a>
 
         <nav className="landing-anchor-links" aria-label="Liên kết mục giới thiệu">
           <a href="#archipelago-map" className="landing-anchor-item">

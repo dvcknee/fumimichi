@@ -527,6 +527,61 @@ body::before {
 }
 
 /* JLPT Timed Mock Exam (模擬試験) & Official Score Certificate */
+.exam-cbt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.exam-cbt-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
+
+.exam-review-panel {
+  padding: 0.72rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  background-color: var(--surface-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.exam-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.exam-footer-status {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.btn-seal {
+  background-color: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.btn-seal:hover:not(:disabled) {
+  background-color: var(--danger);
+  border-color: var(--ink-rule);
+  opacity: 0.92;
+}
+
 .exam-timer {
   font-size: 0.96rem;
   font-weight: 700;

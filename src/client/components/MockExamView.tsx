@@ -37,6 +37,13 @@ const SECTION_BADGES: Record<MockExamSectionId, string> = {
   listening: 'Phần 3 · Nghe hiểu 聴解 (60đ)',
 };
 
+const MODE_SHORT_LABELS: Record<MockExamMode, string> = {
+  set_a: 'Đề chuẩn A (18 câu)',
+  set_b: 'Đề nâng cao B (18 câu)',
+  random_18: 'Đề rút ngẫu nhiên (18 câu)',
+  full_36: 'Đề tổng lực (36 câu)',
+};
+
 function formatClock(sec: number): string {
   const safe = Math.max(0, sec);
   const m = Math.floor(safe / 60);
@@ -65,7 +72,7 @@ export function MockExamView({
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
   const [listenRate, setListenRate] = useState<0.8 | 1.0>(1.0);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState<boolean>(false);
-  const [pendingSwitchLevel, setPendingSwitchLevel] = useState<MockExamLevelId | null>(null);
+  const [confirmExitOpen, setConfirmExitOpen] = useState<boolean>(false);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'flagged'>('all');
   const [audioFallbackOpen, setAudioFallbackOpen] = useState<boolean>(false);
 
@@ -81,7 +88,7 @@ export function MockExamView({
     setFlagged({});
     setEvaluation(null);
     setConfirmSubmitOpen(false);
-    setPendingSwitchLevel(null);
+    setConfirmExitOpen(false);
     setReviewFilter('all');
     setAudioFallbackOpen(false);
 
@@ -104,7 +111,7 @@ export function MockExamView({
     stopJapaneseSpeech();
     setAudioPlaying(false);
     setConfirmSubmitOpen(false);
-    setPendingSwitchLevel(null);
+    setConfirmExitOpen(false);
     setReviewFilter('all');
     setAudioFallbackOpen(false);
     const nowIso = new Date().toISOString();
@@ -114,14 +121,10 @@ export function MockExamView({
     onCompleteMockExam(activePaper.level, record);
   }
 
-  function handleRequestSubmit() {
+  function handleOpenSubmitReview() {
     if (!activePaper) return;
-    const countDone = activePaper.questions.filter((q) => answers[q.id] !== undefined).length;
-    if (countDone < activePaper.questions.length) {
-      setConfirmSubmitOpen(true);
-      return;
-    }
-    finishExamNow();
+    setConfirmExitOpen(false);
+    setConfirmSubmitOpen(true);
   }
 
   useEffect(() => {
@@ -149,6 +152,10 @@ export function MockExamView({
   const paper = activePaper ?? bankPaper;
   const currentQ = paper.questions[qIdx];
   const answeredCount = paper.questions.filter((q) => answers[q.id] !== undefined).length;
+  const flaggedCountInRun = paper.questions.filter((q) => Boolean(flagged[q.id])).length;
+  const firstUnansweredIdx = paper.questions.findIndex((q) => answers[q.id] === undefined);
+  const firstFlaggedIdx = paper.questions.findIndex((q) => Boolean(flagged[q.id]));
+  const isLastQuestion = qIdx >= paper.questions.length - 1;
   const totalQuestionsForMode = modeSpec.questionsPerSection * 3;
 
   function startExamWithMode(targetMode: MockExamMode) {
@@ -163,7 +170,7 @@ export function MockExamView({
     setQIdx(0);
     setEvaluation(null);
     setConfirmSubmitOpen(false);
-    setPendingSwitchLevel(null);
+    setConfirmExitOpen(false);
     setReviewFilter('all');
     setAudioFallbackOpen(false);
     setSecondsLeft(assembled.durationMinutes * 60);
@@ -208,74 +215,120 @@ export function MockExamView({
 
       <div className="stack-xl">
         <header className="stack-sm section-divider-bottom">
-          <div className="row-between">
-            <button type="button" className="link-action" onClick={onBackToRoadmap}>
-              ← Về mục lục quyển {selectedLevel.toUpperCase()}
-            </button>
-            {stage === 'running' && (
-              <span
-                role="timer"
-                aria-label="Thời gian làm bài còn lại"
-                aria-live={secondsLeft === 120 ? 'polite' : 'off'}
-                className={`mono-folio exam-timer ${secondsLeft <= 120 ? 'urgent' : ''}`}
-              >
-                残り {formatClock(secondsLeft)}
-              </span>
-            )}
-          </div>
+          {stage === 'running' ? (
+            <>
+              <div className="exam-cbt-bar">
+                <div className="row-wrap">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setConfirmSubmitOpen(false);
+                      setConfirmExitOpen((v) => !v);
+                    }}
+                  >
+                    ← Tạm dừng / Thoát
+                  </button>
+                  <span className="exam-cbt-title">
+                    模擬試験 · JLPT {selectedLevel.toUpperCase()} · {MODE_SHORT_LABELS[examMode]}
+                  </span>
+                </div>
+                <div className="row-wrap">
+                  <span
+                    role="timer"
+                    aria-label="Thời gian làm bài còn lại"
+                    aria-live={secondsLeft === 120 ? 'polite' : 'off'}
+                    className={`mono-folio exam-timer ${secondsLeft <= 120 ? 'urgent' : ''}`}
+                  >
+                    残り {formatClock(secondsLeft)}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={handleOpenSubmitReview}
+                  >
+                    Nộp bài sớm
+                  </button>
+                </div>
+              </div>
 
-          <div className="volume-strip" role="tablist" aria-label="Chọn cấp độ đề thi thử JLPT">
-            {EXAM_LEVELS.map((lvl) => {
-              const saved = progress.mockExams?.[lvl];
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  role="tab"
-                  aria-selected={lvl === selectedLevel}
-                  className={`volume-tab ${lvl === selectedLevel ? 'active' : ''}`}
-                  onClick={() => {
-                    if (lvl === selectedLevel) return;
-                    if (stage === 'running') {
-                      setPendingSwitchLevel(lvl);
-                      return;
-                    }
-                    onSelectLevel(lvl);
-                  }}
-                >
-                  <span>JLPT {lvl.toUpperCase()}</span>
-                  {saved?.passed && <span className="sino-tag">合格</span>}
-                </button>
-              );
-            })}
-          </div>
-
-          {stage === 'running' && pendingSwitchLevel && (
-            <div className="nudge-notice row-between">
-              <span className="text-sm">
-                Bạn đang làm dở đề <strong>JLPT {selectedLevel.toUpperCase()}</strong> ({answeredCount}/{paper.questions.length} câu đã chọn). Đổi sang <strong>JLPT {pendingSwitchLevel.toUpperCase()}</strong> sẽ hủy lượt thi hiện tại.
-              </span>
-              <div className="row-wrap">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setPendingSwitchLevel(null)}
-                >
-                  Ở lại làm tiếp
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => {
-                    const target = pendingSwitchLevel;
-                    setPendingSwitchLevel(null);
-                    onSelectLevel(target);
-                  }}
-                >
-                  Hủy bài & Đổi cấp độ
+              {confirmExitOpen && (
+                <div className="nudge-notice row-between">
+                  <span className="text-sm">
+                    Bạn đang làm dở đề <strong>JLPT {selectedLevel.toUpperCase()}</strong> (đã chọn{' '}
+                    <strong>
+                      {answeredCount}/{paper.questions.length} câu
+                    </strong>
+                    ). Thoát lúc này sẽ hủy lượt thi đang tính giờ.
+                  </span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setConfirmExitOpen(false)}
+                    >
+                      Ở lại làm tiếp
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        stopJapaneseSpeech();
+                        setAudioPlaying(false);
+                        setConfirmExitOpen(false);
+                        setConfirmSubmitOpen(false);
+                        setStage('brief');
+                      }}
+                    >
+                      Đổi hình thức đề
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        stopJapaneseSpeech();
+                        setAudioPlaying(false);
+                        setConfirmExitOpen(false);
+                        setConfirmSubmitOpen(false);
+                        onBackToRoadmap();
+                      }}
+                    >
+                      Thoát về lộ trình
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="row-between">
+                <button type="button" className="link-action" onClick={onBackToRoadmap}>
+                  ← Về mục lục quyển {selectedLevel.toUpperCase()}
                 </button>
               </div>
-            </div>
+
+              <div className="volume-strip" role="tablist" aria-label="Chọn cấp độ đề thi thử JLPT">
+                {EXAM_LEVELS.map((lvl) => {
+                  const saved = progress.mockExams?.[lvl];
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      role="tab"
+                      aria-selected={lvl === selectedLevel}
+                      className={`volume-tab ${lvl === selectedLevel ? 'active' : ''}`}
+                      onClick={() => {
+                        if (lvl === selectedLevel) return;
+                        onSelectLevel(lvl);
+                      }}
+                    >
+                      <span>JLPT {lvl.toUpperCase()}</span>
+                      {saved?.passed && <span className="sino-tag">合格</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
         </header>
 
@@ -384,6 +437,8 @@ export function MockExamView({
                     onClick={() => {
                       stopJapaneseSpeech();
                       setAudioPlaying(false);
+                      setConfirmSubmitOpen(false);
+                      setConfirmExitOpen(false);
                       setQIdx(idx);
                     }}
                   >
@@ -512,67 +567,106 @@ export function MockExamView({
               </div>
 
               {confirmSubmitOpen && (
-                <div className="nudge-notice row-between">
+                <div className="exam-review-panel" role="region" aria-label="Soát bài trước khi nộp">
                   <span className="text-sm">
-                    Bạn còn <strong>{activePaper.questions.length - answeredCount} / {activePaper.questions.length} câu</strong> chưa chọn đáp án. Bạn chắc chắn muốn nộp bài và chấm điểm ngay?
+                    <strong>Soát bài trước khi chấm:</strong> Đã chọn{' '}
+                    <strong>
+                      {answeredCount}/{activePaper.questions.length} câu
+                    </strong>{' '}
+                    · Chưa làm <strong>{activePaper.questions.length - answeredCount} câu</strong> ·
+                    Đánh dấu xem lại <strong>{flaggedCountInRun} câu</strong>.
                   </span>
                   <div className="row-wrap">
+                    {firstUnansweredIdx >= 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          stopJapaneseSpeech();
+                          setAudioPlaying(false);
+                          setConfirmSubmitOpen(false);
+                          setQIdx(firstUnansweredIdx);
+                        }}
+                      >
+                        Tới câu chưa làm (#{String(firstUnansweredIdx + 1).padStart(2, '0')})
+                      </button>
+                    )}
+                    {firstFlaggedIdx >= 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          stopJapaneseSpeech();
+                          setAudioPlaying(false);
+                          setConfirmSubmitOpen(false);
+                          setQIdx(firstFlaggedIdx);
+                        }}
+                      >
+                        Xem câu đánh dấu (#{String(firstFlaggedIdx + 1).padStart(2, '0')})
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm"
                       onClick={() => setConfirmSubmitOpen(false)}
                     >
-                      Tiếp tục làm bài
+                      Quay lại làm tiếp
                     </button>
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-seal btn-sm"
                       onClick={finishExamNow}
                     >
-                      Xác nhận nộp bài ngay
+                      Chốt nộp & Chấm điểm
                     </button>
                   </div>
                 </div>
               )}
 
-              <footer className="row-between hairline-top">
-                <div className="row-wrap">
+              <footer className="exam-card-footer">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={qIdx <= 0}
+                  onClick={() => {
+                    stopJapaneseSpeech();
+                    setAudioPlaying(false);
+                    setConfirmSubmitOpen(false);
+                    setConfirmExitOpen(false);
+                    setQIdx((i) => Math.max(0, i - 1));
+                  }}
+                >
+                  ← Câu trước
+                </button>
+
+                <span className="mono-folio exam-footer-status">
+                  Đã chọn {answeredCount}/{activePaper.questions.length} câu
+                  {flaggedCountInRun > 0 ? ` · Đánh dấu: ${flaggedCountInRun}` : ''}
+                </span>
+
+                {isLastQuestion ? (
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    disabled={qIdx <= 0}
-                    onClick={() => {
-                      stopJapaneseSpeech();
-                      setAudioPlaying(false);
-                      setConfirmSubmitOpen(false);
-                      setQIdx((i) => Math.max(0, i - 1));
-                    }}
+                    className="btn btn-seal"
+                    onClick={handleOpenSubmitReview}
                   >
-                    ← Câu trước
+                    Soát bài & Nộp bài ✓
                   </button>
+                ) : (
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    disabled={qIdx >= activePaper.questions.length - 1}
+                    className="btn btn-primary"
                     onClick={() => {
                       stopJapaneseSpeech();
                       setAudioPlaying(false);
                       setConfirmSubmitOpen(false);
+                      setConfirmExitOpen(false);
                       setQIdx((i) => Math.min(activePaper.questions.length - 1, i + 1));
                     }}
                   >
-                    Câu tiếp →
+                    Câu tiếp theo →
                   </button>
-                </div>
-
-                <div className="row-wrap">
-                  <span className="mono-folio text-xs text-muted">
-                    Đã chọn {answeredCount}/{activePaper.questions.length} câu
-                  </span>
-                  <button type="button" className="btn btn-primary" onClick={handleRequestSubmit}>
-                    Nộp bài & Chấm điểm
-                  </button>
-                </div>
+                )}
               </footer>
             </article>
           </section>

@@ -1,8 +1,21 @@
-# 文道 Fumimichi
-
-**Start learning:** [fumimichi.fumimichi.workers.dev](https://fumimichi.fumimichi.workers.dev)
-
-Fumimichi is an online Japanese self-study platform guiding learners from Kana to JLPT N1 across six structured levels, with clear Vietnamese explanations, cross-device progress sync, and offline study support.
+<div align="center">
+  <a href="https://fumimichi.fumimichi.workers.dev">
+    <img src="public/icon-192.png" alt="Fumimichi logo" width="80" height="80" />
+  </a>
+  <h1>文道 Fumimichi</h1>
+  <p>
+    Online Japanese self-study platform from Kana to JLPT N1 across six structured levels, with clear Vietnamese explanations, cross-device sync, and offline study support.
+  </p>
+  <p>
+    <strong>Start learning:</strong>
+    <a href="https://fumimichi.fumimichi.workers.dev">fumimichi.fumimichi.workers.dev</a>
+  </p>
+  <p>
+    <a href="https://fumimichi.fumimichi.workers.dev">
+      <img src="public/images/hero_island.webp" alt="Fumimichi six-island Japanese learning journey" width="760" />
+    </a>
+  </p>
+</div>
 
 ## What You Can Learn & Practice
 

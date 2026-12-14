@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 import { createApiApp } from './src/server/app';
 import { createNodeSqliteDatabase } from './src/server/node_sqlite';
 
-const DEV_MAX_BODY_BYTES = 256 * 1024;
+const DEV_MAX_BODY_BYTES = 512 * 1024;
 
 function localApiPlugin(): Plugin {
   let apiHandler: ((req: IncomingMessage, res: ServerResponse, next: () => void) => void) | null = null;
@@ -83,4 +83,28 @@ function localApiPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), localApiPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const norm = id.replace(/\\/g, '/');
+          if (
+            norm.includes('/node_modules/react/') ||
+            norm.includes('/node_modules/react-dom/') ||
+            norm.includes('/node_modules/scheduler/')
+          ) {
+            return 'react-vendor';
+          }
+          if (
+            norm.endsWith('/src/content/unit_set_manifest.ts') ||
+            norm.endsWith('/src/content/manifest.ts') ||
+            norm.endsWith('/src/content/syllabus.ts')
+          ) {
+            return 'curriculum-manifest';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
 });

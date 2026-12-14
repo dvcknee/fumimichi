@@ -4,6 +4,7 @@ import type { UserProgressState } from '../../domain/types';
 import {
   apiAuthSubmit,
   apiChangeOwnPassword,
+  apiDeleteOwnAccount,
   apiLogout,
   type AuthUser,
   type ThemeMode,
@@ -120,6 +121,9 @@ export function AuthModal({
   const [showPwdForm, setShowPwdForm] = useState(false);
   const [currentOwnPwd, setCurrentOwnPwd] = useState('');
   const [newOwnPwd, setNewOwnPwd] = useState('');
+  const [showDeleteForm, setShowDeleteForm] = useState(false);
+  const [deleteOwnPwd, setDeleteOwnPwd] = useState('');
+  const [deleteConfirmPhrase, setDeleteConfirmPhrase] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -261,6 +265,24 @@ export function AuthModal({
       setInfo('Đã cập nhật mật khẩu mới và đăng xuất các thiết bị khác.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đổi mật khẩu lúc này.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteOwnAccount(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setBusy(true);
+    try {
+      await apiDeleteOwnAccount(deleteOwnPwd, deleteConfirmPhrase);
+      setDeleteOwnPwd('');
+      setDeleteConfirmPhrase('');
+      onLoggedOut();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xóa tài khoản lúc này.');
     } finally {
       setBusy(false);
     }
@@ -417,6 +439,69 @@ export function AuthModal({
               )}
               {info && <div className="text-success text-xs">{info}</div>}
             </div>
+
+            {user.role !== 'admin' && (
+              <div className="stack-sm hairline-top">
+                <div className="row-between">
+                  <span className="kicker">QUYỀN RIÊNG TƯ & HỦY HỒ SƠ</span>
+                  <button
+                    type="button"
+                    className="link-action"
+                    onClick={() => {
+                      setShowDeleteForm((v) => !v);
+                      setError(null);
+                      setInfo(null);
+                    }}
+                  >
+                    {showDeleteForm ? 'Đóng khung xóa tài khoản' : 'Xóa vĩnh viễn tài khoản'}
+                  </button>
+                </div>
+
+                {showDeleteForm && (
+                  <form className="ruled-callout stack-sm" onSubmit={handleDeleteOwnAccount}>
+                    <p className="text-xs text-danger">
+                      Thao tác này xóa vĩnh viễn tài khoản, phiên đăng nhập và toàn bộ tiến độ đám mây. Hãy xuất tệp JSON phía trên trước nếu muốn giữ bản lưu.
+                    </p>
+                    <div className="field">
+                      <label htmlFor="auth-delete-current-password">Mật khẩu hiện tại</label>
+                      <input
+                        id="auth-delete-current-password"
+                        className="input"
+                        type="password"
+                        required
+                        autoComplete="current-password"
+                        value={deleteOwnPwd}
+                        onChange={(e) => setDeleteOwnPwd(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="auth-delete-confirm-phrase">
+                        Gõ chính xác cụm XOA TAI KHOAN để xác nhận
+                      </label>
+                      <input
+                        id="auth-delete-confirm-phrase"
+                        className="input"
+                        type="text"
+                        required
+                        value={deleteConfirmPhrase}
+                        onChange={(e) => setDeleteConfirmPhrase(e.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn btn-sm"
+                      disabled={
+                        busy ||
+                        deleteOwnPwd.length < 1 ||
+                        deleteConfirmPhrase.trim().toUpperCase() !== 'XOA TAI KHOAN'
+                      }
+                    >
+                      {busy ? 'Đang xóa...' : 'Xác nhận xóa vĩnh viễn'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <div className="auth-gateway-split">

@@ -22,6 +22,18 @@ describe('v5.7: 900-Question (50-Paper) JEES JLPT Mock Exam Bank & 12-Mode Paper
       expect(paper.title).not.toContain('chuẩn JEES');
       expect(paper.title).toContain('Mini-JLPT');
       expect(paper.questions).toHaveLength(180);
+
+      if (paper.level === 'n2' || paper.level === 'n1') {
+        for (const pSet of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const) {
+          const hasMediumReading = paper.questions.some(
+            (q) => q.paperSet === pSet && (q.contextPassageJp?.length ?? 0) >= 420
+          );
+          expect(
+            hasMediumReading,
+            `Expected >= 420 char medium-form passage in ${paper.level.toUpperCase()} set ${pSet}`
+          ).toBe(true);
+        }
+      }
       expect(paper.questions.filter((q) => q.section === 'vocab')).toHaveLength(60);
       expect(paper.questions.filter((q) => q.section === 'grammar_reading')).toHaveLength(60);
       expect(paper.questions.filter((q) => q.section === 'listening')).toHaveLength(60);

@@ -139,7 +139,12 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     expect(tooLargeRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(tooLargeRes.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
     expect(tooLargeRes.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
-    expect(tooLargeRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+    const csp = tooLargeRes.headers.get('Content-Security-Policy') ?? '';
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("style-src 'self'");
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).not.toContain("'unsafe-inline'");
+    expect(csp).not.toContain('fonts.googleapis.com');
   });
 
   it('enforces registration & brute-force login rate limits and caps concurrent sessions at 5', async () => {
@@ -576,6 +581,10 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     expect(headersText).toContain("script-src 'self' https://challenges.cloudflare.com");
     expect(headersText).toContain('frame-src https://challenges.cloudflare.com');
     expect(headersText).toContain('connect-src \'self\' https://challenges.cloudflare.com');
+    expect(headersText).toContain("style-src 'self'");
+    expect(headersText).toContain("font-src 'self'");
+    expect(headersText).not.toContain("'unsafe-inline'");
+    expect(headersText).not.toContain('fonts.googleapis.com');
     expect(headersText).toContain('/assets/*');
     expect(headersText).toContain('Cache-Control: public, max-age=31536000, immutable');
 

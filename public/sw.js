@@ -1,4 +1,4 @@
-const SHELL_CACHE_NAME = 'fumimichi-shell-v6.8';
+const SHELL_CACHE_NAME = 'fumimichi-shell-v6.9';
 const MEDIA_CACHE_NAME = 'fumimichi-media-v1';
 
 const CORE_SHELL_URLS = [
@@ -127,11 +127,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Allow caching Google Fonts stylesheets and font files for clean offline typography
-  const isGoogleFont =
-    url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-
-  if (url.origin !== self.location.origin && !isGoogleFont) {
+  if (url.origin !== self.location.origin) {
     return;
   }
 
@@ -160,7 +156,6 @@ self.addEventListener('fetch', (event) => {
 
   // 2A. Fonts & island artwork -> Persist in MEDIA_CACHE_NAME across releases
   const isPersistentMedia =
-    isGoogleFont ||
     url.pathname.startsWith('/fonts/') ||
     url.pathname.startsWith('/images/') ||
     url.pathname.endsWith('.woff2') ||

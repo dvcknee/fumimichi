@@ -29,7 +29,6 @@ import type {
   UserProgressState,
 } from '../domain/types';
 import { AuthModal } from './components/AuthModal';
-import { HomeView } from './components/HomeView';
 import {
   IconBook,
   IconExam,
@@ -39,10 +38,17 @@ import {
   IconPath,
   IconSun,
 } from './components/Icons';
-import { LandingView } from './components/LandingView';
 import { type NotebookTab } from './components/NotebookView';
-import { RoadmapView } from './components/RoadmapView';
 
+const HomeView = lazy(() =>
+  import('./components/HomeView').then((m) => ({ default: m.HomeView }))
+);
+const LandingView = lazy(() =>
+  import('./components/LandingView').then((m) => ({ default: m.LandingView }))
+);
+const RoadmapView = lazy(() =>
+  import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
+);
 const AdminView = lazy(() =>
   import('./components/AdminView').then((m) => ({ default: m.AdminView }))
 );

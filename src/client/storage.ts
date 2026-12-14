@@ -298,6 +298,22 @@ export async function apiChangeOwnPassword(
   }
 }
 
+export async function apiDeleteOwnAccount(
+  currentPassword: string,
+  confirmPhrase: string
+): Promise<void> {
+  const res = await fetch('/api/auth/delete-account', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, confirmPhrase }),
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? 'Không thể xóa tài khoản lúc này.');
+  }
+}
+
 export async function apiSyncProgress(progress: UserProgressState): Promise<UserProgressState> {
   const res = await fetch('/api/progress/sync', {
     method: 'POST',

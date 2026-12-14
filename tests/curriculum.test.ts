@@ -385,6 +385,22 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
     expect(byId.get('n1s-0582')).toMatch(/nhóm 1/i);
     expect(byId.get('n5s-204')).toMatch(/NHÓM 3/i);
 
+    let n5TransCount = 0;
+    let n3TransCount = 0;
+    let n2TransCount = 0;
+    for (const setItem of allSets) {
+      for (const card of setItem.cards) {
+        if (/tự động|tha động/i.test(card.pos ?? '')) {
+          if (setItem.level === 'n5') n5TransCount += 1;
+          if (setItem.level === 'n3') n3TransCount += 1;
+          if (setItem.level === 'n2') n2TransCount += 1;
+        }
+      }
+    }
+    expect(n5TransCount).toBeGreaterThanOrEqual(50);
+    expect(n3TransCount).toBeGreaterThanOrEqual(60);
+    expect(n2TransCount).toBeGreaterThanOrEqual(30);
+
     const bundle = await loadAllVolumesBundle();
     const stripRubyPlain = (paras: readonly string[]) =>
       paras

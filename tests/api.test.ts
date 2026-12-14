@@ -444,4 +444,96 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
     expect(sync2Body.progress.lessonStars['kana-02'].stars).toBe(2);
     expect(sync2Body.progress.lessonStars['kana-03'].stars).toBe(3);
   });
+
+  it('supports guarded self-service account deletion while protecting admin accounts (v6.9)', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+    const env = { DB: db, ADMIN_EMAILS: 'root-admin@example.com' };
+
+    const regLearner = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'selfdel@example.com', password: 'StrongDelete99!' }),
+      },
+      env
+    );
+    expect(regLearner.status).toBe(201);
+    const learnerCookie = extractSessionCookie(regLearner);
+
+    const wrongPhrase = await app.request(
+      'http://localhost/api/auth/delete-account',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: learnerCookie },
+        body: JSON.stringify({ currentPassword: 'StrongDelete99!', confirmPhrase: 'nope' }),
+      },
+      env
+    );
+    expect(wrongPhrase.status).toBe(400);
+
+    const wrongPwd = await app.request(
+      'http://localhost/api/auth/delete-account',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: learnerCookie },
+        body: JSON.stringify({ currentPassword: 'WrongPassword1!', confirmPhrase: 'XOA TAI KHOAN' }),
+      },
+      env
+    );
+    expect(wrongPwd.status).toBe(401);
+
+    const okDel = await app.request(
+      'http://localhost/api/auth/delete-account',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: learnerCookie },
+        body: JSON.stringify({ currentPassword: 'StrongDelete99!', confirmPhrase: 'XOA TAI KHOAN' }),
+      },
+      env
+    );
+    expect(okDel.status).toBe(200);
+
+    const meAfter = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { Cookie: learnerCookie } },
+      env
+    );
+    expect(((await meAfter.json()) as { user: null }).user).toBeNull();
+
+    const loginAfter = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'selfdel@example.com', password: 'StrongDelete99!' }),
+      },
+      env
+    );
+    expect(loginAfter.status).toBe(401);
+
+    const regAdmin = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'root-admin@example.com', password: 'RootAdminPassword99!' }),
+      },
+      env
+    );
+    expect(regAdmin.status).toBe(201);
+    const adminCookie = extractSessionCookie(regAdmin);
+
+    const adminDelAttempt = await app.request(
+      'http://localhost/api/auth/delete-account',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ currentPassword: 'RootAdminPassword99!', confirmPhrase: 'XOA TAI KHOAN' }),
+      },
+      env
+    );
+    expect(adminDelAttempt.status).toBe(403);
+  });
 });

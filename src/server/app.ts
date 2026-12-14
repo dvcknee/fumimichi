@@ -149,7 +149,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; media-src 'self' data: blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
 
 class PayloadTooLargeError extends Error {
@@ -1121,6 +1121,86 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể cập nhật mật khẩu lúc này.' }, 400);
+    }
+  });
+
+  app.post('/api/auth/delete-account', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
+    }
+    if (user.role === 'admin') {
+      return c.json(
+        { error: 'Tài khoản Quản trị không thể tự xóa để tránh mất quyền điều hành hệ thống.' },
+        403
+      );
+    }
+
+    const delLimit = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `del_acct:${user.id}`,
+      5,
+      15 * 60 * 1000,
+      nowMs
+    );
+    if (!delLimit.allowed) {
+      c.header('Retry-After', String(delLimit.retryAfterSec));
+      return c.json({ error: 'Thao tác quá nhiều lần. Vui lòng chờ ít phút.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{
+        currentPassword?: unknown;
+        confirmPhrase?: unknown;
+      }>(c.req.raw, AUTH_BODY_MAX_BYTES);
+
+      const currentPassword =
+        typeof body.currentPassword === 'string'
+          ? normalizeSecretInput(body.currentPassword)
+          : '';
+      const confirmPhrase =
+        typeof body.confirmPhrase === 'string' ? body.confirmPhrase.trim().toUpperCase() : '';
+
+      if (confirmPhrase !== 'XOA TAI KHOAN') {
+        return c.json({ error: 'Vui lòng nhập chính xác cụm XOA TAI KHOAN để xác nhận.' }, 400);
+      }
+      if (!currentPassword || currentPassword.length > 128) {
+        return c.json({ error: 'Vui lòng nhập mật khẩu hiện tại để xác nhận xóa.' }, 400);
+      }
+
+      const row = await c.env.DB.queryFirst<UserRow>(
+        'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',
+        [user.id]
+      );
+      if (!row) {
+        return c.json({ error: 'Không tìm thấy tài khoản.' }, 404);
+      }
+
+      const ok = await verifyPasswordPbkdf2(currentPassword, row.password_salt, row.password_hash);
+      if (!ok) {
+        return c.json({ error: 'Mật khẩu hiện tại chưa chính xác.' }, 401);
+      }
+
+      await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [user.id]);
+      await c.env.DB.execute('DELETE FROM user_progress WHERE user_id = ?', [user.id]);
+      await c.env.DB.execute('DELETE FROM users WHERE id = ?', [user.id]);
+      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
+        `del_acct:${user.id}`,
+      ]);
+      clearSessionCookies(c);
+      return c.json({ ok: true });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
+      }
+      return c.json({ error: 'Không thể xóa tài khoản lúc này.' }, 400);
     }
   });
 

@@ -706,7 +706,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetShellCache =
-      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v6.8';
+      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v6.9';
     const [shellCache, mediaCache] = await Promise.all([
       window.caches.open(targetShellCache),
       window.caches.open('fumimichi-media-v1'),

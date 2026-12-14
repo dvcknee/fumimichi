@@ -78,6 +78,7 @@ function countLocalProgressSummary(progress: UserProgressState): {
 
 interface AuthModalProps {
   user: AuthUser | null;
+  initialTab?: 'login' | 'register';
   progress: UserProgressState;
   guestProgress: UserProgressState;
   syncStatus: string;
@@ -96,6 +97,7 @@ interface AuthModalProps {
 
 export function AuthModal({
   user,
+  initialTab = 'login',
   progress,
   guestProgress,
   syncStatus,
@@ -107,7 +109,7 @@ export function AuthModal({
   onImportProgress,
   onOpenAdmin,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<'login' | 'register'>('login');
+  const [tab, setTab] = useState<'login' | 'register'>(initialTab);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -127,6 +129,10 @@ export function AuthModal({
 
   // Only inspect unauthenticated guest progress (never a previously logged-in user's data)
   const localSummary = useMemo(() => countLocalProgressSummary(guestProgress), [guestProgress]);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     if (user || !turnstileSitekey) {
@@ -291,220 +297,258 @@ export function AuthModal({
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-      <div className="modal-panel stack-md">
-        <div className="row-between section-divider-bottom">
-          <div>
-            <div className="kicker">蔵書印 · HỒ SƠ ĐỘC GIẢ</div>
-            <h2 id="auth-modal-title" className="title-section mt-xs">
-              {user ? 'Tài khoản & Đồng bộ sách' : 'Đăng nhập / Lưu sổ đa thiết bị'}
-            </h2>
-          </div>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
-            Đóng
-          </button>
-        </div>
-
+      <div className={`modal-panel ${user ? 'stack-md' : 'auth-gateway-panel'}`}>
         {user ? (
-          <div className="stack-md">
-            <div className="ruled-callout stack-sm">
-              <div className="row-between">
-                <div className="title-item">{user.displayName}</div>
-                {user.role === 'admin' && <span className="brand-seal">管理印</span>}
+          <>
+            <div className="row-between section-divider-bottom">
+              <div>
+                <div className="kicker">HỒ SƠ HỌC VIÊN</div>
+                <h2 id="auth-modal-title" className="title-section mt-xs">
+                  Tài khoản & Đồng bộ đám mây
+                </h2>
               </div>
-              <div className="text-muted text-sm">{user.email}</div>
-              <div className="kicker text-success">{syncStatus}</div>
-            </div>
-            {user.role === 'admin' && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  onClose();
-                  onOpenAdmin();
-                }}
-              >
-                管理台帳 · Mở Sổ bộ Quản trị độc giả
-              </button>
-            )}
-
-            <div className="row-wrap">
-              <button
-                type="button"
-                className="btn btn-soft btn-sm"
-                onClick={() => {
-                  setShowPwdForm((v) => !v);
-                  setError(null);
-                  setInfo(null);
-                }}
-              >
-                {showPwdForm ? 'Ẩn đổi mật khẩu' : 'Đổi mật khẩu cá nhân'}
-              </button>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={handleLogout}>
-                Đăng xuất khỏi thiết bị này
+              <button type="button" className="btn btn-sm" onClick={onClose}>
+                Đóng
               </button>
             </div>
 
-            {showPwdForm && (
-              <form className="ruled-callout stack-sm" onSubmit={handleChangeOwnPassword}>
-                <div className="kicker">ĐỔI MẬT KHẨU TÀI KHOẢN</div>
-                <div className="field">
-                  <label htmlFor="auth-change-current-password">Mật khẩu hiện tại</label>
-                  <input
-                    id="auth-change-current-password"
-                    className="input"
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    value={currentOwnPwd}
-                    onChange={(e) => setCurrentOwnPwd(e.target.value)}
-                  />
+            <div className="stack-md">
+              <div className="ruled-callout stack-sm">
+                <div className="row-between">
+                  <div className="title-item">{user.displayName}</div>
+                  {user.role === 'admin' && <span className="brand-seal">管理</span>}
                 </div>
-                <div className="field">
-                  <label htmlFor="auth-change-new-password">Mật khẩu mới (từ 8 ký tự)</label>
-                  <input
-                    id="auth-change-new-password"
-                    className="input"
-                    type="password"
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    autoComplete="new-password"
-                    value={newOwnPwd}
-                    onChange={(e) => setNewOwnPwd(e.target.value)}
-                  />
-                </div>
+                <div className="text-muted text-sm">{user.email}</div>
+                <div className="kicker text-success">{syncStatus}</div>
+              </div>
+              {user.role === 'admin' && (
                 <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={busy || newOwnPwd.length < 8}
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    onClose();
+                    onOpenAdmin();
+                  }}
                 >
-                  {busy ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
+                  Mở Bảng Quản trị học viên
                 </button>
-              </form>
-            )}
+              )}
 
-            {error && <div className="text-danger text-xs">{error}</div>}
-          </div>
-        ) : (
-          <form className="stack-md" onSubmit={handleSubmit}>
-            <div className="volume-strip">
-              <button
-                type="button"
-                className={`volume-tab ${tab === 'login' ? 'active' : ''}`}
-                onClick={() => switchAuthTab('login')}
-              >
-                Đăng nhập
-              </button>
-              <button
-                type="button"
-                className={`volume-tab ${tab === 'register' ? 'active' : ''}`}
-                onClick={() => switchAuthTab('register')}
-              >
-                Lập hồ sơ mới
-              </button>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  onClick={() => {
+                    setShowPwdForm((v) => !v);
+                    setError(null);
+                    setInfo(null);
+                  }}
+                >
+                  {showPwdForm ? 'Ẩn đổi mật khẩu' : 'Đổi mật khẩu cá nhân'}
+                </button>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={handleLogout}>
+                  Đăng xuất về Trang chủ ngoài cổng
+                </button>
+              </div>
+
+              {showPwdForm && (
+                <form className="ruled-callout stack-sm" onSubmit={handleChangeOwnPassword}>
+                  <div className="kicker">ĐỔI MẬT KHẨU TÀI KHOẢN</div>
+                  <div className="field">
+                    <label htmlFor="auth-change-current-password">Mật khẩu hiện tại</label>
+                    <input
+                      id="auth-change-current-password"
+                      className="input"
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      value={currentOwnPwd}
+                      onChange={(e) => setCurrentOwnPwd(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="auth-change-new-password">Mật khẩu mới (từ 8 ký tự)</label>
+                    <input
+                      id="auth-change-new-password"
+                      className="input"
+                      type="password"
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      value={newOwnPwd}
+                      onChange={(e) => setNewOwnPwd(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={busy || newOwnPwd.length < 8}
+                  >
+                    {busy ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
+                  </button>
+                </form>
+              )}
+
+              {error && <div className="text-danger text-xs">{error}</div>}
             </div>
 
-            {tab === 'register' && (
+            <div className="stack-sm hairline-top">
+              <div className="row-between">
+                <span className="kicker">SAO LƯU TỆP JSON NGOẠI TUYẾN</span>
+                <button type="button" className="link-action" onClick={handleExportJson}>
+                  Xuất tệp JSON
+                </button>
+              </div>
               <div className="field">
-                <label htmlFor="auth-display-name">Danh xưng độc giả</label>
+                <label htmlFor="backup-json-input">Dán bản sao lưu JSON để khôi phục</label>
+                <textarea
+                  id="backup-json-input"
+                  className="textarea"
+                  rows={2}
+                  value={backupJson}
+                  onChange={(e) => setBackupJson(e.target.value)}
+                />
+              </div>
+              {backupJson.trim().length > 0 && (
+                <button type="button" className="btn btn-soft btn-sm" onClick={handleImportJson}>
+                  Gộp bản lưu JSON này
+                </button>
+              )}
+              {info && <div className="text-success text-xs">{info}</div>}
+            </div>
+          </>
+        ) : (
+          <div className="auth-gateway-split">
+            <div className="auth-gateway-visual">
+              <img
+                src="/images/michi_scholar.webp"
+                alt="Mèo Tam Thể Đạo Sĩ Michi đón học viên tại thư phòng"
+                className="auth-gateway-img"
+              />
+              <div className="auth-gateway-caption">
+                <span className="eyebrow-pill">MÈO ĐẠO SĨ MICHI ĐỒNG HÀNH</span>
+                <p className="auth-gateway-quote">
+                  Lưu giữ từng nhành hoa Bonsai, chuỗi ngày học và sổ thẻ SRS cá nhân xuyên suốt 6
+                  vùng đảo từ Kana tới N1.
+                </p>
+              </div>
+            </div>
+
+            <form className="auth-gateway-form stack-md" onSubmit={handleSubmit}>
+              <div className="row-between">
+                <div>
+                  <h2 id="auth-modal-title" className="title-section">
+                    {tab === 'login' ? 'Bước vào Home Khóa học' : 'Tạo hồ sơ Học viên mới'}
+                  </h2>
+                  <p className="text-xs text-muted">
+                    Đồng bộ tiến độ tự động trên máy tính & điện thoại
+                  </p>
+                </div>
+                <button type="button" className="btn btn-sm" onClick={onClose}>
+                  ← Trang chủ
+                </button>
+              </div>
+
+              <div className="pill-switch-group">
+                <button
+                  type="button"
+                  className={`pill-switch-btn ${tab === 'login' ? 'active' : ''}`}
+                  onClick={() => switchAuthTab('login')}
+                >
+                  Đăng nhập
+                </button>
+                <button
+                  type="button"
+                  className={`pill-switch-btn ${tab === 'register' ? 'active' : ''}`}
+                  onClick={() => switchAuthTab('register')}
+                >
+                  Đăng ký miễn phí
+                </button>
+              </div>
+
+              {tab === 'register' && (
+                <div className="field">
+                  <label htmlFor="auth-display-name">Tên hiển thị trên bàn học</label>
+                  <input
+                    id="auth-display-name"
+                    className="input"
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    autoComplete="name"
+                  />
+                </div>
+              )}
+
+              <div className="field">
+                <label htmlFor="auth-email">Địa chỉ Email học viên</label>
                 <input
-                  id="auth-display-name"
+                  id="auth-email"
                   className="input"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  autoComplete="name"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
                 />
               </div>
-            )}
 
-            <div className="field">
-              <label htmlFor="auth-email">Địa chỉ Email</label>
-              <input
-                id="auth-email"
-                className="input"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="auth-password">Mật khẩu (từ 8 ký tự)</label>
-              <input
-                id="auth-password"
-                className="input"
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-              />
-            </div>
-
-            {localSummary.hasData && (
-              <div className="auth-checkbox-row">
+              <div className="field">
+                <label htmlFor="auth-password">Mật khẩu bảo mật (từ 8 ký tự)</label>
                 <input
-                  id="auth-merge-local-checkbox"
-                  className="auth-checkbox-input"
-                  type="checkbox"
-                  checked={mergeLocalOnAuth}
-                  onChange={(e) => setMergeLocalOnAuth(e.target.checked)}
+                  id="auth-password"
+                  className="input"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
                 />
-                <label htmlFor="auth-merge-local-checkbox" className="text-xs">
-                  Gộp tiến độ học thử khi chưa đăng nhập trên trình duyệt này ({localSummary.chapters} chương,{' '}
-                  {localSummary.cards} thẻ SRS) vào tài khoản này. Để trống nếu đây là tài khoản độc lập mới.
-                </label>
               </div>
-            )}
 
-            {turnstileSitekey && (
-              <div className="turnstile-slot" ref={turnstileContainerRef} />
-            )}
+              {localSummary.hasData && (
+                <div className="auth-checkbox-row">
+                  <input
+                    id="auth-merge-local-checkbox"
+                    className="auth-checkbox-input"
+                    type="checkbox"
+                    checked={mergeLocalOnAuth}
+                    onChange={(e) => setMergeLocalOnAuth(e.target.checked)}
+                  />
+                  <label htmlFor="auth-merge-local-checkbox" className="text-xs">
+                    Gộp dữ liệu cũ trên trình duyệt này ({localSummary.chapters} chương,{' '}
+                    {localSummary.cards} thẻ SRS) vào tài khoản.
+                  </label>
+                </div>
+              )}
 
-            {error && <div className="text-danger text-sm">{error}</div>}
+              {turnstileSitekey && (
+                <div className="turnstile-slot" ref={turnstileContainerRef} />
+              )}
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={busy}
-            >
-              {busy
-                ? 'Đang xác thực...'
-                : tab === 'login'
-                  ? 'Đăng nhập tài khoản'
-                  : 'Tạo hồ sơ & Lưu lên đám mây'}
-            </button>
-          </form>
+              {error && <div className="text-danger text-sm">{error}</div>}
+
+              <button
+                type="submit"
+                className="cta-pill-btn cta-pill-full"
+                disabled={busy}
+              >
+                <span>
+                  {busy
+                    ? 'Đang mở cổng khóa học...'
+                    : tab === 'login'
+                      ? 'Đăng nhập & Mở Home Khóa học'
+                      : 'Tạo hồ sơ & Bắt đầu hành trình'}
+                </span>
+                <span className="cta-arrow-orb" aria-hidden="true">
+                  ↗
+                </span>
+              </button>
+            </form>
+          </div>
         )}
-
-        <div className="stack-sm hairline-top">
-          <div className="row-between">
-            <span className="kicker">SAO LƯU TỆP JSON NGOẠI TUYẾN</span>
-            <button type="button" className="link-action" onClick={handleExportJson}>
-              Xuất tệp JSON
-            </button>
-          </div>
-          <div className="field">
-            <label htmlFor="backup-json-input">Dán bản sao lưu JSON để khôi phục</label>
-            <textarea
-              id="backup-json-input"
-              className="textarea"
-              rows={2}
-              value={backupJson}
-              onChange={(e) => setBackupJson(e.target.value)}
-            />
-          </div>
-          {backupJson.trim().length > 0 && (
-            <button type="button" className="btn btn-soft btn-sm" onClick={handleImportJson}>
-              Gộp bản lưu JSON này
-            </button>
-          )}
-          {info && <div className="text-success text-xs">{info}</div>}
-        </div>
       </div>
     </div>
   );

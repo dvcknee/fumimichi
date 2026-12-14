@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fumimichi-offline-v5.9';
+const CACHE_NAME = 'fumimichi-offline-v6.0';
 const CORE_SHELL_URLS = [
   '/',
   '/favicon.svg',
@@ -6,6 +6,8 @@ const CORE_SHELL_URLS = [
   '/apple-touch-icon.png',
   '/icon-192.png',
   '/site.webmanifest',
+  '/images/hero_island.webp',
+  '/images/michi_scholar.webp',
   '/fonts/be-vietnam-pro-400-vietnamese.woff2',
   '/fonts/be-vietnam-pro-400-latin-ext.woff2',
   '/fonts/be-vietnam-pro-400-latin.woff2',
@@ -152,7 +154,9 @@ self.addEventListener('fetch', (event) => {
     isGoogleFont ||
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/fonts/') ||
+    url.pathname.startsWith('/images/') ||
     url.pathname.endsWith('.woff2') ||
+    url.pathname.endsWith('.webp') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.ico') ||

@@ -19,6 +19,7 @@ import {
   type UnitVocabSet,
   type UserProgressState,
 } from '../../domain/types';
+import { ISLAND_THEMES } from '../island_themes';
 import { HankoSeal, IconLock } from './Icons';
 
 interface RoadmapViewProps {
@@ -34,43 +35,25 @@ interface RoadmapViewProps {
   onOpenKanaChart: () => void;
 }
 
-const VOLUME_TAB_LABELS: Record<LevelId, string> = {
-  kana: '零 · Kana',
-  n5: '一 · N5',
-  n4: '二 · N4',
-  n3: '三 · N3',
-  n2: '四 · N2',
-  n1: '五 · N1',
+const ISLAND_TAB_LABELS: Readonly<Record<LevelId, string>> = {
+  kana: 'Đảo 0 · Kana',
+  n5: 'Đảo 1 · N5',
+  n4: 'Đảo 2 · N4',
+  n3: 'Đảo 3 · N3',
+  n2: 'Đảo 4 · N2',
+  n1: 'Đảo 5 · N1',
 };
 
-const SPINE_LABELS: Record<LevelId, string> = {
-  kana: '第零巻・仮名入門',
-  n5: '第一巻・初級基礎',
-  n4: '第二巻・初級完成',
-  n3: '第三巻・中級橋渡',
-  n2: '第四巻・中上級実戦',
-  n1: '第五巻・上級論評',
+const SKILL_TILE_META: Readonly<
+  Record<LessonKind, { glyph: string; label: string; toneClass: string }>
+> = {
+  kana: { glyph: 'あ', label: 'Kana', toneClass: 'tone-indigo' },
+  vocab: { glyph: '語', label: 'Từ vựng', toneClass: 'tone-indigo' },
+  kanji: { glyph: '漢', label: 'Chữ Hán', toneClass: 'tone-coral' },
+  grammar: { glyph: '文', label: 'Ngữ pháp', toneClass: 'tone-emerald' },
+  reading: { glyph: '読', label: 'Đọc hiểu', toneClass: 'tone-amber' },
+  listening: { glyph: '聴', label: 'Nghe hiểu', toneClass: 'tone-amber' },
 };
-
-const RUBRIC_KANJI: Record<LessonKind, string> = {
-  kana: '仮名 · KANA',
-  vocab: '語彙 · TỪ VỰNG',
-  kanji: '漢字 · CHỮ HÁN',
-  grammar: '文法 · NGỮ PHÁP',
-  reading: '読解 · ĐỌC HIỂU',
-  listening: '聴解 · NGHE HIỂU',
-};
-
-const KANJI_DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
-
-function formatJapaneseNumeral(num: number): string {
-  if (num <= 0 || num >= 100) return String(num);
-  if (num < 10) return KANJI_DIGITS[num];
-  const tens = Math.floor(num / 10);
-  const ones = num % 10;
-  const tensPrefix = tens === 1 ? '十' : `${KANJI_DIGITS[tens]}十`;
-  return `${tensPrefix}${KANJI_DIGITS[ones]}`;
-}
 
 function findCurrentUnitIdForVolume(
   lessonsInVolume: readonly LessonOutline[],
@@ -111,6 +94,7 @@ export function RoadmapView({
   onOpenKanaChart,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
+  const islandMeta = ISLAND_THEMES[selectedLevel];
   const benchmark = LEVEL_BENCHMARKS[selectedLevel];
   const actualStats = LEVEL_ACTUAL_STATS[selectedLevel];
   const guide = LEVEL_CURRICULUM_GUIDES[selectedLevel];
@@ -131,6 +115,7 @@ export function RoadmapView({
     }
     return { kanji, vocab, grammar };
   }, [selectedLevel]);
+
   const [levelVocabSets, setLevelVocabSets] = useState<readonly UnitVocabSet[]>([]);
 
   useEffect(() => {
@@ -159,18 +144,20 @@ export function RoadmapView({
     [lessons, progress]
   );
 
-  const [blueprintOpen, setBlueprintOpen] = useState<boolean>(false);
+  const [layoutMode, setLayoutMode] = useState<'tiles' | 'list'>('tiles');
+  const [specsOpen, setSpecsOpen] = useState<boolean>(false);
   const [openUnitIds, setOpenUnitIds] = useState<Record<string, boolean>>(() =>
     currentFocusUnitId ? { [currentFocusUnitId]: true } : {}
   );
+  const [openUnitSetsId, setOpenUnitSetsId] = useState<Record<string, boolean>>({});
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
 
   useEffect(() => {
     const targetUnit = findCurrentUnitIdForVolume(lessons, progress);
-    setBlueprintOpen(false);
+    setSpecsOpen(false);
     setOpenUnitIds(targetUnit ? { [targetUnit]: true } : {});
+    setOpenUnitSetsId({});
     setExpandedLessonId(null);
-    // Reset open unit strictly when switching volume tab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLevel]);
 
@@ -178,9 +165,12 @@ export function RoadmapView({
     () => new Map<string, number>(lessons.map((l, i) => [l.id, i])),
     [lessons]
   );
+
   const stampedInVolume = lessons.filter(
     (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
   ).length;
+  const volumePercent =
+    lessons.length > 0 ? Math.round((stampedInVolume / lessons.length) * 100) : 0;
 
   const activeUnitGroups = units
     .map((unit) => ({
@@ -188,10 +178,6 @@ export function RoadmapView({
       unitLessons: lessons.filter((l) => l.unitId === unit.id),
     }))
     .filter((g) => g.unitLessons.length > 0);
-
-  const plannedUnits = units.filter(
-    (unit) => !lessons.some((l) => l.unitId === unit.id)
-  );
 
   const levelUnlocked = isLevelUnlockedForViewer(selectedLevel, progress, { adminUnlockAll });
   const placement =
@@ -224,11 +210,89 @@ export function RoadmapView({
     }
   }
 
-  function renderCompactLessonItem(lesson: LessonOutline) {
+  function renderSteppingTile(lesson: LessonOutline) {
     const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
     const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
-    const globalIdx = indexById.get(lesson.id) ?? lesson.order - 1;
-    const chapterChar = formatJapaneseNumeral(globalIdx + 1);
+    const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
+    const skill = SKILL_TILE_META[lesson.kind];
+    const isCurrentNext =
+      unlocked &&
+      stars === 0 &&
+      lessons.find(
+        (cand) =>
+          (progress.lessonStars[cand.id]?.stars ?? 0) === 0 &&
+          isLessonUnlocked(cand, lessons, progress, { adminUnlockAll })
+      )?.id === lesson.id;
+
+    return (
+      <article
+        key={lesson.id}
+        className={`adventure-lesson-tile ${isCurrentNext ? 'is-current' : ''} ${!unlocked ? 'is-locked' : ''}`}
+      >
+        <div className="adventure-tile-top">
+          <div className="adventure-tile-badge-row">
+            <span className={`skill-glyph-badge ${skill.toneClass}`}>
+              {unlocked ? skill.glyph : <IconLock size={13} />}
+            </span>
+            <div>
+              <span className="kicker">
+                BÀI {String(globalIdx).padStart(2, '0')} · {skill.label.toUpperCase()}
+              </span>
+              <h4 className="adventure-tile-title">{lesson.title}</h4>
+            </div>
+          </div>
+
+          <div className="adventure-tile-seal">
+            {stars >= 1 ? (
+              <HankoSeal stars={stars} />
+            ) : isCurrentNext ? (
+              <span className="tile-pill-active">Đang mở</span>
+            ) : unlocked ? (
+              <span className="tile-pill-open">Sẵn sàng</span>
+            ) : (
+              <span className="tile-pill-locked">Khóa</span>
+            )}
+          </div>
+        </div>
+
+        <p className="adventure-tile-summary">{lesson.summary}</p>
+
+        <div className="adventure-tile-footer">
+          <span className="mono-folio text-xs text-muted">
+            +{lesson.xpReward} XP
+            {lesson.cardCount > 0 ? ` · ${lesson.cardCount} thẻ` : ''}
+          </span>
+
+          {unlocked ? (
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="link-action text-xs"
+                onClick={() => onOpenLesson(lesson, 'quiz', 1)}
+              >
+                Khảo thí ấn
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onOpenLesson(lesson, 'learn')}
+              >
+                Vào học →
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs text-muted">Hoàn tất bài trước để mở</span>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  function renderCompactLessonRow(lesson: LessonOutline) {
+    const unlocked = isLessonUnlocked(lesson, lessons, progress, { adminUnlockAll });
+    const stars = progress.lessonStars[lesson.id]?.stars ?? 0;
+    const globalIdx = (indexById.get(lesson.id) ?? lesson.order - 1) + 1;
+    const skill = SKILL_TILE_META[lesson.kind];
     const isExpanded = expandedLessonId === lesson.id;
 
     return (
@@ -241,16 +305,18 @@ export function RoadmapView({
             setExpandedLessonId((prev) => (prev === lesson.id ? null : lesson.id))
           }
         >
-          <span className={`toc-compact-num ${unlocked ? '' : 'locked'}`}>
-            {unlocked ? chapterChar : <IconLock size={14} />}
+          <span className={`skill-glyph-badge ${skill.toneClass}`}>
+            {unlocked ? skill.glyph : <IconLock size={13} />}
           </span>
-          <span className="rubric-tag">{RUBRIC_KANJI[lesson.kind]}</span>
+          <span className="mono-folio text-xs text-muted">
+            {String(globalIdx).padStart(2, '0')}
+          </span>
           <span className="toc-compact-title">{lesson.title}</span>
           <span className="toc-compact-meta">
             {stars >= 1 ? (
               <HankoSeal stars={stars} />
             ) : unlocked ? (
-              <span className="toc-status-pill open">Học ngay</span>
+              <span className="toc-status-pill open">Mở</span>
             ) : (
               <span className="toc-status-pill locked">Khóa</span>
             )}
@@ -277,11 +343,7 @@ export function RoadmapView({
                   className="btn btn-primary btn-sm"
                   onClick={() => onOpenLesson(lesson, 'learn')}
                 >
-                  {lesson.cardCount > 0
-                    ? `Mở sổ thẻ (${lesson.cardCount} mục)`
-                    : lesson.kind === 'listening'
-                      ? 'Mở bài luyện nghe'
-                      : 'Mở trang bài đọc'}
+                  Vào bài học →
                 </button>
                 <button
                   type="button"
@@ -293,9 +355,7 @@ export function RoadmapView({
               </div>
             ) : (
               <div className="text-muted text-xs">
-                {levelUnlocked
-                  ? 'Đạt tối thiểu ấn 可 ở bài đứng trước để mở khóa chương này.'
-                  : 'Hoàn thành quyển trước hoặc làm bài thi nhảy cóc ở khung phía trên để mở quyển này.'}
+                Đạt tối thiểu ấn 可 ở bài đứng trước hoặc thi vượt cấp ở trên để mở khóa.
               </div>
             )}
           </div>
@@ -305,398 +365,314 @@ export function RoadmapView({
   }
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・巻次目録</span>
-        <span className="book-spine-accent">{SPINE_LABELS[selectedLevel]}</span>
-      </aside>
-
-      <div className="stack-lg">
-        <div className="volume-strip" role="tablist" aria-label="Chọn quyển trình độ">
-          {LEVEL_METAS.map((lvl) => {
-            const isUnlocked = isLevelUnlockedForViewer(lvl.id, progress, { adminUnlockAll });
-            const isActive = lvl.id === selectedLevel;
-            return (
-              <button
-                key={lvl.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`volume-tab ${isActive ? 'active' : ''}`}
-                onClick={() => onSelectLevel(lvl.id)}
-              >
-                {!isUnlocked && <IconLock size={12} />}
-                <span>{VOLUME_TAB_LABELS[lvl.id]}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {isAdmin && onToggleAdminPreview && (
-          <div className="ruled-callout row-between">
-            <div className="stack-xs">
-              <span className="kicker">管理印 · CHẾ ĐỘ KIỂM DUYỆT NỘI DUNG DÀNH RIÊNG CHO ADMIN</span>
-              <span className="text-sm">
-                {adminUnlockAll
-                  ? 'Đang mở sẵn toàn bộ 6 quyển và 100 chương để bạn kiểm tra tự do (giữ nguyên điểm XP thật).'
-                  : 'Đang đóng vai học viên thường: hiển thị đúng các ổ khóa tuần tự như người học nhìn thấy.'}
-              </span>
-            </div>
+    <div className="roadmap-canvas stack-lg">
+      {/* 6 Archipelago Island Selector Pills */}
+      <div className="island-selector-strip" role="tablist" aria-label="Chọn đảo trình độ">
+        {LEVEL_METAS.map((lvl) => {
+          const isUnlocked = isLevelUnlockedForViewer(lvl.id, progress, { adminUnlockAll });
+          const isActive = lvl.id === selectedLevel;
+          return (
             <button
+              key={lvl.id}
               type="button"
-              className={`btn btn-sm ${adminUnlockAll ? 'btn-soft' : 'btn-primary'}`}
-              onClick={onToggleAdminPreview}
+              role="tab"
+              aria-selected={isActive}
+              className={`island-tab-pill ${isActive ? 'active' : ''}`}
+              onClick={() => onSelectLevel(lvl.id)}
             >
-              {adminUnlockAll ? 'Xem khóa bài như học viên' : 'Mở lại toàn bộ 100 chương'}
+              {!isUnlocked && <IconLock size={12} />}
+              <span>{ISLAND_TAB_LABELS[lvl.id]}</span>
             </button>
-          </div>
-        )}
+          );
+        })}
+      </div>
 
-        <header className="stack-sm pt-xs">
-          <div className="row-between">
-            <span className="kicker">{levelMeta.code}</span>
-            <span className="kicker">
-              CHẾ ĐỘ FURIGANA MẶC ĐỊNH: {levelMeta.defaultFurigana ? 'BẬT' : 'ẨN ĐỂ LUYỆN CHỮ HÁN'}
-            </span>
-          </div>
-          <h1 className="title-section">{levelMeta.title}</h1>
-          <p className="text-muted prose-measure">
-            {levelMeta.subtitle}
-          </p>
-        </header>
-
-        <section className="paper-sheet stack-md" aria-label="Chuẩn tham chiếu kỳ thi JLPT và dung lượng ấn bản">
-          <div className="row-between hairline-bottom">
-            <div className="stack-xs">
-              <span className="kicker">基準目標 · ĐỐI CHIẾU SỐ LƯỢNG THỰC CÓ TRÊN WEB & ĐỊNH MỨC THI JLPT</span>
-              <div className="text-sm font-semibold">{benchmark.equivalentScope}</div>
-            </div>
-            <span className="mono-folio text-xs text-muted">
-              {lessons.length} chương dẫn dắt
-              {actualStats.vocabSetCount > 0 ? ` · ${actualStats.vocabSetCount} bộ từ mở rộng` : ''}
-              {` · Đã đóng ấn: ${stampedInVolume}/${lessons.length}`}
-            </span>
-          </div>
-
-          <div className="exam-score-grid">
-            <div className="exam-score-cell">
-              <span className="kicker">
-                {selectedLevel === 'kana'
-                  ? 'MẶT CHỮ KANA & BIẾN ÂM'
-                  : selectedLevel === 'n5'
-                    ? 'CHỮ HÁN (THỰC CÓ / MỐC JLPT)'
-                    : 'CHỮ HÁN (LŨY KẾ / MỐC JLPT)'}
-              </span>
-              <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
-                {selectedLevel === 'kana'
-                  ? `Hiện có: ${actualStats.kanjiCount} âm Kana`
-                  : selectedLevel === 'n5'
-                    ? `Hiện có: ${actualStats.kanjiCount} chữ Hán`
-                    : `Lũy kế: ${cumulativeStats.kanji.toLocaleString('vi-VN')} chữ (+${actualStats.kanjiCount.toLocaleString('vi-VN')} mới)`}
-              </span>
-              <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetKanji}</span>
-            </div>
-            <div className="exam-score-cell">
-              <span className="kicker">
-                {selectedLevel === 'kana' ? 'TỪ VỰNG (THỰC CÓ / MỐC CHUẨN)' : 'TỪ VỰNG (LŨY KẾ / MỐC JLPT)'}
-              </span>
-              <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
-                {selectedLevel === 'kana'
-                  ? `Hiện có: ${actualStats.vocabCount} mục từ`
-                  : `Lũy kế: ${cumulativeStats.vocab.toLocaleString('vi-VN')} từ (+${actualStats.vocabCount.toLocaleString('vi-VN')} mới)`}
-              </span>
-              <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetVocab}</span>
-            </div>
-            <div className="exam-score-cell">
-              <span className="kicker">
-                {selectedLevel === 'kana' || selectedLevel === 'n5'
-                  ? 'NGỮ PHÁP (THỰC CÓ / MỐC JLPT)'
-                  : 'NGỮ PHÁP (LŨY KẾ / MỐC JLPT)'}
-              </span>
-              <span className={`mono-folio font-semibold ${actualStats.meetsFullBenchmark ? 'text-success' : ''}`}>
-                {selectedLevel === 'kana'
-                  ? `Hiện có: ${actualStats.grammarPatternCount} quy tắc phách`
-                  : selectedLevel === 'n5'
-                    ? `Hiện có: ${actualStats.grammarPatternCount} mẫu câu`
-                    : `Lũy kế: ${cumulativeStats.grammar.toLocaleString('vi-VN')} mẫu (+${actualStats.grammarPatternCount.toLocaleString('vi-VN')} mới)`}
-              </span>
-              <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetGrammar}</span>
-            </div>
-          </div>
-
-          <div className={`text-xs ${actualStats.meetsFullBenchmark ? 'text-success font-semibold' : 'text-muted'}`}>
-            {benchmark.rolloutNote}
-          </div>
-        </section>
-
-        <section className="blueprint-accordion" aria-label="Bản đồ phân bổ kiến thức và chiến lược học thuật của cấp độ">
-          <button
-            type="button"
-            className="blueprint-toggle-btn"
-            aria-expanded={blueprintOpen}
-            onClick={() => setBlueprintOpen((v) => !v)}
-          >
-            <div className="stack-xs">
-              <span className="kicker">学習設計図 · BẢN ĐỒ CHỦ ĐỀ TỪ VỰNG, TRỤC NGỮ PHÁP & CHIẾN LƯỢC HỌC THUẬT</span>
-              <span className="text-sm font-semibold">{guide.referenceStandard}</span>
-            </div>
-            <span className="blueprint-toggle-action">
-              {blueprintOpen ? 'Thu gọn ▴' : 'Bấm xem bản đồ ▾'}
-            </span>
-          </button>
-
-          {blueprintOpen && (
-            <div className="blueprint-body stack-lg">
+      {/* Panoramic Illustrated Island Header Card */}
+      <section className="double-bezel" aria-label={`Tổng quan ${islandMeta.islandTitle}`}>
+        <div className="double-bezel-core roadmap-hero-card">
+          <div className="roadmap-hero-banner">
+            <img
+              src={islandMeta.bannerSrc}
+              alt={islandMeta.islandTitle}
+              className="roadmap-hero-img"
+            />
+            <div className="roadmap-hero-overlay">
               <div className="stack-xs">
-                <span className="kicker">CHUẨN ĐẦU RA NĂNG LỰC (CAN-DO)</span>
-                <p className="text-sm prose-wide">{guide.canDoOutcome}</p>
+                <span className={`island-badge-floating ${islandMeta.toneClass}`}>
+                  {islandMeta.islandBadge} · ĐÃ ĐÓNG ẤN {stampedInVolume}/{lessons.length} CHƯƠNG ({volumePercent}%)
+                </span>
+                <h1 className="island-cockpit-title">
+                  {islandMeta.islandTitle} · {levelMeta.title}
+                </h1>
+                <p className="island-cockpit-sub">{islandMeta.tagline}</p>
               </div>
 
-              <div className="ruled-callout stack-xs">
-                <span className="kicker">漢字・振り仮名方針 · QUY TẮC PHÂN TẦNG CHỮ HÁN & FURIGANA (CHỐNG LỆCH CẤP)</span>
-                <p className="text-sm prose-wide">{guide.kanjiAndFuriganaPolicy}</p>
+              <div className="row-wrap">
+                {selectedLevel === 'kana' && (
+                  <button type="button" className="cta-pill-btn" onClick={onOpenKanaChart}>
+                    <span>Bảng 50 âm tương tác</span>
+                    <span className="cta-arrow-orb" aria-hidden="true">
+                      ↗
+                    </span>
+                  </button>
+                )}
+
+                {placement && (
+                  <button
+                    type="button"
+                    className={levelUnlocked ? 'cta-pill-secondary is-on-banner' : 'cta-pill-btn'}
+                    onClick={() => onStartPlacement(placement)}
+                  >
+                    <span>
+                      {placementRecord
+                        ? `Đã đỗ vượt cấp (${placementRecord.score}%) · Thi lại`
+                        : `Thi vượt cấp mở trọn đảo (+${placement.bonusXp} XP)`}
+                    </span>
+                    {!levelUnlocked && (
+                      <span className="cta-arrow-orb" aria-hidden="true">
+                        ↗
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Clean Action Bar under Island Banner: Compact Benchmark Drawer Toggle + Layout Switcher */}
+          <div className="roadmap-toolbar-strip">
+            <div className="row-wrap">
+              <span className="stat-pill tone-coral">
+                {selectedLevel === 'kana'
+                  ? `${actualStats.kanjiCount} âm Kana`
+                  : selectedLevel === 'n5'
+                    ? `${actualStats.kanjiCount} Chữ Hán`
+                    : `${cumulativeStats.kanji.toLocaleString('vi-VN')} Hán lũy kế`}
+              </span>
+              <span className="stat-pill tone-indigo">
+                {selectedLevel === 'kana'
+                  ? `${actualStats.vocabCount} từ nhập môn`
+                  : `${cumulativeStats.vocab.toLocaleString('vi-VN')} Từ lũy kế`}
+              </span>
+              <span className="stat-pill tone-emerald">
+                {selectedLevel === 'kana'
+                  ? `${actualStats.grammarPatternCount} quy tắc phách`
+                  : `${cumulativeStats.grammar.toLocaleString('vi-VN')} Ngữ pháp lũy kế`}
+              </span>
+
+              <button
+                type="button"
+                className="pill-ghost-btn text-xs"
+                aria-expanded={specsOpen}
+                onClick={() => setSpecsOpen((v) => !v)}
+              >
+                {specsOpen ? 'Ẩn chuẩn JLPT & Chiến lược ▴' : 'Chuẩn JLPT & Bản đồ học thuật ▾'}
+              </button>
+
+              {isAdmin && onToggleAdminPreview && (
+                <button
+                  type="button"
+                  className="pill-ghost-btn text-xs"
+                  onClick={onToggleAdminPreview}
+                >
+                  {adminUnlockAll ? 'Admin: Mở 100 bài' : 'Admin: Khóa như học viên'}
+                </button>
+              )}
+            </div>
+
+            <div className="row-wrap">
+              <div className="pill-switch-group" role="group" aria-label="Chế độ hiển thị chặng">
+                <button
+                  type="button"
+                  className={`pill-switch-btn ${layoutMode === 'tiles' ? 'active' : ''}`}
+                  onClick={() => setLayoutMode('tiles')}
+                >
+                  Ô bước chân
+                </button>
+                <button
+                  type="button"
+                  className={`pill-switch-btn ${layoutMode === 'list' ? 'active' : ''}`}
+                  onClick={() => setLayoutMode('list')}
+                >
+                  Danh sách gọn
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="link-action text-xs"
+                onClick={handleToggleAllUnits}
+              >
+                {allUnitsExpanded ? 'Thu gọn chặng' : `Mở đủ ${activeUnitGroups.length} chặng`}
+              </button>
+            </div>
+          </div>
+
+          {/* Tucked JLPT Benchmark & Curriculum Strategy Drawer (Only shown when requested!) */}
+          {specsOpen && (
+            <div className="roadmap-specs-drawer stack-md">
+              <div className="exam-score-grid">
+                <div className="exam-score-cell">
+                  <span className="kicker">ĐỐI CHIẾU CHỮ HÁN / KANA</span>
+                  <span className="mono-folio font-semibold text-success">
+                    {selectedLevel === 'kana'
+                      ? `${actualStats.kanjiCount} âm Kana`
+                      : `${cumulativeStats.kanji.toLocaleString('vi-VN')} chữ (+${actualStats.kanjiCount} mới)`}
+                  </span>
+                  <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetKanji}</span>
+                </div>
+                <div className="exam-score-cell">
+                  <span className="kicker">ĐỐI CHIẾU TỪ VỰNG</span>
+                  <span className="mono-folio font-semibold text-success">
+                    {selectedLevel === 'kana'
+                      ? `${actualStats.vocabCount} mục từ`
+                      : `${cumulativeStats.vocab.toLocaleString('vi-VN')} từ (+${actualStats.vocabCount} mới)`}
+                  </span>
+                  <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetVocab}</span>
+                </div>
+                <div className="exam-score-cell">
+                  <span className="kicker">ĐỐI CHIẾU NGỮ PHÁP</span>
+                  <span className="mono-folio font-semibold text-success">
+                    {selectedLevel === 'kana'
+                      ? `${actualStats.grammarPatternCount} quy tắc`
+                      : `${cumulativeStats.grammar.toLocaleString('vi-VN')} mẫu (+${actualStats.grammarPatternCount} mới)`}
+                  </span>
+                  <span className="text-xs text-muted">Chuẩn JLPT: {benchmark.targetGrammar}</span>
+                </div>
               </div>
 
               <div className="split-2">
-                <div className="stack-sm">
-                  <span className="kicker">
-                    語彙分野 · CÁC NHÓM CHỦ ĐỀ TỪ VỰNG PHÂN BỔ TRONG QUYỂN ({guide.vocabTopicClusters.length} NHÓM)
-                  </span>
-                  <ul className="bullet-list stack-sm text-sm">
-                    {guide.vocabTopicClusters.map((topic) => (
-                      <li key={topic}>{topic}</li>
-                    ))}
-                  </ul>
+                <div className="stack-xs">
+                  <span className="kicker">CHUẨN ĐẦU RA ({guide.referenceStandard})</span>
+                  <p className="text-xs text-muted">{guide.canDoOutcome}</p>
                 </div>
-
-                <div className="stack-sm">
-                  <span className="kicker">
-                    文法体系 · CÁC TRỤC NGỮ PHÁP CỐT LÕI CỦA QUYỂN ({guide.grammarPillars.length} TRỤC)
-                  </span>
-                  <ul className="bullet-list stack-sm text-sm">
-                    {guide.grammarPillars.map((pillar) => (
-                      <li key={pillar}>{pillar}</li>
-                    ))}
-                  </ul>
+                <div className="stack-xs">
+                  <span className="kicker">QUY TẮC FURIGANA & CHỮ HÁN</span>
+                  <p className="text-xs text-muted">{guide.kanjiAndFuriganaPolicy}</p>
                 </div>
-              </div>
-
-              <div className="stack-sm hairline-top">
-                <span className="kicker">熟達者の学習法 · PHƯƠNG PHÁP HỌC TUẦN TỰ CỦA HỌC VIÊN ĐẠT ĐIỂM CAO</span>
-                <ul className="bullet-list stack-sm text-sm">
-                  {guide.topScorerStrategy.map((tip) => (
-                    <li key={tip}>{tip}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="ruled-callout stack-xs">
-                <span className="kicker">稽古への接続 · BƯỚC LUYỆN TẬP TIẾP THEO SAU KHI NẮM VỮNG LỘ TRÌNH</span>
-                <p className="text-sm prose-wide">{guide.postRoadmapPractice}</p>
               </div>
             </div>
           )}
-        </section>
+        </div>
+      </section>
 
-        {selectedLevel === 'kana' && (
-          <div className="ruled-callout row-between">
-            <div className="stack-sm prose-narrow">
-              <div className="title-item">
-                五十音図 · Bảng tra cứu & phát âm toàn bộ Hiragana / Katakana
-              </div>
-              <div className="text-muted text-sm">
-                Tra cứu đủ 46 âm cơ bản, 25 âm đục / bán đục, 24 âm ghép nhỏ, 19 âm Katakana ngoại lai và 12 cặp chữ Hiragana / Katakana dễ nhầm lẫn kèm khảo bài nghe đoán chữ.
-              </div>
-            </div>
-            <button type="button" className="btn btn-primary" onClick={onOpenKanaChart}>
-              Mở Bảng 50 âm tương tác
-            </button>
-          </div>
-        )}
+      {/* Adventure Region Units (Chặng 1 .. 6) */}
+      <section className="unit-accordion-stack" aria-label={`Các chặng trên ${islandMeta.islandTitle}`}>
+        {activeUnitGroups.map(({ unit, unitLessons }) => {
+          const unitStamped = unitLessons.filter(
+            (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+          ).length;
+          const unitPercent =
+            unitLessons.length > 0 ? Math.round((unitStamped / unitLessons.length) * 100) : 0;
+          const isUnitComplete = unitStamped === unitLessons.length;
+          const isCurrentFocus = unit.id === currentFocusUnitId && !isUnitComplete;
+          const isUnitOpen = Boolean(openUnitIds[unit.id]);
+          const setsForUnit = levelVocabSets.filter((s) => s.unitId === unit.id);
+          const setsExpanded = Boolean(openUnitSetsId[unit.id]);
+          const stateClass = isUnitComplete
+            ? 'unit-done'
+            : isCurrentFocus
+              ? 'unit-current'
+              : 'unit-pending';
 
-        {placement && (
-          <div className="ruled-callout row-between">
-            <div className="stack-sm prose-narrow">
-              <div className="title-item">
-                {levelUnlocked
-                  ? placementRecord
-                    ? `Đã vượt qua kỳ khảo thí nhảy cóc (${placementRecord.score}%)`
-                    : selectedLevel === 'n5'
-                      ? 'Quyển 一 mở sẵn chương đầu để học tuần tự · Hoặc thi nhảy cóc mở trọn 20 chương'
-                      : 'Quyển này đã được mở khóa'
-                  : 'Quyển này đang khóa · Dành cho người đã có nền tảng trình độ trước'}
-              </div>
-              <div className="text-muted text-sm">
-                {selectedLevel === 'n5'
-                  ? `${placement.title}: Nếu đã có nền sơ cấp N5, đạt từ ${placement.passThresholdPercent}% sẽ mở khóa ngay toàn bộ 20 chương của quyển này (kèm mở chương đầu Quyển 二 · N4) và nhận +${placement.bonusXp} XP.`
-                  : `${placement.title}: Đạt từ ${placement.passThresholdPercent}% để mở ngay toàn bộ bài học trong quyển và nhận +${placement.bonusXp} XP.`}
-              </div>
-            </div>
-            <button
-              type="button"
-              className={`btn ${levelUnlocked ? '' : 'btn-primary'}`}
-              onClick={() => onStartPlacement(placement)}
+          return (
+            <section
+              key={unit.id}
+              className={`double-bezel unit-region-shell ${stateClass}`}
             >
-              {placementRecord ? 'Khảo thí nhảy cóc lại' : 'Làm bài thi nhảy cóc'}
-            </button>
-          </div>
-        )}
-
-        <section className="stack-sm" aria-label={`Danh mục chặng học ${levelMeta.code}`}>
-          <div className="row-between">
-            <span className="kicker">
-              目次 · MỤC LỤC {activeUnitGroups.length} CHẶNG (BẤM CHẶNG ĐỂ XỔ MỤC · BẤM TÊN BÀI ĐỂ XEM CHI TIẾT)
-            </span>
-            <button
-              type="button"
-              className="link-action text-xs"
-              onClick={handleToggleAllUnits}
-            >
-              {allUnitsExpanded ? 'Thu gọn về chặng đang học' : `Mở tất cả ${activeUnitGroups.length} chặng`}
-            </button>
-          </div>
-
-          <div className="unit-accordion-stack">
-            {activeUnitGroups.map(({ unit, unitLessons }) => {
-              const unitStamped = unitLessons.filter(
-                (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
-              ).length;
-              const isUnitComplete = unitStamped === unitLessons.length;
-              const isCurrentFocus = unit.id === currentFocusUnitId && !isUnitComplete;
-              const isUnitOpen = Boolean(openUnitIds[unit.id]);
-              const stateClass = isUnitComplete
-                ? 'unit-done'
-                : isCurrentFocus
-                  ? 'unit-current'
-                  : 'unit-pending';
-
-              return (
-                <section key={unit.id} className={`unit-accordion ${stateClass} ${isUnitOpen ? 'open' : ''}`}>
-                  <button
-                    type="button"
-                    className="unit-accordion-btn"
-                    aria-expanded={isUnitOpen}
-                    onClick={() => handleToggleUnit(unit.id)}
-                  >
-                    <div className="unit-accordion-heading">
-                      <span className="sino-tag">
-                        CHẶNG {unit.unitNumber} · 第{formatJapaneseNumeral(unit.unitNumber)}章
-                      </span>
-                      <span className="unit-accordion-title">{unit.title}</span>
-                    </div>
-
-                    <div className="unit-accordion-right">
-                      <span className={`unit-progress-badge ${stateClass}`}>
-                        {isUnitComplete
-                          ? `${unitStamped}/${unitLessons.length} đã đóng ấn`
-                          : isCurrentFocus
-                            ? `Đang học · ${unitStamped}/${unitLessons.length} bài`
-                            : `${unitStamped}/${unitLessons.length} bài`}
-                      </span>
-                      <span className="unit-toggle-label">
-                        {isUnitOpen ? 'Thu gọn ▴' : 'Mở mục ▾'}
-                      </span>
-                    </div>
-                  </button>
-
-                  {isUnitOpen && (
-                    <div className="unit-accordion-panel">
-                      <div className="unit-scope-strip text-muted text-xs">
-                        {unit.scopeSummary}
-                      </div>
-                      <div className="toc-compact-list">
-                        {unitLessons.map((lesson) => renderCompactLessonItem(lesson))}
-                      </div>
-                      {(() => {
-                        const setsForUnit = levelVocabSets.filter((s) => s.unitId === unit.id);
-                        if (setsForUnit.length === 0) return null;
-                        const totalWordsInUnitSets = setsForUnit.reduce(
-                          (sum, s) => sum + s.cards.length,
-                          0
-                        );
-                        return (
-                          <div className="unit-sets-drawer stack-sm">
-                            <div className="row-between">
-                              <span className="kicker">
-                                語彙・漢字集 · SỔ TỪ VỰNG & CHỮ HÁN ĐẦY ĐỦ CỦA CHẶNG {unit.unitNumber} ({setsForUnit.length} BỘ · {totalWordsInUnitSets} TỪ)
-                              </span>
-                              <span className="text-xs text-muted">
-                                Luyện theo từng bộ nhỏ ~25 - 35 từ · Liên thông Sổ ôn SRS
-                              </span>
-                            </div>
-                            <div className="unit-sets-grid">
-                              {setsForUnit.map((vset) => {
-                                const savedCount = vset.cards.filter((c) =>
-                                  Boolean(progress.srsDeck[c.id])
-                                ).length;
-                                return (
-                                  <button
-                                    key={vset.id}
-                                    type="button"
-                                    className="unit-set-card"
-                                    onClick={() => onOpenVocabSet?.(vset.id)}
-                                  >
-                                    <div className="stack-xs">
-                                      <span className="kicker">{vset.titleJp}</span>
-                                      <strong className="text-sm">{vset.titleVi}</strong>
-                                    </div>
-                                    <div className="row-between pt-xs">
-                                      <span className="mono-folio text-xs text-muted">
-                                        SRS: {savedCount}/{vset.cards.length}
-                                      </span>
-                                      <span className="blueprint-toggle-action">Mở bộ từ →</span>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
-        </section>
-
-        {plannedUnits.length > 0 && (
-          <section className="paper-sheet stack-md" aria-label="Đề cương các chặng cuốn chiếu tiếp theo">
-            <div className="stack-sm hairline-bottom">
-              <span className="kicker">次期編纂目録 · ĐỀ CƯƠNG CÁC CHẶNG TIẾP THEO (BIÊN SOẠN CUỐN CHIẾU)</span>
-              <h2 className="title-item">
-                Các chặng mở rộng thuộc lộ trình hoàn chỉnh {levelMeta.code}
-              </h2>
-              <p className="text-muted prose-wide text-xs">
-                Sau khi hoàn chỉnh trọn bộ Quyển 零 (Kana) và Quyển 一 (JLPT N5), các chặng dưới đây sẽ lần lượt được biên soạn chi tiết theo đúng thứ tự cuốn chiếu.
-              </p>
-            </div>
-
-            <div className="stack-md">
-              {plannedUnits.map((unit) => (
-                <div key={unit.id} className="ruled-callout stack-sm">
-                  <div className="row-between">
-                    <span className="kicker">
-                      CHẶNG {unit.unitNumber} (DỰ KIẾN) · 第{formatJapaneseNumeral(unit.unitNumber)}章
+              <div className="double-bezel-core unit-region-core">
+                <button
+                  type="button"
+                  className="unit-accordion-btn"
+                  aria-expanded={isUnitOpen}
+                  onClick={() => handleToggleUnit(unit.id)}
+                >
+                  <div className="unit-accordion-heading">
+                    <span className={`stat-pill ${isUnitComplete ? 'tone-emerald' : isCurrentFocus ? 'tone-coral' : 'tone-indigo'}`}>
+                      CHẶNG {unit.unitNumber}
                     </span>
-                    <span className="rubric-tag">Đang biên soạn cuốn chiếu</span>
+                    <span className="unit-accordion-title">{unit.title}</span>
                   </div>
-                  <div className="title-item">{unit.title}</div>
-                  <p className="text-muted prose-wide text-sm">{unit.scopeSummary}</p>
-                  {unit.plannedTopics && unit.plannedTopics.length > 0 && (
-                    <ul className="bullet-list text-muted text-xs">
-                      {unit.plannedTopics.map((topic) => (
-                        <li key={topic}>{topic}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
+
+                  <div className="unit-accordion-right">
+                    <span className="mono-folio text-xs font-semibold">
+                      {unitStamped}/{unitLessons.length} bài ({unitPercent}%)
+                    </span>
+                    <span className="unit-toggle-label">{isUnitOpen ? '▴' : '▾'}</span>
+                  </div>
+                </button>
+
+                {isUnitOpen && (
+                  <div className="unit-accordion-panel stack-md">
+                    {layoutMode === 'tiles' ? (
+                      <div className="adventure-tiles-grid">
+                        {unitLessons.map((lesson) => renderSteppingTile(lesson))}
+                      </div>
+                    ) : (
+                      <div className="toc-compact-list">
+                        {unitLessons.map((lesson) => renderCompactLessonRow(lesson))}
+                      </div>
+                    )}
+
+                    {setsForUnit.length > 0 && (
+                      <div className="unit-sets-compact-box stack-sm">
+                        <div className="row-between">
+                          <span className="text-xs font-semibold">
+                            Kho từ mở rộng Chặng {unit.unitNumber}: {setsForUnit.length} bộ từ (
+                            {setsForUnit.reduce((acc, s) => acc + s.cards.length, 0)} mục từ)
+                          </span>
+                          <button
+                            type="button"
+                            className="pill-ghost-btn text-xs"
+                            onClick={() =>
+                              setOpenUnitSetsId((prev) => ({
+                                ...prev,
+                                [unit.id]: !prev[unit.id],
+                              }))
+                            }
+                          >
+                            {setsExpanded
+                              ? 'Thu gọn bộ từ ▴'
+                              : `Xem ${setsForUnit.length} bộ từ mở rộng ▾`}
+                          </button>
+                        </div>
+
+                        {setsExpanded && (
+                          <div className="unit-sets-grid">
+                            {setsForUnit.map((vset) => {
+                              const savedCount = vset.cards.filter((c) =>
+                                Boolean(progress.srsDeck[c.id])
+                              ).length;
+                              return (
+                                <button
+                                  key={vset.id}
+                                  type="button"
+                                  className="unit-set-card"
+                                  onClick={() => onOpenVocabSet?.(vset.id)}
+                                >
+                                  <strong className="text-sm">{vset.titleVi}</strong>
+                                  <div className="row-between pt-xs">
+                                    <span className="mono-folio text-xs text-muted">
+                                      Đã kẹp SRS: {savedCount}/{vset.cards.length}
+                                    </span>
+                                    <span className="text-xs text-accent-highlight font-semibold">
+                                      Luyện bộ từ →
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </section>
     </div>
   );
 }

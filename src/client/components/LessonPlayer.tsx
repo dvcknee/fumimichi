@@ -25,7 +25,8 @@ import { PitchDiagram } from './PitchDiagram';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { RubyText, type GlossaryTerm } from './RubyText';
 
-type FuriganaMode = 'on' | 'adaptive' | 'off';
+type FuriganaMode = 'on' | 'hover' | 'adaptive' | 'off';
+type ReaderFontScale = 'sm' | 'md' | 'lg';
 type CardStudyPhase = 'study' | 'recall';
 
 interface QuizHistoryItem {
@@ -65,6 +66,7 @@ const SEAL_GRADE_SUMMARY: Record<0 | 1 | 2 | 3, string> = {
 
 const FURIGANA_LABELS: Record<FuriganaMode, string> = {
   on: 'Furigana: Bật',
+  hover: 'Furigana: Chạm mới hiện',
   adaptive: 'Furigana: Ẩn chữ thuộc',
   off: 'Furigana: Ẩn',
 };
@@ -74,10 +76,8 @@ export function LessonPlayer({
   placementTest,
   initialMode,
   initialTier,
-  zenMode,
   progress,
   onModeChange,
-  onToggleZen,
   onExit,
   onBookmarkCard,
   onAddCustomCards,
@@ -91,8 +91,19 @@ export function LessonPlayer({
 
   const [mode, setMode] = useState<'learn' | 'quiz'>(placementTest ? 'quiz' : initialMode);
   const [furiganaMode, setFuriganaMode] = useState<FuriganaMode>(
-    levelMeta.defaultFurigana ? 'on' : 'off'
+    levelMeta.defaultFurigana ? 'on' : 'hover'
   );
+  const [fontScale, setFontScale] = useState<ReaderFontScale>(() => {
+    try {
+      const saved = window.localStorage.getItem('fumimichi_reader_scale_v1');
+      if (saved === 'sm' || saved === 'md' || saved === 'lg') return saved;
+    } catch {
+      // Ignore storage error
+    }
+    return 'md';
+  });
+  const [blurVi, setBlurVi] = useState<boolean>(false);
+  const [revealedViKeys, setRevealedViKeys] = useState<Record<string, boolean>>({});
   const [notebookOpen, setNotebookOpen] = useState<boolean>(false);
   const [dictQuery, setDictQuery] = useState<string>('');
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
@@ -205,11 +216,33 @@ export function LessonPlayer({
   }
 
   function cycleFuriganaMode() {
-    setFuriganaMode((prev) => (prev === 'on' ? 'adaptive' : prev === 'adaptive' ? 'off' : 'on'));
+    setFuriganaMode((prev) =>
+      prev === 'on'
+        ? 'hover'
+        : prev === 'hover'
+          ? 'adaptive'
+          : prev === 'adaptive'
+            ? 'off'
+            : 'on'
+    );
+  }
+
+  function changeFontScale(next: ReaderFontScale) {
+    setFontScale(next);
+    try {
+      window.localStorage.setItem('fumimichi_reader_scale_v1', next);
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  function toggleRevealViKey(key: string) {
+    setRevealedViKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
   useEffect(() => {
-    setFuriganaMode(levelMeta.defaultFurigana ? 'on' : 'off');
+    setFuriganaMode(levelMeta.defaultFurigana ? 'on' : 'hover');
+    setRevealedViKeys({});
     setMode(placementTest ? 'quiz' : initialMode);
     setQuizTier(initialTier);
     stopJapaneseSpeech();
@@ -468,62 +501,89 @@ export function LessonPlayer({
     : selectedOption === shuffledMcView.correctShuffledIndex;
 
   return (
-    <div className="book-spread" data-furigana={furiganaMode}>
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・精読学習頁</span>
-        <span className="book-spine-accent">{placementTest ? '昇級試験' : levelMeta.code}</span>
-      </aside>
+    <div
+      className="lesson-theatre-canvas stack-lg"
+      data-furigana={furiganaMode}
+      data-font-scale={fontScale}
+    >
+      <header className="theatre-top-pill" aria-label="Thanh điều khiển phòng học">
+        <div className="row-wrap">
+          <button type="button" className="pill-ghost-btn text-xs" onClick={onExit}>
+            ← Về Bản đồ Đảo
+          </button>
+          {lesson && (
+            <div className="pill-switch-group">
+              <button
+                type="button"
+                className={`pill-switch-btn ${mode === 'learn' ? 'active' : ''}`}
+                onClick={switchToLearn}
+              >
+                Bài học
+              </button>
+              <button
+                type="button"
+                className={`pill-switch-btn ${mode === 'quiz' ? 'active' : ''}`}
+                onClick={() => startQuizDirectly(1)}
+              >
+                Khảo thí đóng ấn
+              </button>
+            </div>
+          )}
+        </div>
 
-      <div className="stack-lg">
-        <header className="lesson-toolbar" aria-label="Thanh điều khiển trang sách">
-          <div className="row-wrap">
-            <button type="button" className="link-action mr-xs" onClick={onExit}>
-              ← Mục lục quyển
+        <div className="row-wrap">
+          <button
+            type="button"
+            className={`pill-ghost-btn text-xs ${furiganaMode !== 'off' ? 'is-active' : ''}`}
+            onClick={cycleFuriganaMode}
+          >
+            {FURIGANA_LABELS[furiganaMode]}
+          </button>
+
+          <button
+            type="button"
+            className={`pill-ghost-btn text-xs ${blurVi ? 'is-active' : ''}`}
+            onClick={() => {
+              setBlurVi((v) => !v);
+              setRevealedViKeys({});
+            }}
+          >
+            Nghĩa Việt: {blurVi ? 'Làm mờ' : 'Hiện'}
+          </button>
+
+          <div className="pill-switch-group" role="group" aria-label="Chỉnh cỡ chữ Nhật">
+            <button
+              type="button"
+              className={`pill-switch-btn ${fontScale === 'sm' ? 'active' : ''}`}
+              onClick={() => changeFontScale('sm')}
+            >
+              A-
             </button>
-            {lesson && (
-              <div className="row-wrap">
-                <button
-                  type="button"
-                  className={`btn btn-sm ${mode === 'learn' ? 'btn-soft' : ''}`}
-                  onClick={switchToLearn}
-                >
-                  Trang học
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${mode === 'quiz' ? 'btn-soft' : ''}`}
-                  onClick={() => startQuizDirectly(1)}
-                >
-                  Khảo thí đóng ấn
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              className={`pill-switch-btn ${fontScale === 'md' ? 'active' : ''}`}
+              onClick={() => changeFontScale('md')}
+            >
+              A
+            </button>
+            <button
+              type="button"
+              className={`pill-switch-btn ${fontScale === 'lg' ? 'active' : ''}`}
+              onClick={() => changeFontScale('lg')}
+            >
+              A+
+            </button>
           </div>
 
-          <div className="row-wrap">
-            <button
-              type="button"
-              className={`btn btn-sm ${furiganaMode !== 'off' ? 'btn-soft' : ''}`}
-              onClick={cycleFuriganaMode}
-            >
-              {FURIGANA_LABELS[furiganaMode]}
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${zenMode ? 'btn-soft' : ''}`}
-              onClick={onToggleZen}
-            >
-              Zen: {zenMode ? 'Đang bật' : 'Tắt'}
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${notebookOpen ? 'btn-primary' : ''}`}
-              onClick={() => setNotebookOpen((v) => !v)}
-            >
-              <IconBook size={13} /> Ghi chú lề
-            </button>
-          </div>
-        </header>
+          <button
+            type="button"
+            className={`pill-ghost-btn text-xs ${notebookOpen ? 'is-active' : ''}`}
+            onClick={() => setNotebookOpen((v) => !v)}
+          >
+            <IconBook size={13} /> <span>Sổ tra & Ghi chú</span>
+          </button>
+        </div>
+      </header>
 
         {voiceMissing && (
           <div className="voice-notice">
@@ -806,9 +866,13 @@ export function LessonPlayer({
                       <IconVolume size={13} /> Câu mẫu
                     </button>
                   </div>
-                  <div className="text-muted text-sm">
+                  <button
+                    type="button"
+                    className={`vi-meaning-toggle ${blurVi && !revealedViKeys[currentCard.id] ? 'is-blurred-vi' : ''}`}
+                    onClick={() => blurVi && toggleRevealViKey(currentCard.id)}
+                  >
                     {currentCard.exampleVi}
-                  </div>
+                  </button>
                 </div>
 
                 <div className="row-between pt-xs">
@@ -916,60 +980,87 @@ export function LessonPlayer({
             </header>
 
             <section className="stack-md">
-              <h2 className="title-item">一、 Quy tắc kết hợp</h2>
-              <div className="toc-list">
-                {lesson.grammar.structure.map((rule) => (
-                  <div key={rule} className="jp-sans ruled-list-row font-semibold">
-                    {rule}
-                  </div>
-                ))}
+              <h2 className="title-item">Khối công thức kết hợp</h2>
+              <div className="formula-blocks-stack">
+                {lesson.grammar.structure.map((rule) => {
+                  const parts = rule.split(/\s*\+\s*/);
+                  return (
+                    <div key={rule} className="formula-blocks-bar">
+                      {parts.map((part, pIdx) => (
+                        <span key={`${rule}-${pIdx}`} className="formula-part-wrap">
+                          {pIdx > 0 && <span className="formula-op">+</span>}
+                          <span
+                            className={`formula-chip ${
+                              pIdx === parts.length - 1 ? 'tone-coral' : 'tone-indigo'
+                            }`}
+                          >
+                            {part}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
             <section className="stack-md">
-              <h2 className="title-item">二、 Phân tích câu văn mẫu</h2>
+              <h2 className="title-item">Câu văn mẫu theo ngữ cảnh</h2>
               <div className="stack-lg">
-                {lesson.grammar.examples.map((ex) => (
-                  <div key={ex.plainJp} className="ruled-callout stack-sm">
-                    <div className="row-between">
-                      <div className="jp-serif jp-ruby example-ruby-line">
-                        <RubyText markup={ex.rubyHtml} knownBases={knownBases} />
+                {lesson.grammar.examples.map((ex, exIdx) => {
+                  const exKey = `ex-${exIdx}`;
+                  return (
+                    <div key={ex.plainJp} className="ruled-callout stack-sm">
+                      <div className="row-between">
+                        <div className="jp-serif jp-ruby example-ruby-line">
+                          <RubyText markup={ex.rubyHtml} knownBases={knownBases} />
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => playAudio(ex.plainJp)}
+                        >
+                          <IconVolume size={13} /> Nghe
+                        </button>
                       </div>
                       <button
                         type="button"
-                        className="btn btn-sm"
-                        onClick={() => playAudio(ex.plainJp)}
+                        className={`vi-meaning-toggle font-semibold ${
+                          blurVi && !revealedViKeys[exKey] ? 'is-blurred-vi' : ''
+                        }`}
+                        onClick={() => blurVi && toggleRevealViKey(exKey)}
                       >
-                        <IconVolume size={13} /> Nghe
+                        {ex.vi}
                       </button>
+                      <div className="text-muted text-sm">
+                        Chú giải: {ex.analysis}
+                      </div>
                     </div>
-                    <div className="font-semibold">{ex.vi}</div>
-                    <div className="text-muted text-sm">
-                      Chú giải: {ex.analysis}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 
             {lesson.grammar.patternCatalog && lesson.grammar.patternCatalog.length > 0 && (
               <section className="stack-md">
                 <h2 className="title-item">
-                  三、 文法項目一覧 · Danh mục đầy đủ {lesson.grammar.patternCatalog.length} mẫu câu chuẩn JLPT trong chương
+                  Danh mục {lesson.grammar.patternCatalog.length} mẫu câu chuẩn JLPT trong chương
                 </h2>
-                <div className="toc-list">
+                <div className="grammar-catalog-grid">
                   {lesson.grammar.patternCatalog.map((pat, pIdx) => {
                     const patCardId = `grammar-${lesson.level}-${pat.id}`;
                     const patSaved = Boolean(progress.srsDeck[patCardId]);
+                    const patKey = `pat-${pat.id}`;
                     return (
-                      <div key={pat.id} className="ruled-list-row stack-xs">
+                      <div key={pat.id} className="grammar-pattern-card stack-xs">
                         <div className="row-between">
-                          <div className="row-wrap">
-                            <span className="mono-folio kicker">
+                          <div className="formula-blocks-bar">
+                            <span className="mono-folio text-xs text-muted">
                               {String(pIdx + 1).padStart(2, '0')}
                             </span>
-                            <strong className="jp-sans">{pat.patternJp}</strong>
-                            <span className="sino-tag">{pat.connection}</span>
+                            <span className="formula-chip tone-indigo">{pat.connection}</span>
+                            <span className="formula-op">→</span>
+                            <span className="formula-chip tone-coral">{pat.patternJp}</span>
                           </div>
                           <div className="row-wrap">
                             <button
@@ -991,15 +1082,23 @@ export function LessonPlayer({
                                 })
                               }
                             >
-                              {patSaved ? 'Đã kẹp SRS' : '+ Kẹp mẫu'}
+                              {patSaved ? 'Đã kẹp SRS' : '+ Kẹp SRS'}
                             </button>
                           </div>
                         </div>
                         <div className="font-semibold text-sm">{pat.meaningVi}</div>
-                        <div className="jp-serif jp-ruby text-sm">
+                        <div className="jp-serif jp-ruby example-ruby-line">
                           <RubyText markup={pat.exampleRubyHtml} knownBases={knownBases} />
                         </div>
-                        <div className="text-xs text-muted">{pat.exampleVi}</div>
+                        <button
+                          type="button"
+                          className={`vi-meaning-toggle text-xs ${
+                            blurVi && !revealedViKeys[patKey] ? 'is-blurred-vi' : ''
+                          }`}
+                          onClick={() => blurVi && toggleRevealViKey(patKey)}
+                        >
+                          {pat.exampleVi}
+                        </button>
                       </div>
                     );
                   })}
@@ -1298,51 +1397,67 @@ export function LessonPlayer({
               </aside>
             )}
 
-            <section className="toc-list" aria-label="Danh sách lượt thoại">
+            <section className="dialogue-chat-stream" aria-label="Hội thoại đối đáp hai nhân vật">
               {lesson.listening.lines.map((line, idx) => {
                 const isSpeaking = playingTurnIdx === idx;
+                const isRoleB = line.role === 'B';
+                const lineKey = `listen-${idx}`;
                 return (
                   <div
                     key={`${lesson.id}-line-${idx}`}
-                    className={`dialogue-row ${isSpeaking ? 'speaking' : ''}`}
+                    className={`chat-bubble-row ${isRoleB ? 'is-right' : 'is-left'} ${
+                      isSpeaking ? 'is-speaking' : ''
+                    }`}
                   >
-                    <div className="dialogue-speaker-col">
-                      <span className={`speaker-badge ${line.role === 'B' ? 'role-b' : ''}`}>
-                        {line.speaker}
-                      </span>
-                      <button
-                        type="button"
-                        className="link-action text-xs"
-                        onClick={() => playSingleTurn(idx)}
-                      >
-                        Nghe câu {idx + 1}
-                      </button>
-                    </div>
+                    <span className={`chat-avatar-pill ${isRoleB ? 'tone-coral' : 'tone-indigo'}`}>
+                      {line.speaker.split(/\s*\(/)[0]}
+                    </span>
 
-                    {transcriptVisible ? (
-                      <div className="stack-sm">
-                        <div className="jp-serif jp-ruby example-ruby-line">
-                          <RubyText
-                            markup={line.rubyHtml}
-                            knownBases={knownBases}
-                            glossary={lesson.listening?.keyTerms}
-                            activeTerm={activeGloss?.term ?? null}
-                            onSelectTerm={(kt) =>
-                              setActiveGloss((prev) => (prev?.term === kt.term ? null : kt))
-                            }
-                          />
+                    <div className={`chat-bubble-box ${isRoleB ? 'role-b' : 'role-a'}`}>
+                      <div className="row-between">
+                        <span className="kicker">{line.speaker}</span>
+                        <button
+                          type="button"
+                          className="link-action text-xs"
+                          onClick={() => playSingleTurn(idx)}
+                        >
+                          <IconVolume size={12} /> Nghe câu {idx + 1}
+                        </button>
+                      </div>
+
+                      {transcriptVisible ? (
+                        <div className="stack-xs">
+                          <div className="jp-serif jp-ruby example-ruby-line">
+                            <RubyText
+                              markup={line.rubyHtml}
+                              knownBases={knownBases}
+                              glossary={lesson.listening?.keyTerms}
+                              activeTerm={activeGloss?.term ?? null}
+                              onSelectTerm={(kt) =>
+                                setActiveGloss((prev) => (prev?.term === kt.term ? null : kt))
+                              }
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className={`vi-meaning-toggle text-sm ${
+                              blurVi && !revealedViKeys[lineKey] ? 'is-blurred-vi' : ''
+                            }`}
+                            onClick={() => blurVi && toggleRevealViKey(lineKey)}
+                          >
+                            {line.vi}
+                          </button>
                         </div>
-                        <div className="text-muted text-sm">{line.vi}</div>
-                      </div>
-                    ) : (
-                      <div className="dialogue-blind-mask">
-                        <span className="mono-folio text-xs text-muted">
-                          {isSpeaking
-                            ? 'Đang phát âm thanh lượt thoại này...'
-                            : 'Kịch bản đang ẩn để luyện phản xạ nghe · Bấm "Nghe câu" để nghe lại riêng lượt này.'}
-                        </span>
-                      </div>
-                    )}
+                      ) : (
+                        <div className="dialogue-blind-mask">
+                          <span className="mono-folio text-xs text-muted">
+                            {isSpeaking
+                              ? 'Đang phát âm thanh lượt thoại này...'
+                              : 'Chữ Nhật đang ẩn để luyện tai · Bấm "Mở kịch bản" ở trên khi muốn đối chiếu.'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -1667,7 +1782,6 @@ export function LessonPlayer({
             </div>
           </section>
         )}
-      </div>
     </div>
   );
 }

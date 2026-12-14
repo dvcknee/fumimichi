@@ -45,6 +45,7 @@ import {
   IconSun,
 } from './components/Icons';
 import { LessonPlayer } from './components/LessonPlayer';
+import { LandingView } from './components/LandingView';
 import { NotebookView, type NotebookTab } from './components/NotebookView';
 import { ReviewView } from './components/ReviewView';
 import { RoadmapView } from './components/RoadmapView';
@@ -55,11 +56,13 @@ import {
   clearLegacySharedProgress,
   getTodayYmd,
   isUserSyncDirty,
+  loadCachedAuthUser,
   loadGuestProgress,
   loadInitialScopedProgress,
   loadStoredTheme,
   loadUserProgressCache,
   saveActiveStorageOwner,
+  saveCachedAuthUser,
   saveGuestProgress,
   saveSessionAdminPin,
   saveStoredTheme,
@@ -72,14 +75,18 @@ import {
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadStoredTheme());
   const [progress, setProgress] = useState<UserProgressState>(() => loadInitialScopedProgress());
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(() => loadCachedAuthUser());
   const [turnstileSitekey, setTurnstileSitekey] = useState<string | null>(() =>
     typeof window !== 'undefined' && window.location.hostname === 'fumimichi.fumimichi.workers.dev'
       ? '0x4AAAAAAGnabPAbbDCbmt5r'
       : null
   );
-  const [syncStatus, setSyncStatus] = useState<string>('Bản lưu cục bộ trên máy');
+  const [syncStatus, setSyncStatus] = useState<string>('Đã đồng bộ đám mây');
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
+  const [pendingAuthLevel, setPendingAuthLevel] = useState<LevelId | null>(null);
+  const [reviewTheatreActive, setReviewTheatreActive] = useState<boolean>(false);
+  const [examRunningActive, setExamRunningActive] = useState<boolean>(false);
   const [adminPreviewAsReader, setAdminPreviewAsReader] = useState<boolean>(false);
 
   const [route, setRoute] = useState<AppRoute>(() =>
@@ -176,6 +183,7 @@ export function App() {
         }
         if (!session.user) {
           saveActiveStorageOwner('guest');
+          saveCachedAuthUser(null);
           setUser(null);
           setProgress(loadGuestProgress());
           setSyncStatus('Bản lưu cục bộ trên máy');
@@ -184,6 +192,7 @@ export function App() {
 
         const uid = session.user.id;
         saveActiveStorageOwner(uid);
+        saveCachedAuthUser(session.user);
         setUser(session.user);
 
         const cachedForUser = loadUserProgressCache(uid);
@@ -620,9 +629,85 @@ export function App() {
     route.view === 'conjugation' ||
     route.view === 'kana_chart';
 
+  const isFullFocusTheatre =
+    inPlayer ||
+    (route.view === 'review' && reviewTheatreActive) ||
+    (route.view === 'mock_exam' && examRunningActive);
+
+  // Plan A Strict Public Gateway: unauthenticated visitors see the Public Landing Page (+ public Colophon if opened)
+  if (!user) {
+    return (
+      <div className="app-shell">
+        <main className="app-main">
+          {route.view === 'colophon' ? (
+            <ColophonView onReturnHome={() => navigate({ view: 'home' })} />
+          ) : (
+            <LandingView
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              onOpenAuth={(mode, targetLvl) => {
+                setAuthInitialTab(mode);
+                setPendingAuthLevel(targetLvl ?? null);
+                setAuthModalOpen(true);
+              }}
+              onOpenColophon={() => navigate({ view: 'colophon' })}
+            />
+          )}
+        </main>
+
+        {authModalOpen && (
+          <AuthModal
+            user={null}
+            initialTab={authInitialTab}
+            progress={progress}
+            guestProgress={loadGuestProgress()}
+            syncStatus={syncStatus}
+            theme={theme}
+            turnstileSitekey={turnstileSitekey}
+            onClose={() => setAuthModalOpen(false)}
+            onAuthSuccess={(authedUser, mergedProgress, consumedGuestProgress) => {
+              if (syncTimerRef.current !== null) {
+                window.clearTimeout(syncTimerRef.current);
+                syncTimerRef.current = null;
+              }
+              clearLegacySharedProgress();
+              if (consumedGuestProgress) {
+                clearGuestProgress();
+              }
+              saveActiveStorageOwner(authedUser.id);
+              saveCachedAuthUser(authedUser);
+              saveUserProgressCache(authedUser.id, mergedProgress);
+              setUserSyncDirty(authedUser.id, false);
+              activeUserRef.current = authedUser;
+              setAdminPreviewAsReader(false);
+              setUser(authedUser);
+              setProgress(mergedProgress);
+              setSyncStatus('Đã đồng bộ đám mây');
+              if (pendingAuthLevel) {
+                const target = pendingAuthLevel;
+                setPendingAuthLevel(null);
+                navigate({ view: 'roadmap', level: target });
+              } else {
+                navigate({ view: 'home' });
+              }
+            }}
+            onLoggedOut={() => {
+              saveCachedAuthUser(null);
+              setUser(null);
+            }}
+            onImportProgress={(imported) => {
+              commitProgress((prev) => mergeProgressStates(imported, prev, new Date().toISOString()));
+            }}
+            onOpenAdmin={() => navigate({ view: 'admin' })}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
-      {!(inPlayer && zenMode) && (
+      {!isFullFocusTheatre && (
         <header className="top-header">
           <div className="top-header-inner">
             <button
@@ -630,39 +715,42 @@ export function App() {
               className="brand-btn"
               onClick={() => navigate({ view: 'home' })}
             >
-              <img src="/favicon.svg" alt="" width={24} height={24} className="brand-mark-img" />
+              <img src="/favicon.svg" alt="" width={26} height={26} className="brand-mark-img" />
               <span className="brand-name">Fumimichi</span>
-              <span className="brand-sub">文道 · Kana - N1</span>
             </button>
 
-            <nav className="desktop-nav" aria-label="Điều hướng chính">
+            <nav className="desktop-nav" aria-label="Điều hướng khóa học">
               <button
                 type="button"
                 className={`nav-tab ${route.view === 'home' ? 'active' : ''}`}
                 onClick={() => navigate({ view: 'home' })}
               >
-                <span className="nav-kanji">扉</span> Trang chủ
+                <IconHome size={15} />
+                <span>Home khóa học</span>
               </button>
               <button
                 type="button"
                 className={`nav-tab ${isRoadmapActive ? 'active' : ''}`}
                 onClick={() => navigate({ view: 'roadmap', level: lastRoadmapLevel })}
               >
-                <span className="nav-kanji">目次</span> Lộ trình
+                <IconPath size={15} />
+                <span>Bản đồ Đảo</span>
               </button>
               <button
                 type="button"
                 className={`nav-tab ${isReviewHubActive ? 'active' : ''}`}
                 onClick={() => navigate({ view: 'review' })}
               >
-                <span className="nav-kanji">稽古</span> Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}
+                <IconLayers size={15} />
+                <span>Ôn tập{dueCount > 0 ? ` (${dueCount})` : ''}</span>
               </button>
               <button
                 type="button"
                 className={`nav-tab ${route.view === 'mock_exam' ? 'active' : ''}`}
                 onClick={() => navigate({ view: 'mock_exam', level: lastMockExamLevel })}
               >
-                <span className="nav-kanji">模擬試験</span> Thi thử
+                <IconExam size={15} />
+                <span>Thi thử</span>
               </button>
               <button
                 type="button"
@@ -672,7 +760,8 @@ export function App() {
                   navigate({ view: 'notebook' });
                 }}
               >
-                <span className="nav-kanji">索引</span> Sổ tay
+                <IconBook size={15} />
+                <span>Sổ tay</span>
               </button>
               {user?.role === 'admin' && (
                 <button
@@ -680,7 +769,7 @@ export function App() {
                   className={`nav-tab ${route.view === 'admin' ? 'active' : ''}`}
                   onClick={() => navigate({ view: 'admin' })}
                 >
-                  <span className="nav-kanji">管理</span> Quản trị
+                  <span>Quản trị</span>
                 </button>
               )}
             </nav>
@@ -688,27 +777,27 @@ export function App() {
             <div className="header-actions">
               <button
                 type="button"
-                className="btn btn-sm"
+                className="pill-ghost-btn"
                 aria-label="Chuyển chế độ Nền sáng hoặc Nền tối"
                 onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
               >
                 {theme === 'light' ? (
                   <>
-                    <IconMoon size={13} /> <span>Nền tối</span>
+                    <IconMoon size={13} /> <span>Đêm</span>
                   </>
                 ) : (
                   <>
-                    <IconSun size={13} /> <span>Nền sáng</span>
+                    <IconSun size={13} /> <span>Sáng</span>
                   </>
                 )}
               </button>
 
               <button
                 type="button"
-                className={`btn btn-sm ${user ? 'btn-soft' : 'btn-primary'}`}
+                className="user-profile-pill"
                 onClick={() => setAuthModalOpen(true)}
               >
-                {user ? user.displayName : 'Hồ sơ / Đồng bộ'}
+                <span>{user.displayName}</span>
               </button>
             </div>
           </div>
@@ -808,6 +897,7 @@ export function App() {
           })()
         ) : route.view === 'home' ? (
           <HomeView
+            userDisplayName={user.displayName}
             progress={progress}
             isAdmin={isAdmin}
             adminUnlockAll={adminUnlockAll}
@@ -815,6 +905,16 @@ export function App() {
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={(lesson, mode) => handleOpenLesson(lesson, mode)}
             onOpenReview={() => navigate({ view: 'review' })}
+            onOpenKanaChart={() => {
+              handleRecordStudyActivity();
+              navigate({ view: 'kana_chart' });
+            }}
+            onOpenConjugation={() => {
+              handleRecordStudyActivity();
+              navigate({ view: 'conjugation' });
+            }}
+            onOpenMockExam={() => navigate({ view: 'mock_exam', level: lastMockExamLevel })}
+            onCheckInToday={handleRecordStudyActivity}
           />
         ) : route.view === 'kana_chart' ? (
           <KanaChartView
@@ -838,6 +938,7 @@ export function App() {
             onBackToRoadmap={() => navigate({ view: 'roadmap', level: route.level })}
             onCompleteMockExam={handleCompleteMockExam}
             onAddCustomCards={handleAddCustomCards}
+            onRunningStateChange={setExamRunningActive}
           />
         ) : route.view === 'roadmap' ? (
           <RoadmapView
@@ -885,6 +986,7 @@ export function App() {
               handleRecordStudyActivity();
               navigate({ view: 'conjugation' });
             }}
+            onFocusTheatreChange={setReviewTheatreActive}
           />
         ) : route.view === 'notebook' ? (
           <NotebookView
@@ -946,23 +1048,22 @@ export function App() {
         )}
       </main>
 
-      {!(inPlayer && zenMode) && (
+      {!isFullFocusTheatre && (
         <footer className="book-footer">
-          <span>
-            文道 Fumimichi · Độc tập tiếng Nhật Kana đến JLPT N1 (
-            {isOffline ? 'Chế độ ngoại tuyến · Tự lưu trên máy' : syncStatus})
+          <span className="text-xs text-muted">
+            Fumimichi · {isOffline ? 'Ngoại tuyến · Tự lưu trên máy' : syncStatus}
           </span>
           <button
             type="button"
-            className="link-action"
+            className="link-action text-xs"
             onClick={() => navigate({ view: 'colophon' })}
           >
-            奥付 · Thông tin ấn bản & Giấy phép mở
+            Thông tin ấn bản & Giấy phép mở
           </button>
         </footer>
       )}
 
-      {!(inPlayer && zenMode) && (
+      {!isFullFocusTheatre && (
         <nav className="bottom-nav" aria-label="Điều hướng di động">
           <button
             type="button"
@@ -970,7 +1071,7 @@ export function App() {
             onClick={() => navigate({ view: 'home' })}
           >
             <IconHome size={16} />
-            <span>Trang chủ</span>
+            <span>Home</span>
           </button>
           <button
             type="button"
@@ -978,7 +1079,7 @@ export function App() {
             onClick={() => navigate({ view: 'roadmap', level: lastRoadmapLevel })}
           >
             <IconPath size={16} />
-            <span>Lộ trình</span>
+            <span>Đảo học</span>
           </button>
           <button
             type="button"
@@ -1013,8 +1114,9 @@ export function App() {
       {authModalOpen && (
         <AuthModal
           user={user}
+          initialTab={authInitialTab}
           progress={progress}
-          guestProgress={user ? createEmptyProgress(new Date().toISOString()) : loadGuestProgress()}
+          guestProgress={createEmptyProgress(new Date().toISOString())}
           syncStatus={syncStatus}
           theme={theme}
           turnstileSitekey={turnstileSitekey}
@@ -1029,6 +1131,7 @@ export function App() {
               clearGuestProgress();
             }
             saveActiveStorageOwner(authedUser.id);
+            saveCachedAuthUser(authedUser);
             saveUserProgressCache(authedUser.id, mergedProgress);
             setUserSyncDirty(authedUser.id, false);
             activeUserRef.current = authedUser;
@@ -1045,15 +1148,16 @@ export function App() {
             saveSessionAdminPin(null);
             clearLegacySharedProgress();
             saveActiveStorageOwner('guest');
+            saveCachedAuthUser(null);
             const cleanGuest = loadGuestProgress();
             activeUserRef.current = null;
             setAdminPreviewAsReader(false);
+            setReviewTheatreActive(false);
+            setExamRunningActive(false);
             setUser(null);
             setProgress(cleanGuest);
             setSyncStatus('Bản lưu cục bộ trên máy');
-            if (route.view === 'admin') {
-              navigate({ view: 'home' });
-            }
+            navigate({ view: 'home' });
           }}
           onImportProgress={(imported) => {
             commitProgress((prev) => mergeProgressStates(imported, prev, new Date().toISOString()));

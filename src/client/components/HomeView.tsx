@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react';
-import { LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
+import { useEffect, useMemo, useState } from 'react';
+import { getUnitsForLevel, LESSON_OUTLINES, LEVEL_METAS, preloadAllOfflineVolumes } from '../../content/index';
 import {
   computeStreakDays,
   computeTotalXp,
   getTreeStage,
+  isLessonUnlocked,
   isLevelUnlockedForViewer,
   TREE_STAGES,
 } from '../../domain/progress';
 import { getDueSrsCards } from '../../domain/srs';
-import type { LessonOutline, LevelId, UserProgressState } from '../../domain/types';
+import type { LessonKind, LessonOutline, LevelId, UserProgressState } from '../../domain/types';
+import { computeDailyQuests, getTimeGreetingVi, ISLAND_THEMES } from '../island_themes';
 import { getTodayYmd } from '../storage';
-import { IconLock, SumiBranch } from './Icons';
+import { HankoSeal, IconLock, SumiBranch } from './Icons';
 
 interface HomeViewProps {
+  userDisplayName: string;
   progress: UserProgressState;
   isAdmin?: boolean;
   adminUnlockAll?: boolean;
@@ -20,15 +23,21 @@ interface HomeViewProps {
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz') => void;
   onOpenReview: () => void;
+  onOpenKanaChart: () => void;
+  onOpenConjugation: () => void;
+  onOpenMockExam: () => void;
+  onCheckInToday: () => void;
 }
 
-const KANJI_VOLUMES: Record<LevelId, string> = {
-  kana: '零',
-  n5: '一',
-  n4: '二',
-  n3: '三',
-  n2: '四',
-  n1: '五',
+const SKILL_GLYPH_META: Readonly<
+  Record<LessonKind, { glyph: string; label: string; toneClass: string }>
+> = {
+  kana: { glyph: 'あ', label: 'Kana', toneClass: 'tone-indigo' },
+  vocab: { glyph: '語', label: 'Từ vựng', toneClass: 'tone-indigo' },
+  kanji: { glyph: '漢', label: 'Chữ Hán', toneClass: 'tone-coral' },
+  grammar: { glyph: '文', label: 'Ngữ pháp', toneClass: 'tone-emerald' },
+  reading: { glyph: '読', label: 'Đọc hiểu', toneClass: 'tone-amber' },
+  listening: { glyph: '聴', label: 'Nghe hiểu', toneClass: 'tone-amber' },
 };
 
 function getRecent7Days(
@@ -67,6 +76,7 @@ function getPetalCoords(cx: number, cy: number, radius: number): Array<{ x: stri
 }
 
 export function HomeView({
+  userDisplayName,
   progress,
   isAdmin = false,
   adminUnlockAll = false,
@@ -74,6 +84,10 @@ export function HomeView({
   onSelectLevel,
   onOpenLesson,
   onOpenReview,
+  onOpenKanaChart,
+  onOpenConjugation,
+  onOpenMockExam,
+  onCheckInToday,
 }: HomeViewProps) {
   const today = getTodayYmd();
   const totalXp = computeTotalXp(progress, LESSON_OUTLINES);
@@ -88,23 +102,63 @@ export function HomeView({
     LESSON_OUTLINES.find((l) => (progress.lessonStars[l.id]?.stars ?? 0) === 0) ??
     LESSON_OUTLINES[0];
 
+  const activeIsland = ISLAND_THEMES[resumeLesson.level];
+  const activeLevelLessons = useMemo(
+    () =>
+      LESSON_OUTLINES.filter((l) => l.level === resumeLesson.level).sort(
+        (a, b) => a.order - b.order
+      ),
+    [resumeLesson.level]
+  );
+
+  const activeLevelStamped = activeLevelLessons.filter(
+    (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+  ).length;
+  const activeLevelPercent =
+    activeLevelLessons.length > 0
+      ? Math.round((activeLevelStamped / activeLevelLessons.length) * 100)
+      : 0;
+
+  const activeUnitTitle = useMemo(() => {
+    const units = getUnitsForLevel(resumeLesson.level);
+    const match = units.find((u) => u.id === resumeLesson.unitId);
+    return match ? `Chặng ${match.unitNumber}: ${match.title}` : activeIsland.tagline;
+  }, [resumeLesson.level, resumeLesson.unitId, activeIsland.tagline]);
+
+  // Next 4 stepping-stone tiles around the learner's active lesson
+  const steppingWindow = useMemo(() => {
+    const curIdx = Math.max(
+      0,
+      activeLevelLessons.findIndex((l) => l.id === resumeLesson.id)
+    );
+    const start = Math.max(0, Math.min(curIdx - 1, Math.max(0, activeLevelLessons.length - 4)));
+    return activeLevelLessons.slice(start, start + 4);
+  }, [activeLevelLessons, resumeLesson.id]);
+
+  const dailyQuests = useMemo(
+    () => computeDailyQuests(progress, today, dueCards.length),
+    [progress, today, dueCards.length]
+  );
+  const completedQuestsCount = dailyQuests.filter((q) => q.completed).length;
+
   const stampedLessonsCount = Object.values(progress.lessonStars).filter((s) => s.stars >= 1).length;
-  const unlockedVolumesCount = LEVEL_METAS.filter((m) => progress.unlockedLevels[m.id]).length;
   const totalSrsCardsCount = Object.keys(progress.srsDeck).length;
+
   const [previewStage, setPreviewStage] = useState<1 | 2 | 3 | 4 | 5 | 6 | null>(null);
   useEffect(() => {
     setPreviewStage(null);
   }, [tree.currentXp, progress.updatedAt]);
+
   const displayStageNum = previewStage ?? tree.stageNumber;
   const displayMeta =
     TREE_STAGES.find((s) => s.stageNumber === displayStageNum) ?? TREE_STAGES[0];
-  const isPreviewingOther =
-    previewStage !== null && previewStage !== tree.stageNumber;
+  const isPreviewingOther = previewStage !== null && previewStage !== tree.stageNumber;
   const displayedBarPercent = isPreviewingOther
     ? displayStageNum <= tree.stageNumber
       ? 100
       : 0
     : tree.progressPercent;
+
   const [offlineState, setOfflineState] = useState<'idle' | 'loading' | 'ready'>(() => {
     try {
       return window.localStorage.getItem('fumimichi_offline_ready_v1') === '1' ? 'ready' : 'idle';
@@ -129,67 +183,288 @@ export function HomeView({
     }
   }
 
+  function handleTriggerQuestAction(questId: 'checkin' | 'srs_or_lesson' | 'dojo_or_exam') {
+    if (questId === 'checkin') {
+      onCheckInToday();
+      onOpenLesson(resumeLesson, 'learn');
+      return;
+    }
+    if (questId === 'srs_or_lesson') {
+      if (dueCards.length > 0) onOpenReview();
+      else onOpenLesson(resumeLesson, 'learn');
+      return;
+    }
+    onOpenConjugation();
+  }
+
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・日本語独習書</span>
-        <span className="book-spine-accent">扉・総目次</span>
-      </aside>
-
-      <div className="stack-xl">
-        <section className="frontispiece-hero stack-lg">
-          <div className="stack-sm">
-            <div className="kicker">
-              ĐỘC TẬP TIẾNG NHẬT · SÁU QUYỂN TỪ KANA ĐẾN JLPT N1
-            </div>
-            <h1 className="title-display">
-              Đọc thông chữ Hán, nắm chắc mạch văn từ nét chữ đầu tiên.
-            </h1>
-          </div>
-
-          <p className="text-muted prose-wide">
-            Biên soạn theo lối sách bỏ túi Nhật Bản: học mặt chữ qua thẻ từ gõ trực tiếp Romaji sang Hiragana, đọc ngữ pháp theo mục rõ ràng và luyện văn bản Dokkai tắt mở Furigana theo từng bậc năng lực.
-          </p>
-
-          <div className="ruled-callout stack-sm">
-            <div className="kicker">栞 TRANG ĐANG KẸP DỞ</div>
-            <div className="title-item">
-              {resumeLesson.level.toUpperCase()} · {resumeLesson.title}
-            </div>
-            <div className="row-wrap pt-xs">
+    <div className="dashboard-canvas stack-xl">
+      {/* Greeting Header Bar */}
+      <header className="dashboard-welcome-bar">
+        <div className="stack-xs">
+          <div className="row-wrap">
+            <span className="eyebrow-pill">
+              BÀN HỌC CÁ NHÂN · ĐÃ XONG {completedQuestsCount}/3 NHIỆM VỤ NGÀY
+            </span>
+            {isAdmin && onToggleAdminPreview && (
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={() => onOpenLesson(resumeLesson, 'learn')}
+                className="pill-ghost-btn text-xs"
+                onClick={onToggleAdminPreview}
               >
-                {progress.lastLessonId ? 'Mở tiếp trang đang học' : 'Mở bài nhập môn đầu tiên'}
+                {adminUnlockAll ? 'Admin: Đang mở đủ 6 đảo' : 'Admin: Xem khóa như học viên'}
               </button>
-              <button type="button" className="btn" onClick={onOpenReview}>
-                Khu Ôn tập & Võ luyện ({dueCards.length} thẻ đến hạn)
-              </button>
-              <button
-                type="button"
-                className={`btn ${offlineState === 'ready' ? 'btn-soft' : ''}`}
-                disabled={offlineState === 'loading'}
-                onClick={handleCacheOfflineBookcase}
-              >
-                {offlineState === 'loading'
-                  ? 'Đang lưu 6 quyển...'
-                  : offlineState === 'ready'
-                    ? 'Đã lưu đọc ngoại tuyến'
-                    : 'Lưu 6 quyển đọc ngoại tuyến'}
-              </button>
+            )}
+          </div>
+          <h1 className="dashboard-greeting-title">
+            {getTimeGreetingVi()}, <span className="text-accent-highlight">{userDisplayName}</span>!
+          </h1>
+        </div>
+
+        <div className="dashboard-quick-badges">
+          <span className="stat-pill tone-coral">
+            Chuỗi {streak} ngày
+          </span>
+          <span className="stat-pill tone-emerald">
+            {totalXp} XP · {stampedLessonsCount}/100 bài
+          </span>
+          <button
+            type="button"
+            className="pill-ghost-btn text-xs"
+            disabled={offlineState === 'loading'}
+            onClick={handleCacheOfflineBookcase}
+          >
+            {offlineState === 'loading'
+              ? 'Đang tải 6 đảo...'
+              : offlineState === 'ready'
+                ? 'Đã lưu ngoại tuyến'
+                : 'Tải học ngoại tuyến'}
+          </button>
+        </div>
+      </header>
+
+      {/* Asymmetric Bento Cockpit (7 Cols Current Adventure Island + 5 Cols SRS & Michi Daily Quests) */}
+      <section className="bento-cockpit-grid" aria-label="Hành trình đang học và nhiệm vụ hằng ngày">
+        {/* Left 7 Cols: Panoramic Active Adventure Island + 4 Color-Coded Stepping Tiles */}
+        <article className="double-bezel bento-col-main">
+          <div className="double-bezel-core island-cockpit-card">
+            <div className="island-cockpit-banner">
+              <img
+                src={activeIsland.bannerSrc}
+                alt={activeIsland.islandTitle}
+                className="island-cockpit-img"
+              />
+              <div className="island-cockpit-overlay">
+                <div className="stack-xs">
+                  <span className={`island-badge-floating ${activeIsland.toneClass}`}>
+                    {activeIsland.islandBadge} · HOÀN THÀNH {activeLevelPercent}%
+                  </span>
+                  <h2 className="island-cockpit-title">{activeIsland.islandTitle}</h2>
+                  <p className="island-cockpit-sub">{activeUnitTitle}</p>
+                </div>
+
+                <button
+                  type="button"
+                  className="cta-pill-btn"
+                  onClick={() => onOpenLesson(resumeLesson, 'learn')}
+                >
+                  <span>
+                    {progress.lastLessonId ? 'Học tiếp bài đang mở' : 'Khởi hành bài đầu'}
+                  </span>
+                  <span className="cta-arrow-orb" aria-hidden="true">
+                    ↗
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="island-stepping-body stack-sm">
+              <div className="row-between">
+                <span className="kicker">CÁC Ô BƯỚC CHÂN TRÊN ĐẢO HIỆN TẠI</span>
+                <button
+                  type="button"
+                  className="link-action text-xs"
+                  onClick={() => onSelectLevel(resumeLesson.level)}
+                >
+                  Xem toàn bộ Bản đồ {resumeLesson.level.toUpperCase()} →
+                </button>
+              </div>
+
+              <div className="stepping-tiles-grid">
+                {steppingWindow.map((ls) => {
+                  const meta = SKILL_GLYPH_META[ls.kind];
+                  const stars = progress.lessonStars[ls.id]?.stars ?? 0;
+                  const unlocked = isLessonUnlocked(ls, activeLevelLessons, progress, {
+                    adminUnlockAll,
+                  });
+                  const isCurrent = ls.id === resumeLesson.id;
+
+                  return (
+                    <button
+                      key={ls.id}
+                      type="button"
+                      disabled={!unlocked}
+                      className={`stepping-tile-card ${isCurrent ? 'is-current' : ''} ${!unlocked ? 'is-locked' : ''}`}
+                      onClick={() => unlocked && onOpenLesson(ls, 'learn')}
+                    >
+                      <span className={`skill-glyph-badge ${meta.toneClass}`}>
+                        {unlocked ? meta.glyph : <IconLock size={13} />}
+                      </span>
+                      <span className="stepping-tile-copy">
+                        <span className="stepping-tile-title">{ls.title}</span>
+                        <span className="stepping-tile-meta">
+                          {meta.label} · +{ls.xpReward} XP
+                        </span>
+                      </span>
+                      <span className="stepping-tile-status">
+                        {stars >= 1 ? (
+                          <HankoSeal stars={stars} />
+                        ) : isCurrent ? (
+                          <span className="tile-pill-active">Học</span>
+                        ) : unlocked ? (
+                          <span className="tile-pill-open">Mở</span>
+                        ) : (
+                          <span className="tile-pill-locked">Khóa</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </section>
+        </article>
 
-        <section className="progress-band" aria-label="Tiến độ tích lũy và điểm danh">
+        {/* Right 5 Cols: SRS Reflex Queue + Master Michi Daily Quests */}
+        <div className="bento-col-side stack-md">
+          <article className="double-bezel">
+            <div className="double-bezel-core srs-launchpad-card">
+              <div className="stack-xs">
+                <span className="eyebrow-pill">PHẢN XẠ SRS & RÈN CHUYÊN BIỆT</span>
+                <div className="srs-launchpad-count">
+                  {dueCards.length > 0
+                    ? `${dueCards.length} thẻ đến hạn`
+                    : `${totalSrsCardsCount} thẻ trong sổ`}
+                </div>
+                <p className="text-xs text-muted">
+                  {dueCards.length > 0
+                    ? 'Chia gọn 10 thẻ mỗi hiệp (~3 phút), vào thẳng phòng ôn toàn màn hình.'
+                    : 'Đã sạch thẻ đến hạn hôm nay! Có thể vào rèn Chữ Hán 3 tầng theo Chặng.'}
+                </p>
+              </div>
+
+              <button type="button" className="cta-pill-btn" onClick={onOpenReview}>
+                <span>{dueCards.length > 0 ? 'Ôn ngay' : 'Rèn chặng'}</span>
+                <span className="cta-arrow-orb" aria-hidden="true">
+                  ↗
+                </span>
+              </button>
+            </div>
+          </article>
+
+          {/* Michi Companion & 3 Daily Quests */}
+          <article className="double-bezel">
+            <div className="double-bezel-core michi-quest-card stack-sm">
+              <div className="michi-quest-header">
+                <img
+                  src="/images/michi_scholar.webp"
+                  alt="Mèo Đạo Sĩ Michi"
+                  className="michi-avatar-thumb"
+                />
+                <div className="stack-xs">
+                  <span className="kicker">ĐẠO SĨ MICHI · 3 NHIỆM VỤ NGÀY</span>
+                  <div className="title-item">
+                    {completedQuestsCount === 3
+                      ? 'Tuyệt vời! Bạn đã hoàn tất cả 3 mục tiêu hôm nay.'
+                      : 'Hoàn thành từng bước nhỏ để nở hoa Bonsai:'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="quest-list">
+                {dailyQuests.map((q) => (
+                  <div
+                    key={q.id}
+                    className={`quest-row ${q.completed ? 'is-done' : ''}`}
+                  >
+                    <span className={`quest-check-box ${q.completed ? 'checked' : ''}`}>
+                      {q.completed ? '✓' : ''}
+                    </span>
+                    <div className="quest-copy">
+                      <div className="quest-title">{q.title}</div>
+                      <div className="quest-sub">{q.subtitle}</div>
+                    </div>
+                    {q.completed ? (
+                      <span className="quest-xp-tag is-earned">{q.xpBonusLabel}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="quest-action-btn"
+                        onClick={() => handleTriggerQuestAction(q.id)}
+                      >
+                        {q.actionLabel} →
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      {/* 4 Quick-Access Studio Tool Cards */}
+      <section className="quick-tools-grid" aria-label="Bốn trạm rèn kỹ năng chuyên biệt">
+        <button type="button" className="double-bezel tool-tile-btn" onClick={onOpenKanaChart}>
+          <span className="double-bezel-core tool-tile-core">
+            <span className="skill-glyph-badge tone-indigo">あ</span>
+            <span className="tool-tile-copy">
+              <strong className="tool-tile-title">Bảng 50 âm Kana</strong>
+              <span className="text-xs text-muted">92 âm · Nghe & gõ chính tả</span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" className="double-bezel tool-tile-btn" onClick={onOpenConjugation}>
+          <span className="double-bezel-core tool-tile-core">
+            <span className="skill-glyph-badge tone-emerald">活</span>
+            <span className="tool-tile-copy">
+              <strong className="tool-tile-title">Võ đường 17 thể</strong>
+              <span className="text-xs text-muted">1.400 câu · Đấu Kata bấm giờ</span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" className="double-bezel tool-tile-btn" onClick={onOpenMockExam}>
+          <span className="double-bezel-core tool-tile-core">
+            <span className="skill-glyph-badge tone-coral">試</span>
+            <span className="tool-tile-copy">
+              <strong className="tool-tile-title">50 Đề thi thử JLPT</strong>
+              <span className="text-xs text-muted">10 đề độc lập mỗi bậc N5 - N1</span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" className="double-bezel tool-tile-btn" onClick={onOpenReview}>
+          <span className="double-bezel-core tool-tile-core">
+            <span className="skill-glyph-badge tone-amber">特</span>
+            <span className="tool-tile-copy">
+              <strong className="tool-tile-title">Rèn theo Chặng & Chủ đề</strong>
+              <span className="text-xs text-muted">Chữ Hán 3 tầng · 12 Chuyên đề</span>
+            </span>
+          </span>
+        </button>
+      </section>
+
+      {/* Living Bonsai Sanctuary & 7-Day Plum Blossom Branch */}
+      <section className="double-bezel" aria-label="Vườn Bonsai tích lũy và Nhánh mai 7 ngày">
+        <div className="double-bezel-core progress-band">
           <div className="stack-sm">
             <div className="row-between">
-              <span className="kicker">NHÀNH MỰC TÍCH LŨY (墨絵盆栽)</span>
-              <span className="mono-folio text-sm font-semibold">
+              <span className="kicker">VƯỜN BONSAI TÍCH LŨY (墨絵盆栽)</span>
+              <span className="mono-folio text-xs font-semibold">
                 {tree.currentXp}
-                {tree.nextStageXp ? ` / ${tree.nextStageXp}` : ''} XP · {stampedLessonsCount}/{LESSON_OUTLINES.length} bài
+                {tree.nextStageXp ? ` / ${tree.nextStageXp}` : ''} XP
               </span>
             </div>
 
@@ -204,9 +479,7 @@ export function HomeView({
                     Bậc {displayMeta.stageNumber} ({displayMeta.kanji}): {displayMeta.name}
                   </div>
                   <span className="mono-folio text-xs font-semibold">
-                    {isPreviewingOther
-                      ? `Mốc ${displayMeta.floorXp} XP`
-                      : `${tree.progressPercent}%`}
+                    {isPreviewingOther ? `${displayMeta.floorXp} XP` : `${tree.progressPercent}%`}
                   </span>
                 </div>
 
@@ -227,14 +500,12 @@ export function HomeView({
                   />
                 </svg>
 
-                <div className="text-muted text-sm">
-                  {displayMeta.description}
-                </div>
+                <div className="text-muted text-xs">{displayMeta.description}</div>
 
                 <div
                   className="bonsai-stage-grid"
                   role="group"
-                  aria-label="Xem trước 6 bậc trưởng thành của Bonsai mực"
+                  aria-label="Xem trước 6 bậc trưởng thành của Bonsai"
                 >
                   {TREE_STAGES.map((st) => {
                     const reached = st.stageNumber <= tree.stageNumber;
@@ -265,25 +536,6 @@ export function HomeView({
                     );
                   })}
                 </div>
-
-                <div className="row-between">
-                  <span className="kicker">
-                    {isPreviewingOther
-                      ? `Đang xem trước Bậc ${displayMeta.stageNumber} (cần ${displayMeta.floorXp} XP)`
-                      : tree.nextStageXp
-                        ? `Còn ${tree.nextStageXp - tree.currentXp} XP tới bậc kế tiếp`
-                        : 'Đã đạt đỉnh bậc Hồng mai mãn khai'}
-                  </span>
-                  {isPreviewingOther && (
-                    <button
-                      type="button"
-                      className="link-action text-xs"
-                      onClick={() => setPreviewStage(null)}
-                    >
-                      Về bậc hiện tại
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
           </div>
@@ -291,7 +543,7 @@ export function HomeView({
           <div className="progress-band-aside">
             <div className="stack-sm">
               <div className="row-between">
-                <span className="kicker">NHÁNH MAI 7 NGÀY (七日梅枝)</span>
+                <span className="kicker">NHÁNH MAI 7 NGÀY</span>
                 <span className="mono-folio text-xs font-semibold">
                   {recent7.filter((d) => activeDaySet.has(d.ymd)).length}/7 buổi · {streak} ngày liên tiếp
                 </span>
@@ -302,12 +554,9 @@ export function HomeView({
                   className="plum-branch-svg"
                   viewBox="0 0 420 56"
                   role="img"
-                  aria-label={`Nhánh mai điểm danh 7 ngày gần nhất, đã học ${recent7.filter((d) => activeDaySet.has(d.ymd)).length} trên 7 ngày`}
+                  aria-label={`Nhánh mai điểm danh 7 ngày gần nhất`}
                 >
-                  <path
-                    d="M 6 40 Q 18 37 30 34"
-                    className="plum-seg idle"
-                  />
+                  <path d="M 6 40 Q 18 37 30 34" className="plum-seg idle" />
                   {recent7.slice(0, 6).map((d, i) => {
                     const nextDay = recent7[i + 1];
                     const connected = activeDaySet.has(d.ymd) && activeDaySet.has(nextDay.ymd);
@@ -378,13 +627,7 @@ export function HomeView({
                     }
 
                     return (
-                      <circle
-                        key={d.ymd}
-                        cx={cx}
-                        cy={cy}
-                        r={2.9}
-                        className="plum-node-bare"
-                      />
+                      <circle key={d.ymd} cx={cx} cy={cy} r={2.9} className="plum-node-bare" />
                     );
                   })}
                 </svg>
@@ -406,15 +649,18 @@ export function HomeView({
                           key={d.ymd}
                           type="button"
                           className={`plum-day-col ${cellState} is-interactive`}
-                          title="Mở bài đang kẹp dở để điểm danh hôm nay"
-                          onClick={() => onOpenLesson(resumeLesson, 'learn')}
+                          title="Chạm để điểm danh và mở bài học hôm nay"
+                          onClick={() => {
+                            onCheckInToday();
+                            onOpenLesson(resumeLesson, 'learn');
+                          }}
                         >
                           <span className="plum-day-head">
                             <span>H.nay</span>
                             <span className="plum-day-num">{d.dayNum}</span>
                           </span>
                           <span className="plum-status-slot">
-                            <span className="plum-tag today-pending">Mở bài</span>
+                            <span className="plum-tag today-pending">Điểm danh</span>
                           </span>
                         </button>
                       );
@@ -439,99 +685,71 @@ export function HomeView({
                 </div>
               </div>
             </div>
-
-            <div className="progress-mini-stats">
-              <div className="progress-mini-cell">
-                <span className="kicker">QUYỂN MỞ</span>
-                <span className="mono-folio font-semibold text-sm">
-                  {adminUnlockAll ? '6 / 6 (Admin)' : `${unlockedVolumesCount} / 6`}
-                </span>
-              </div>
-              <div className="progress-mini-cell">
-                <span className="kicker">ẤN CHƯƠNG</span>
-                <span className="mono-folio font-semibold text-sm">{stampedLessonsCount} / {LESSON_OUTLINES.length}</span>
-              </div>
-              <div className="progress-mini-cell">
-                <span className="kicker">THẺ KẸP SỔ</span>
-                <span className="mono-folio font-semibold text-sm">{totalSrsCardsCount} thẻ</span>
-              </div>
-            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="stack-md">
-          <div className="row-between">
-            <div>
-              <div className="kicker">総目次 · TỔNG MỤC LỤC</div>
-              <h2 className="title-section mt-xs">
-                Sáu quyển theo lộ trình chuẩn từ Nhập môn đến Cao cấp
-              </h2>
-            </div>
-            <div className="row-wrap">
-              {isAdmin && onToggleAdminPreview && (
-                <button
-                  type="button"
-                  className={`btn btn-sm ${adminUnlockAll ? 'btn-soft' : ''}`}
-                  onClick={onToggleAdminPreview}
-                >
-                  {adminUnlockAll
-                    ? '管理印 · Đang mở toàn bộ 100 bài'
-                    : 'Đang xem ổ khóa như học viên'}
-                </button>
-              )}
-              <span className="text-muted text-sm">
-                Ấn hoàn thành: 可 (Đạt chuẩn) · 良 (≥85%) · 極 (100%)
-              </span>
-            </div>
+      {/* 6 Archipelago Worlds Overview */}
+      <section className="stack-md" aria-label="Bản đồ 6 vùng đảo trình độ">
+        <div className="row-between">
+          <div>
+            <span className="eyebrow-pill">QUẦN ĐẢO LỘ TRÌNH 6 CẤP ĐỘ</span>
+            <h2 className="title-section mt-xs">Chọn vùng đảo để khám phá hoặc thi vượt cấp</h2>
           </div>
+          <span className="text-xs text-muted">
+            Ấn hoàn thành: 可 (≥80%) · 良 (≥85%) · 極 (100%)
+          </span>
+        </div>
 
-          <div className="toc-list">
-            {LEVEL_METAS.map((lvl) => {
-              const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === lvl.id);
-              const stampedInLvl = lessonsInLvl.filter(
-                (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
-              ).length;
-              const unlocked = isLevelUnlockedForViewer(lvl.id, progress, { adminUnlockAll });
+        <div className="island-archipelago-grid">
+          {LEVEL_METAS.map((lvl) => {
+            const isl = ISLAND_THEMES[lvl.id];
+            const lessonsInLvl = LESSON_OUTLINES.filter((l) => l.level === lvl.id);
+            const stampedInLvl = lessonsInLvl.filter(
+              (l) => (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+            ).length;
+            const unlocked = isLevelUnlockedForViewer(lvl.id, progress, { adminUnlockAll });
 
-              return (
-                <div key={lvl.id} className="toc-row">
-                  <div className={`toc-numeral ${unlocked ? '' : 'locked'}`}>
-                    {KANJI_VOLUMES[lvl.id]}
-                  </div>
-
-                  <div className="stack-sm">
-                    <div className="row-wrap">
-                      <span className="kicker">{lvl.code}</span>
-                      {!unlocked && (
-                        <span className="kicker inline-icon-note">
-                          <IconLock size={12} /> Mở qua bài vượt cấp
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="title-item">{lvl.title}</h3>
-                    <p className="text-muted prose-measure text-sm">
-                      {lvl.subtitle}
-                    </p>
-                  </div>
-
-                  <div className="toc-actions-col">
-                    <span className="mono-folio text-muted text-xs">
-                      {stampedInLvl} / {lessonsInLvl.length} bài đã đóng dấu
+            return (
+              <article key={lvl.id} className="double-bezel">
+                <div className="double-bezel-core island-showcase-card">
+                  <div className="island-card-media">
+                    <img
+                      src={isl.bannerSrc}
+                      alt={isl.islandTitle}
+                      loading="lazy"
+                      className="island-card-img"
+                    />
+                    <span className={`island-badge-floating ${isl.toneClass}`}>
+                      {isl.islandBadge}
                     </span>
-                    <button
-                      type="button"
-                      className="link-action"
-                      onClick={() => onSelectLevel(lvl.id)}
-                    >
-                      {unlocked ? 'Mở mục lục quyển →' : 'Thi vượt cấp →'}
-                    </button>
+                  </div>
+
+                  <div className="island-card-body stack-xs">
+                    <div className="row-between">
+                      <h3 className="title-item">{isl.islandTitle}</h3>
+                      {!unlocked && <IconLock size={14} />}
+                    </div>
+                    <p className="text-xs text-muted">{isl.tagline}</p>
+                    <div className="row-between pt-xs">
+                      <span className="mono-folio text-xs text-muted">
+                        {stampedInLvl}/{lessonsInLvl.length} chương đã đóng ấn
+                      </span>
+                      <button
+                        type="button"
+                        className="link-action text-xs"
+                        onClick={() => onSelectLevel(lvl.id)}
+                      >
+                        {unlocked ? 'Vào đảo →' : 'Thi vượt cấp →'}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

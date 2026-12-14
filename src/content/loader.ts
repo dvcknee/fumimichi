@@ -428,13 +428,21 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v5.9';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v6.0';
     const cache = await window.caches.open(targetCacheName);
 
     const urlsToWarm = new Set<string>([
       '/',
       '/favicon.svg',
       '/site.webmanifest',
+      '/images/hero_island.webp',
+      '/images/michi_scholar.webp',
+      '/images/island_kana.webp',
+      '/images/island_n5.webp',
+      '/images/island_n4.webp',
+      '/images/island_n3.webp',
+      '/images/island_n2.webp',
+      '/images/island_n1.webp',
       '/fonts/be-vietnam-pro-400-vietnamese.woff2',
       '/fonts/be-vietnam-pro-400-latin-ext.woff2',
       '/fonts/be-vietnam-pro-400-latin.woff2',

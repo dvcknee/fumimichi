@@ -68,6 +68,7 @@ interface ReviewViewProps {
   onDeleteCard: (cardId: string) => void;
   onOpenKanaChart: () => void;
   onOpenConjugation: () => void;
+  onFocusTheatreChange?: (active: boolean) => void;
 }
 
 interface CardLookupMeta {
@@ -165,9 +166,14 @@ export function ReviewView({
   onDeleteCard,
   onOpenKanaChart,
   onOpenConjugation,
+  onFocusTheatreChange,
 }: ReviewViewProps) {
   const [zone, setZone] = useState<ReviewZoneId>(() => (initialTopicId ? 'topics' : initialZone));
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(initialTopicId);
+  const [inFocusTheatre, setInFocusTheatre] = useState<boolean>(false);
+  const [comboStreak, setComboStreak] = useState<number>(0);
+  const [srsOutcomesLog, setSrsOutcomesLog] = useState<Array<'right' | 'wrong'>>([]);
+  const [focusedOutcomesLog, setFocusedOutcomesLog] = useState<Array<'right' | 'wrong'>>([]);
 
   const [sessionSize, setSessionSize] = useState<PracticeSessionSize>(10);
   const [srsLevelScope, setSrsLevelScope] = useState<SrsLevelScope>('unlocked');
@@ -220,6 +226,14 @@ export function ReviewView({
   const [topicDrillInput, setTopicDrillInput] = useState<string>('');
   const [topicDrillOutcome, setTopicDrillOutcome] = useState<RecallAttemptOutcome | null>(null);
   const [topicDrillRevealed, setTopicDrillRevealed] = useState<boolean>(false);
+
+  useEffect(() => {
+    const active = inFocusTheatre && (zone === 'srs' || zone === 'focused') && !selectedTopicId;
+    onFocusTheatreChange?.(active);
+    return () => {
+      onFocusTheatreChange?.(false);
+    };
+  }, [inFocusTheatre, zone, selectedTopicId, onFocusTheatreChange]);
 
   useEffect(() => {
     if (initialTopicId) {
@@ -730,7 +744,10 @@ export function ReviewView({
     setSrsRoundCursor(0);
     setSrsRoundMissed([]);
     setSrsRoundRightCount(0);
+    setSrsOutcomesLog([]);
+    setComboStreak(0);
     setIsCramRound(true);
+    setInFocusTheatre(true);
     resetCardInteractionState();
   }
 
@@ -770,7 +787,11 @@ export function ReviewView({
 
     if (wasCleanHit) {
       setSrsRoundRightCount((n) => n + 1);
+      setComboStreak((c) => c + 1);
+      setSrsOutcomesLog((prev) => [...prev, 'right']);
     } else {
+      setComboStreak(0);
+      setSrsOutcomesLog((prev) => [...prev, 'wrong']);
       setSrsRoundMissed((prev) =>
         prev.some((x) => x.id === activeCard.id) ? prev : [...prev, activeCard]
       );
@@ -792,6 +813,9 @@ export function ReviewView({
     setSrsRoundCursor(0);
     setSrsRoundMissed([]);
     setSrsRoundRightCount(0);
+    setSrsOutcomesLog([]);
+    setComboStreak(0);
+    setInFocusTheatre(true);
     resetCardInteractionState();
   }
 
@@ -800,7 +824,12 @@ export function ReviewView({
     setSrsRoundCursor(0);
     setSrsRoundMissed([]);
     setSrsRoundRightCount(0);
+    setSrsOutcomesLog([]);
+    setComboStreak(0);
     setIsCramRound(false);
+    if (filteredDueQueue.length === 0) {
+      setInFocusTheatre(false);
+    }
     resetCardInteractionState();
   }
 
@@ -954,6 +983,8 @@ export function ReviewView({
     setFocusedCustomItems(customReplayIds);
     setFocusedMissedIds([]);
     setFocusedRightCount(0);
+    setFocusedOutcomesLog([]);
+    setComboStreak(0);
     resetFocusedInteraction();
   }
 
@@ -1009,7 +1040,11 @@ export function ReviewView({
     const isRight = choiceIdx === activeFocusedExercise.q.correctIndex;
     if (isRight) {
       setFocusedRightCount((n) => n + 1);
+      setComboStreak((c) => c + 1);
+      setFocusedOutcomesLog((prev) => [...prev, 'right']);
     } else {
+      setComboStreak(0);
+      setFocusedOutcomesLog((prev) => [...prev, 'wrong']);
       setFocusedMissedIds((prev) =>
         prev.includes(activeFocusedExercise.id) ? prev : [...prev, activeFocusedExercise.id]
       );
@@ -1058,6 +1093,8 @@ export function ReviewView({
 
   function selectZone(nextZone: ReviewZoneId) {
     setZone(nextZone);
+    setInFocusTheatre(false);
+    setComboStreak(0);
     if (nextZone !== 'topics') {
       setSelectedTopicId(null);
       onSelectTopicRoute?.(null);
@@ -1354,81 +1391,77 @@ export function ReviewView({
   }
 
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・稽古反復</span>
-        <span className="book-spine-accent">記憶・特訓・道場・主題</span>
-      </aside>
-
-      <div className="stack-lg">
-        <header className="stack-sm section-divider-bottom">
+    <div className="review-studio-canvas stack-lg">
+      {!inFocusTheatre && (
+        <header className="review-hub-header">
           <div className="row-between">
-            <span className="kicker">
-              稽古場 · TRẠM LUYỆN TẬP THÍCH ỨNG THEO HIỆP NGẮN ({sessionSize} MỤC / HIỆP)
-            </span>
-            <span className="mono-folio text-muted text-xs">
-              Trần trình độ đã mở: <strong>{highestUnlockedLevel.toUpperCase()}</strong> · Đến hạn hôm nay:{' '}
-              <strong>{filteredDueQueue.length}</strong>
+            <div>
+              <span className="eyebrow-pill">
+                TRẠM LUYỆN PHẢN XẠ · TRẦN BẬC {highestUnlockedLevel.toUpperCase()}
+              </span>
+              <h1 className="title-section mt-xs">Luyện trí nhớ theo hiệp ngắn</h1>
+            </div>
+            <span className="stat-pill tone-coral">
+              Đến hạn hôm nay: {filteredDueQueue.length}
             </span>
           </div>
-          <h1 className="title-section">
-            Ôn thẻ SRS thông minh, Rèn chuyên biệt theo Chặng & Võ luyện phản xạ
-          </h1>
 
-          <div className="volume-strip" role="tablist" aria-label="Chọn trạm thực hành trong mục Ôn tập">
+          <div className="island-selector-strip" role="tablist" aria-label="Chọn trạm thực hành trong mục Ôn tập">
             <button
               type="button"
               role="tab"
               aria-selected={zone === 'srs'}
-              className={`volume-tab ${zone === 'srs' ? 'active' : ''}`}
+              className={`island-tab-pill ${zone === 'srs' ? 'active' : ''}`}
               onClick={() => selectZone('srs')}
             >
-              <span>復習 · Ôn thẻ đến hạn ({filteredDueQueue.length})</span>
+              <span>Ôn thẻ SRS ({filteredDueQueue.length})</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={zone === 'focused'}
-              className={`volume-tab ${zone === 'focused' ? 'active' : ''}`}
+              className={`island-tab-pill ${zone === 'focused' ? 'active' : ''}`}
               onClick={() => selectZone('focused')}
             >
-              <span>特訓 · Rèn chuyên biệt theo Chặng</span>
+              <span>Rèn theo Chặng</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={zone === 'dojo'}
-              className={`volume-tab ${zone === 'dojo' ? 'active' : ''}`}
+              className={`island-tab-pill ${zone === 'dojo' ? 'active' : ''}`}
               onClick={() => selectZone('dojo')}
             >
-              <span>道場 · Võ đường phản xạ</span>
+              <span>Võ đường phản xạ</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={zone === 'topics'}
-              className={`volume-tab ${zone === 'topics' ? 'active' : ''}`}
+              className={`island-tab-pill ${zone === 'topics' ? 'active' : ''}`}
               onClick={() => selectZone('topics')}
             >
-              <span>主題 · 12 Chuyên đề ({thematicPacks.length * 20 || 240} từ)</span>
+              <span>12 Chuyên đề ({thematicPacks.length * 20 || 240} từ)</span>
             </button>
           </div>
         </header>
+      )}
 
-        {voiceMissing && (
-          <div className="voice-notice">
-            Hệ điều hành hiện chưa có gói giọng tiếng Nhật (ja-JP). Hãy cài thêm gói ngôn ngữ Japanese để nghe phát âm.
-          </div>
-        )}
+      {voiceMissing && (
+        <div className="voice-notice">
+          Hệ điều hành hiện chưa có gói giọng tiếng Nhật (ja-JP). Hãy cài thêm gói ngôn ngữ Japanese để nghe phát âm.
+        </div>
+      )}
 
-        {/* ================= ZONE 1: SMART MULTI-MECHANISM SRS MICRO-SESSIONS ================= */}
-        {zone === 'srs' && (
-          <div className="stack-lg">
+      {/* ================= ZONE 1: SMART MULTI-MECHANISM SRS MICRO-SESSIONS ================= */}
+      {zone === 'srs' && (
+        <div className="stack-lg">
+          {!inFocusTheatre && (
             <section className="paper-sheet stack-md" aria-label="Bộ lọc phạm vi và nhịp độ hiệp ôn SRS">
               <div className="exam-score-grid">
                 <div className="exam-score-cell">
                   <div className="field">
-                    <label htmlFor="srs-level-scope">Phạm vi bậc năng lực</label>
+                    <label htmlFor="srs-level-scope">Phạm vi đảo trình độ</label>
                     <select
                       id="srs-level-scope"
                       className="select"
@@ -1441,12 +1474,12 @@ export function ReviewView({
                       <option value="unlocked">
                         Đúng bậc đã mở (Kana → {highestUnlockedLevel.toUpperCase()})
                       </option>
-                      <option value="kana">Chỉ Quyển 零 · Kana</option>
-                      <option value="n5">Chỉ Quyển 一 · JLPT N5</option>
-                      <option value="n4">Chỉ Quyển 二 · JLPT N4</option>
-                      <option value="n3">Chỉ Quyển 三 · JLPT N3</option>
-                      <option value="n2">Chỉ Quyển 四 · JLPT N2</option>
-                      <option value="n1">Chỉ Quyển 五 · JLPT N1</option>
+                      <option value="kana">Chỉ Đảo 0 · Kana</option>
+                      <option value="n5">Chỉ Đảo 1 · JLPT N5</option>
+                      <option value="n4">Chỉ Đảo 2 · JLPT N4</option>
+                      <option value="n3">Chỉ Đảo 3 · JLPT N3</option>
+                      <option value="n2">Chỉ Đảo 4 · JLPT N2</option>
+                      <option value="n1">Chỉ Đảo 5 · JLPT N1</option>
                       {adminUnlockAll && <option value="all">Toàn bộ mọi bậc (Admin)</option>}
                     </select>
                   </div>
@@ -1454,7 +1487,7 @@ export function ReviewView({
 
                 <div className="exam-score-cell">
                   <div className="field">
-                    <label htmlFor="srs-category-scope">Cơ chế kiến thức cần ôn</label>
+                    <label htmlFor="srs-category-scope">Nhóm thẻ cần ôn</label>
                     <select
                       id="srs-category-scope"
                       className="select"
@@ -1462,16 +1495,16 @@ export function ReviewView({
                       onChange={(e) => setSrsCategoryScope(e.target.value as SrsCategoryScope)}
                     >
                       <option value="all">Tất cả (Tự đổi bài tập theo loại thẻ)</option>
-                      <option value="kanji">漢字 · Chữ Hán (3 tầng & chữ gần giống)</option>
-                      <option value="vocab">語彙 · Từ vựng (2 chiều & đục lỗ câu)</option>
-                      <option value="grammar">文法 · Ngữ pháp (Đục lỗ câu mẫu) & Câu sai</option>
+                      <option value="kanji">Chữ Hán (3 tầng & chữ dễ nhầm)</option>
+                      <option value="vocab">Từ vựng (2 chiều & đục lỗ câu)</option>
+                      <option value="grammar">Ngữ pháp & Câu sai đề thi</option>
                     </select>
                   </div>
                 </div>
 
                 <div className="exam-score-cell">
                   <div className="field">
-                    <label htmlFor="srs-session-size">Số thẻ mỗi hiệp ngắn</label>
+                    <label htmlFor="srs-session-size">Độ dài mỗi hiệp</label>
                     <select
                       id="srs-session-size"
                       className="select"
@@ -1480,7 +1513,7 @@ export function ReviewView({
                     >
                       {PRACTICE_SESSION_SIZES.map((sz) => (
                         <option key={sz} value={sz}>
-                          {sz} thẻ / hiệp ({sz === 10 ? 'Nhanh ~3 phút' : sz === 15 ? 'Vừa ~5 phút' : 'Sâu ~7 phút'})
+                          {sz} thẻ / hiệp ({sz === 10 ? '~3 phút' : sz === 15 ? '~5 phút' : '~7 phút'})
                         </option>
                       ))}
                     </select>
@@ -1491,7 +1524,7 @@ export function ReviewView({
               {(seedableFromStamped.kanjiIds.length > 0 || seedableFromStamped.vocabIds.length > 0) && (
                 <div className="ruled-callout row-between">
                   <span className="text-sm">
-                    Bạn có chương mới đóng ấn trong Lộ trình chưa đưa thẻ vào lịch ôn SRS:
+                    Có thẻ từ chương mới đóng ấn chưa nạp vào lịch ôn SRS:
                   </span>
                   <div className="row-wrap">
                     {seedableFromStamped.kanjiIds.length > 0 && (
@@ -1500,7 +1533,7 @@ export function ReviewView({
                         className="btn btn-sm btn-primary"
                         onClick={() => handleSeedStampedCards('kanji')}
                       >
-                        + Nạp {seedableFromStamped.kanjiIds.length} thẻ Chữ Hán đã học
+                        + Nạp {seedableFromStamped.kanjiIds.length} Chữ Hán
                       </button>
                     )}
                     {seedableFromStamped.vocabIds.length > 0 && (
@@ -1509,7 +1542,7 @@ export function ReviewView({
                         className="btn btn-sm"
                         onClick={() => handleSeedStampedCards('vocab')}
                       >
-                        + Nạp {seedableFromStamped.vocabIds.length} thẻ Từ vựng đã học
+                        + Nạp {seedableFromStamped.vocabIds.length} Từ vựng
                       </button>
                     )}
                   </div>
@@ -1521,65 +1554,128 @@ export function ReviewView({
                   {seedFeedback}
                 </div>
               )}
-            </section>
 
-            {isSrsRoundFinished ? (
-              <section className="okuzuke-frame stack-md" role="status" aria-live="polite">
-                <div className="row-between hairline-bottom">
-                  <div>
-                    <span className="kicker">一区切り · KHÓA SỔ HIỆP ÔN NGẮN ({effectiveSrsQueue.length} MỤC)</span>
-                    <h2 className="title-section mt-xs">
-                      Bạn đã hoàn thành hiệp {effectiveSrsQueue.length} thẻ · Vững ngay: {srsRoundRightCount}/
-                      {effectiveSrsQueue.length}
-                    </h2>
+              {effectiveSrsQueue.length > 0 && (
+                <div className="lobby-launch-row">
+                  <div className="stack-xs">
+                    <strong className="title-item">
+                      Sẵn sàng hiệp ngắn {effectiveSrsQueue.length} thẻ đến hạn
+                    </strong>
+                    <span className="text-xs text-muted">
+                      Khi bấm bắt đầu, thanh menu ngoài sẽ ẩn để bạn tập trung tối đa vào mặt chữ Nhật.
+                    </span>
                   </div>
-                  <span className="brand-seal">{srsRoundMissed.length === 0 ? '極' : '修'}</span>
-                </div>
-
-                <p className="text-sm text-muted">
-                  {srsRoundMissed.length > 0
-                    ? `Trong hiệp vừa rồi có ${srsRoundMissed.length} mục bạn còn ngập ngừng hoặc chọn nhầm. Hãy bấm ôn lại riêng ${srsRoundMissed.length} mục này ngay để khóa chặt trí nhớ trước khi sang hiệp mới.`
-                    : filteredDueQueue.length > 0
-                      ? `Trí nhớ rất chắc! Sổ hôm nay vẫn còn ${filteredDueQueue.length} thẻ đến hạn đang chờ ở các hiệp tiếp theo.`
-                      : 'Tuyệt vời! Bạn đã xử lý gọn toàn bộ thẻ đến hạn trong ngày.'}
-                </p>
-
-                <div className="row-wrap">
-                  {srsRoundMissed.length > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-seal"
-                      onClick={handleReplaySrsMissed}
-                    >
-                      Ôn lại ngay {srsRoundMissed.length} mục vừa nhầm →
-                    </button>
-                  )}
                   <button
                     type="button"
-                    className="btn btn-primary"
-                    onClick={handleStartNextSrsRound}
+                    className="cta-pill-btn"
+                    onClick={() => {
+                      setSrsOutcomesLog([]);
+                      setComboStreak(0);
+                      setInFocusTheatre(true);
+                    }}
                   >
-                    {filteredDueQueue.length > 0
-                      ? `Mở hiệp ${Math.min(sessionSize, filteredDueQueue.length)} thẻ tiếp theo →`
-                      : 'Về bảng tổng kết & Ôn tăng cường'}
+                    <span>Bắt đầu hiệp {effectiveSrsQueue.length} thẻ</span>
+                    <span className="cta-arrow-orb" aria-hidden="true">
+                      ↗
+                    </span>
                   </button>
                 </div>
-              </section>
-            ) : activeCard ? (
-              <section className="paper-sheet stack-lg">
-                <div className="session-meter-bar">
-                  <span className="mono-folio text-xs font-semibold">
-                    {isCramRound ? 'ÔN TĂNG CƯỜNG' : 'HIỆP HIỆN TẠI'} · MỤC{' '}
-                    {String(srsRoundCursor + 1).padStart(2, '0')} /{' '}
-                    {String(effectiveSrsQueue.length).padStart(2, '0')}
+              )}
+            </section>
+          )}
+
+          {inFocusTheatre && isSrsRoundFinished ? (
+            <section className="okuzuke-frame stack-md" role="status" aria-live="polite">
+              <div className="michi-celebration-strip">
+                <img
+                  src="/images/island_n1.webp"
+                  alt="Đạo sĩ Michi trao ấn hoàn thành hiệp"
+                  className="michi-celebration-img"
+                />
+                <div className="stack-xs">
+                  <span className="eyebrow-pill">ĐẠO SĨ MICHI TRAO ẤN HOÀN THÀNH HIỆP</span>
+                  <h2 className="title-section">
+                    Hoàn tất hiệp {effectiveSrsQueue.length} thẻ · Vững ngay: {srsRoundRightCount}/
+                    {effectiveSrsQueue.length}
+                  </h2>
+                </div>
+                <span className="brand-seal">{srsRoundMissed.length === 0 ? '極' : '修'}</span>
+              </div>
+
+              <p className="text-sm text-muted">
+                {srsRoundMissed.length > 0
+                  ? `Có ${srsRoundMissed.length} mục bạn còn ngập ngừng hoặc chọn nhầm. Hãy ôn lại riêng ${srsRoundMissed.length} mục này ngay để khóa chặt trí nhớ.`
+                  : filteredDueQueue.length > 0
+                    ? `Trí nhớ rất chắc! Sổ hôm nay còn ${filteredDueQueue.length} thẻ đến hạn ở hiệp tiếp theo.`
+                    : 'Tuyệt vời! Bạn đã xử lý gọn toàn bộ thẻ đến hạn trong ngày.'}
+              </p>
+
+              <div className="row-wrap">
+                {srsRoundMissed.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-seal"
+                    onClick={handleReplaySrsMissed}
+                  >
+                    Ôn lại ngay {srsRoundMissed.length} mục vừa nhầm →
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="cta-pill-btn"
+                  onClick={handleStartNextSrsRound}
+                >
+                  <span>
+                    {filteredDueQueue.length > 0
+                      ? `Sang hiệp ${Math.min(sessionSize, filteredDueQueue.length)} thẻ kế tiếp`
+                      : 'Hoàn tất · Về Sảnh Ôn tập'}
                   </span>
-                  <span className="mono-folio text-xs text-muted">
-                    Vững trong hiệp: {srsRoundRightCount} · Cần nhắc lại: {srsRoundMissed.length}
-                    {!isCramRound && filteredDueQueue.length > effectiveSrsQueue.length
-                      ? ` · (Còn ${filteredDueQueue.length - effectiveSrsQueue.length} thẻ ở hiệp sau)`
-                      : ''}
+                  <span className="cta-arrow-orb" aria-hidden="true">
+                    ↗
+                  </span>
+                </button>
+              </div>
+            </section>
+          ) : inFocusTheatre && activeCard ? (
+            <div className="theatre-stage-wrap stack-md">
+              <div className="theatre-top-pill">
+                <button
+                  type="button"
+                  className="pill-ghost-btn text-xs"
+                  onClick={() => setInFocusTheatre(false)}
+                >
+                  ← Về Sảnh chọn
+                </button>
+
+                <div className="bamboo-progress-strip" aria-label="Tiến độ các thẻ trong hiệp">
+                  {effectiveSrsQueue.map((item, idx) => {
+                    const st = srsOutcomesLog[idx];
+                    const segCls =
+                      st === 'right'
+                        ? 'is-right'
+                        : st === 'wrong'
+                          ? 'is-wrong'
+                          : idx === srsRoundCursor
+                            ? 'is-current'
+                            : '';
+                    return <span key={item.id} className={`bamboo-seg ${segCls}`} />;
+                  })}
+                  <span className="mono-folio text-xs font-semibold">
+                    {srsRoundCursor + 1}/{effectiveSrsQueue.length}
                   </span>
                 </div>
+
+                <div className="row-wrap">
+                  {comboStreak >= 2 && (
+                    <span className="combo-fire-pill">Combo x{comboStreak}</span>
+                  )}
+                  <span className="stat-pill tone-indigo">
+                    {activeCard.level === 'custom' ? 'CÁ NHÂN' : activeCard.level.toUpperCase()}
+                  </span>
+                </div>
+              </div>
+
+              <section className="paper-sheet theatre-card-sheet stack-lg">
 
                 <div className="row-between">
                   <div className="row-wrap">
@@ -2004,8 +2100,9 @@ export function ReviewView({
                   </div>
                 )}
               </section>
-            ) : (
-              /* WHEN 0 DUE CARDS REMAIN: BITE-SIZED CRAM PACKS */
+            </div>
+          ) : effectiveSrsQueue.length === 0 ? (
+            /* WHEN 0 DUE CARDS REMAIN: BITE-SIZED CRAM PACKS */
               <section className="paper-sheet stack-lg" aria-label="Ba gói ôn tăng cường tự chọn">
                 <div className="row-between hairline-bottom">
                   <div>
@@ -2075,215 +2172,250 @@ export function ReviewView({
                   </article>
                 </div>
               </section>
-            )}
+            ) : null}
           </div>
         )}
 
         {/* ================= ZONE 2: FOCUSED PILLAR PRACTICE BY LEVEL & UNIT (10/15/20 MICRO-SESSIONS) ================= */}
         {zone === 'focused' && (
           <div className="stack-lg">
-            <section className="paper-sheet stack-md" aria-label="Chọn mảng kiến thức, quyển và chặng rèn chuyên biệt">
-              <div className="volume-strip" role="tablist" aria-label="Chọn mảng rèn chuyên biệt">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={focusedPillar === 'kanji'}
-                  className={`volume-tab ${focusedPillar === 'kanji' ? 'active' : ''}`}
-                  onClick={() => {
-                    setFocusedPillar('kanji');
-                    if (focusedLevel === 'kana') setFocusedLevel('n5');
-                    setFocusedUnitId('ALL');
-                    resetFocusedRound(0, null);
-                  }}
-                >
-                  <span>漢字三段 · Chữ Hán 3 tầng & chữ dễ nhầm</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={focusedPillar === 'grammar'}
-                  className={`volume-tab ${focusedPillar === 'grammar' ? 'active' : ''}`}
-                  onClick={() => {
-                    setFocusedPillar('grammar');
-                    if (focusedLevel === 'kana') setFocusedLevel('n5');
-                    setFocusedUnitId('ALL');
-                    resetFocusedRound(0, null);
-                  }}
-                >
-                  <span>文法空欄 · Ngữ pháp đục lỗ câu mẫu</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={focusedPillar === 'vocab'}
-                  className={`volume-tab ${focusedPillar === 'vocab' ? 'active' : ''}`}
-                  onClick={() => {
-                    setFocusedPillar('vocab');
-                    setFocusedUnitId('ALL');
-                    resetFocusedRound(0, null);
-                  }}
-                >
-                  <span>語彙文脈 · Từ vựng đục lỗ ngữ cảnh</span>
-                </button>
-              </div>
-
-              <div className="exam-score-grid">
-                <div className="exam-score-cell">
-                  <div className="field">
-                    <label htmlFor="focused-level-select">Chọn Quyển (Khóa trần đúng bậc đã mở)</label>
-                    <select
-                      id="focused-level-select"
-                      className="select"
-                      value={focusedLevel}
-                      onChange={(e) => {
-                        setFocusedLevel(e.target.value as LevelId);
-                        setFocusedUnitId('ALL');
-                        resetFocusedRound(0, null);
-                      }}
-                    >
-                      {LEVEL_ORDER.filter((lvl) => {
-                        if (focusedPillar !== 'vocab' && lvl === 'kana') return false;
-                        if (adminUnlockAll) return true;
-                        const minUnlock = highestUnlockedRank >= 1 ? highestUnlockedRank : 1;
-                        return PRACTICE_LEVEL_RANK[lvl] <= minUnlock;
-                      }).map((lvl) => (
-                        <option key={lvl} value={lvl}>
-                          {lvl === 'kana' ? 'Quyển 零 · Kana' : `Quyển JLPT ${lvl.toUpperCase()}`}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            {!inFocusTheatre && (
+              <section className="paper-sheet stack-md" aria-label="Chọn mảng kiến thức, quyển và chặng rèn chuyên biệt">
+                <div className="pill-switch-group" role="tablist" aria-label="Chọn mảng rèn chuyên biệt">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={focusedPillar === 'kanji'}
+                    className={`pill-switch-btn ${focusedPillar === 'kanji' ? 'active' : ''}`}
+                    onClick={() => {
+                      setFocusedPillar('kanji');
+                      if (focusedLevel === 'kana') setFocusedLevel('n5');
+                      setFocusedUnitId('ALL');
+                      resetFocusedRound(0, null);
+                    }}
+                  >
+                    <span>Chữ Hán 3 tầng</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={focusedPillar === 'grammar'}
+                    className={`pill-switch-btn ${focusedPillar === 'grammar' ? 'active' : ''}`}
+                    onClick={() => {
+                      setFocusedPillar('grammar');
+                      if (focusedLevel === 'kana') setFocusedLevel('n5');
+                      setFocusedUnitId('ALL');
+                      resetFocusedRound(0, null);
+                    }}
+                  >
+                    <span>Ngữ pháp đục lỗ</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={focusedPillar === 'vocab'}
+                    className={`pill-switch-btn ${focusedPillar === 'vocab' ? 'active' : ''}`}
+                    onClick={() => {
+                      setFocusedPillar('vocab');
+                      setFocusedUnitId('ALL');
+                      resetFocusedRound(0, null);
+                    }}
+                  >
+                    <span>Từ vựng ngữ cảnh</span>
+                  </button>
                 </div>
 
-                <div className="exam-score-cell">
-                  <div className="field">
-                    <label htmlFor="focused-unit-select">Chia theo từng Chặng nhỏ</label>
-                    <select
-                      id="focused-unit-select"
-                      className="select"
-                      value={focusedUnitId}
-                      onChange={(e) => {
-                        setFocusedUnitId(e.target.value);
-                        resetFocusedRound(0, null);
-                      }}
-                    >
-                      <option value="ALL">
-                        Toàn bộ {focusedUnitsForLevel.length} chặng {focusedLevel.toUpperCase()} (
-                        {focusedActivePillarMeta.levelTotal} {focusedActivePillarMeta.noun} · chia{' '}
-                        {Math.max(1, Math.ceil(focusedActivePillarMeta.levelTotal / sessionSize))}{' '}
-                        hiệp)
-                      </option>
-                      {focusedUnitsForLevel.map((u) => {
-                        const directCount = focusedActivePillarMeta.byUnit[u.id] ?? 0;
-                        const countBadge =
-                          directCount > 0
-                            ? `${directCount} ${focusedActivePillarMeta.noun}`
-                            : `Ôn tổng kết ${focusedActivePillarMeta.levelTotal} ${focusedActivePillarMeta.noun}`;
-                        return (
-                          <option key={u.id} value={u.id}>
-                            Chặng {u.unitNumber} ({countBadge}): {u.title}
+                <div className="exam-score-grid">
+                  <div className="exam-score-cell">
+                    <div className="field">
+                      <label htmlFor="focused-level-select">Chọn Đảo trình độ</label>
+                      <select
+                        id="focused-level-select"
+                        className="select"
+                        value={focusedLevel}
+                        onChange={(e) => {
+                          setFocusedLevel(e.target.value as LevelId);
+                          setFocusedUnitId('ALL');
+                          resetFocusedRound(0, null);
+                        }}
+                      >
+                        {LEVEL_ORDER.filter((lvl) => {
+                          if (focusedPillar !== 'vocab' && lvl === 'kana') return false;
+                          if (adminUnlockAll) return true;
+                          const minUnlock = highestUnlockedRank >= 1 ? highestUnlockedRank : 1;
+                          return PRACTICE_LEVEL_RANK[lvl] <= minUnlock;
+                        }).map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            {lvl === 'kana' ? 'Đảo 0 · Kana' : `Đảo JLPT ${lvl.toUpperCase()}`}
                           </option>
-                        );
-                      })}
-                    </select>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="exam-score-cell">
+                    <div className="field">
+                      <label htmlFor="focused-unit-select">Chia theo Chặng nhỏ</label>
+                      <select
+                        id="focused-unit-select"
+                        className="select"
+                        value={focusedUnitId}
+                        onChange={(e) => {
+                          setFocusedUnitId(e.target.value);
+                          resetFocusedRound(0, null);
+                        }}
+                      >
+                        <option value="ALL">
+                          Toàn bộ {focusedUnitsForLevel.length} chặng {focusedLevel.toUpperCase()} (
+                          {focusedActivePillarMeta.levelTotal} {focusedActivePillarMeta.noun} · chia{' '}
+                          {Math.max(1, Math.ceil(focusedActivePillarMeta.levelTotal / sessionSize))}{' '}
+                          hiệp)
+                        </option>
+                        {focusedUnitsForLevel.map((u) => {
+                          const directCount = focusedActivePillarMeta.byUnit[u.id] ?? 0;
+                          const countBadge =
+                            directCount > 0
+                              ? `${directCount} ${focusedActivePillarMeta.noun}`
+                              : `Ôn tổng kết ${focusedActivePillarMeta.levelTotal} ${focusedActivePillarMeta.noun}`;
+                          return (
+                            <option key={u.id} value={u.id}>
+                              Chặng {u.unitNumber} ({countBadge}): {u.title}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="exam-score-cell">
+                    <div className="field">
+                      <label htmlFor="focused-session-size">Số câu mỗi hiệp</label>
+                      <select
+                        id="focused-session-size"
+                        className="select"
+                        value={sessionSize}
+                        onChange={(e) => {
+                          setSessionSize(Number(e.target.value) as PracticeSessionSize);
+                          resetFocusedRound(0, null);
+                        }}
+                      >
+                        {PRACTICE_SESSION_SIZES.map((sz) => (
+                          <option key={sz} value={sz}>
+                            {sz} câu / hiệp ({sz === 10 ? '~3 phút' : sz === 15 ? '~5 phút' : '~7 phút'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
 
-                <div className="exam-score-cell">
-                  <div className="field">
-                    <label htmlFor="focused-session-size">Số câu mỗi hiệp</label>
-                    <select
-                      id="focused-session-size"
-                      className="select"
-                      value={sessionSize}
-                      onChange={(e) => {
-                        setSessionSize(Number(e.target.value) as PracticeSessionSize);
-                        resetFocusedRound(0, null);
+                {focusedRoundBundle.meta.isSynthesisFallback && selectedFocusedUnitObj && (
+                  <div className="ruled-callout stack-xs" role="note">
+                    <span className="kicker">
+                      HIỆP ÔN TỔNG KẾT ĐẢO {focusedLevel.toUpperCase()}
+                    </span>
+                    <p className="text-sm">
+                      Chặng {selectedFocusedUnitObj.unitNumber} là chặng tổng kết quyển{' '}
+                      {focusedLevel.toUpperCase()} (toàn bộ {focusedActivePillarMeta.levelTotal}{' '}
+                      {focusedActivePillarMeta.noun} mở mới đã phân bổ ở các chặng trước). Hệ thống
+                      rút sẵn hiệp ôn tổng hợp {focusedActivePillarMeta.noun} trọng tâm của toàn đảo{' '}
+                      {focusedLevel.toUpperCase()}.
+                    </p>
+                    {((focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 ||
+                      (focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 ||
+                      (focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id] ?? 0) > 0) && (
+                      <div className="row-wrap">
+                        {(focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
+                          focusedPillar !== 'kanji' && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                setFocusedPillar('kanji');
+                                resetFocusedRound(0, null);
+                              }}
+                            >
+                              Luyện {focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id]} chữ Hán
+                              mới Chặng {selectedFocusedUnitObj.unitNumber} →
+                            </button>
+                          )}
+                        {(focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
+                          focusedPillar !== 'grammar' && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                setFocusedPillar('grammar');
+                                resetFocusedRound(0, null);
+                              }}
+                            >
+                              Luyện {focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id]} mẫu
+                              Ngữ pháp Chặng {selectedFocusedUnitObj.unitNumber} →
+                            </button>
+                          )}
+                        {(focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
+                          focusedPillar !== 'vocab' && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                setFocusedPillar('vocab');
+                                resetFocusedRound(0, null);
+                              }}
+                            >
+                              Luyện {focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id]} Từ vựng
+                              Chặng {selectedFocusedUnitObj.unitNumber} →
+                            </button>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {focusedRoundBundle.items.length > 0 && (
+                  <div className="lobby-launch-row">
+                    <div className="stack-xs">
+                      <strong className="title-item">
+                        Hiệp {focusedRoundBundle.meta.activeRoundIndex + 1} /{' '}
+                        {focusedRoundBundle.meta.totalRounds} · {focusedRoundBundle.items.length} câu{' '}
+                        {focusedActivePillarMeta.noun} ({focusedLevel.toUpperCase()})
+                      </strong>
+                      <span className="text-xs text-muted">
+                        Vào Phòng học Tập trung toàn màn hình với thanh đốt tiến độ và chuỗi Combo.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="cta-pill-btn"
+                      onClick={() => {
+                        resetFocusedRound(focusedRoundIdx, null);
+                        setInFocusTheatre(true);
                       }}
                     >
-                      {PRACTICE_SESSION_SIZES.map((sz) => (
-                        <option key={sz} value={sz}>
-                          {sz} câu / hiệp ({sz === 10 ? '~3 phút' : sz === 15 ? '~5 phút' : '~7 phút'})
-                        </option>
-                      ))}
-                    </select>
+                      <span>Bắt đầu hiệp {focusedRoundBundle.items.length} câu</span>
+                      <span className="cta-arrow-orb" aria-hidden="true">
+                        ↗
+                      </span>
+                    </button>
                   </div>
-                </div>
-              </div>
+                )}
+              </section>
+            )}
 
-              {focusedRoundBundle.meta.isSynthesisFallback && selectedFocusedUnitObj && (
-                <div className="ruled-callout stack-xs" role="note">
-                  <span className="kicker">
-                    総括復習 · HIỆP ÔN TỔNG KẾT QUYỂN {focusedLevel.toUpperCase()}
-                  </span>
-                  <p className="text-sm">
-                    Chặng {selectedFocusedUnitObj.unitNumber} là chặng tổng kết quyển{' '}
-                    {focusedLevel.toUpperCase()} (toàn bộ {focusedActivePillarMeta.levelTotal}{' '}
-                    {focusedActivePillarMeta.noun} mở mới đã phân bổ ở các chặng trước). Hệ thống
-                    đang rút hiệp ôn tổng hợp {focusedActivePillarMeta.noun} trọng tâm của toàn
-                    quyển {focusedLevel.toUpperCase()}.
-                  </p>
-                  {((focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 ||
-                    (focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 ||
-                    (focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id] ?? 0) > 0) && (
-                    <div className="row-wrap">
-                      {(focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
-                        focusedPillar !== 'kanji' && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => {
-                              setFocusedPillar('kanji');
-                              resetFocusedRound(0, null);
-                            }}
-                          >
-                            Luyện {focusedUnitCounts.kanjiByUnit[selectedFocusedUnitObj.id]} chữ Hán
-                            mới Chặng {selectedFocusedUnitObj.unitNumber} →
-                          </button>
-                        )}
-                      {(focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
-                        focusedPillar !== 'grammar' && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => {
-                              setFocusedPillar('grammar');
-                              resetFocusedRound(0, null);
-                            }}
-                          >
-                            Luyện {focusedUnitCounts.grammarByUnit[selectedFocusedUnitObj.id]} mẫu
-                            Ngữ pháp Chặng {selectedFocusedUnitObj.unitNumber} →
-                          </button>
-                        )}
-                      {(focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id] ?? 0) > 0 &&
-                        focusedPillar !== 'vocab' && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => {
-                              setFocusedPillar('vocab');
-                              resetFocusedRound(0, null);
-                            }}
-                          >
-                            Luyện {focusedUnitCounts.vocabByUnit[selectedFocusedUnitObj.id]} Từ vựng
-                            Chặng {selectedFocusedUnitObj.unitNumber} →
-                          </button>
-                        )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {isFocusedRoundFinished ? (
+            {inFocusTheatre && isFocusedRoundFinished ? (
               <section className="okuzuke-frame stack-md" role="status" aria-live="polite">
-                <div className="row-between hairline-bottom">
-                  <div>
-                    <span className="kicker">
-                      特訓完了 · HOÀN TẤT HIỆP {focusedRoundBundle.meta.activeRoundIndex + 1} /{' '}
+                <div className="michi-celebration-strip">
+                  <img
+                    src="/images/island_n1.webp"
+                    alt="Đạo sĩ Michi trao ấn hoàn thành hiệp"
+                    className="michi-celebration-img"
+                  />
+                  <div className="stack-xs">
+                    <span className="eyebrow-pill">
+                      HOÀN TẤT HIỆP {focusedRoundBundle.meta.activeRoundIndex + 1} /{' '}
                       {focusedRoundBundle.meta.totalRounds} ({focusedLevel.toUpperCase()})
                     </span>
-                    <h2 className="title-section mt-xs">
+                    <h2 className="title-section">
                       Kết quả hiệp ngắn: Đúng {focusedRightCount} / {focusedRoundBundle.items.length} câu
                     </h2>
                   </div>
@@ -2294,8 +2426,8 @@ export function ReviewView({
 
                 <p className="text-sm text-muted">
                   {focusedMissedIds.length > 0
-                    ? `Bạn có ${focusedMissedIds.length} câu chọn nhầm trong hiệp này. Hãy ôn lại riêng ${focusedMissedIds.length} câu đó ngay trước khi mở hiệp ${sessionSize} câu kế tiếp.`
-                    : 'Bạn đã nắm chắc toàn bộ các câu trong hiệp này! Có thể chuyển sang hiệp tiếp theo của Chặng hoặc nghỉ ngơi.'}
+                    ? `Bạn có ${focusedMissedIds.length} câu chọn nhầm trong hiệp này. Hãy ôn lại riêng ${focusedMissedIds.length} câu đó ngay trước khi mở hiệp kế tiếp.`
+                    : 'Bạn đã nắm chắc toàn bộ các câu trong hiệp này! Có thể chuyển sang hiệp tiếp theo của Chặng hoặc đổi Chặng khác.'}
                 </p>
 
                 <div className="row-wrap">
@@ -2310,28 +2442,64 @@ export function ReviewView({
                   )}
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="cta-pill-btn"
                     onClick={() => resetFocusedRound(focusedRoundIdx + 1, null)}
                   >
-                    Sang hiệp kế tiếp ({sessionSize} câu tiếp theo) →
+                    <span>Sang hiệp kế tiếp ({sessionSize} câu)</span>
+                    <span className="cta-arrow-orb" aria-hidden="true">
+                      ↗
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="pill-ghost-btn"
+                    onClick={() => setInFocusTheatre(false)}
+                  >
+                    Đổi Chặng / Quyển
                   </button>
                 </div>
               </section>
-            ) : activeFocusedExercise ? (
-              <section className="paper-sheet stack-lg">
-                <div className="session-meter-bar">
-                  <span className="mono-folio text-xs font-semibold">
-                    {focusedCustomItems
-                      ? 'ÔN LẠI CÂU SAI'
-                      : `HIỆP ${focusedRoundBundle.meta.activeRoundIndex + 1} / ${focusedRoundBundle.meta.totalRounds}`}{' '}
-                    · CÂU {String(focusedCursor + 1).padStart(2, '0')} /{' '}
-                    {String(focusedRoundBundle.items.length).padStart(2, '0')}
-                  </span>
-                  <span className="mono-folio text-xs text-muted">
-                    Đúng: {focusedRightCount} · Nhầm: {focusedMissedIds.length} · Trần đáp án nhiễu:{' '}
-                    {focusedRoundBundle.ceiling.toUpperCase()}
-                  </span>
+            ) : inFocusTheatre && activeFocusedExercise ? (
+              <div className="theatre-stage-wrap stack-md">
+                <div className="theatre-top-pill">
+                  <button
+                    type="button"
+                    className="pill-ghost-btn text-xs"
+                    onClick={() => setInFocusTheatre(false)}
+                  >
+                    ← Đổi Chặng / Sảnh chọn
+                  </button>
+
+                  <div className="bamboo-progress-strip" aria-label="Tiến độ các câu trong hiệp">
+                    {focusedRoundBundle.items.map((it, idx) => {
+                      const st = focusedOutcomesLog[idx];
+                      const segCls =
+                        st === 'right'
+                          ? 'is-right'
+                          : st === 'wrong'
+                            ? 'is-wrong'
+                            : idx === focusedCursor
+                              ? 'is-current'
+                              : '';
+                      return <span key={it.id} className={`bamboo-seg ${segCls}`} />;
+                    })}
+                    <span className="mono-folio text-xs font-semibold">
+                      {focusedCursor + 1}/{focusedRoundBundle.items.length}
+                    </span>
+                  </div>
+
+                  <div className="row-wrap">
+                    {comboStreak >= 2 && (
+                      <span className="combo-fire-pill">Combo x{comboStreak}</span>
+                    )}
+                    <span className="stat-pill tone-coral">
+                      {focusedLevel.toUpperCase()} · Hiệp {focusedRoundBundle.meta.activeRoundIndex + 1}/
+                      {focusedRoundBundle.meta.totalRounds}
+                    </span>
+                  </div>
                 </div>
+
+                <section className="paper-sheet theatre-card-sheet stack-lg">
 
                 {/* FOCUSED KANJI 3-TIER */}
                 {activeFocusedExercise.kind === 'kanji' && (
@@ -2742,12 +2910,9 @@ export function ReviewView({
                       </div>
                     );
                   })()}
-              </section>
-            ) : (
-              <div className="paper-sheet text-sm text-muted">
-                Chặng này hiện chưa có mục thuộc nhóm đang chọn; hãy chọn Chặng khác hoặc chọn "Toàn bộ các chặng".
+                </section>
               </div>
-            )}
+            ) : null}
           </div>
         )}
 
@@ -3186,7 +3351,6 @@ export function ReviewView({
             )}
           </div>
         )}
-      </div>
     </div>
   );
 }

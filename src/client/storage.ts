@@ -9,7 +9,8 @@ const GUEST_PROGRESS_STORAGE_KEY = 'fumimichi_guest_progress_v2';
 const USER_PROGRESS_KEY_PREFIX = 'fumimichi_user_progress_v2:';
 const USER_DIRTY_SYNC_KEY_PREFIX = 'fumimichi_user_dirty_v2:';
 const ACTIVE_OWNER_STORAGE_KEY = 'fumimichi_active_owner_v2';
-const THEME_STORAGE_KEY = 'fumimichi_theme_v1';
+const CACHED_AUTH_USER_STORAGE_KEY = 'fumimichi_cached_auth_user_v1';
+const THEME_STORAGE_KEY = 'fumimichi_theme_v2';
 const ADMIN_PIN_SESSION_KEY = 'fumimichi_admin_pin_session_v1';
 
 export type ThemeMode = 'light' | 'dark';
@@ -32,7 +33,7 @@ export function loadStoredTheme(): ThemeMode {
   } catch {
     // Ignore storage restriction
   }
-  return 'light';
+  return 'dark';
 }
 
 export function saveStoredTheme(mode: ThemeMode): void {
@@ -73,6 +74,43 @@ export function loadActiveStorageOwner(): string {
 export function saveActiveStorageOwner(owner: string): void {
   try {
     window.localStorage.setItem(ACTIVE_OWNER_STORAGE_KEY, owner.trim() || 'guest');
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function loadCachedAuthUser(): AuthUser | null {
+  try {
+    const raw = window.localStorage.getItem(CACHED_AUTH_USER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthUser>;
+    if (
+      parsed &&
+      typeof parsed.id === 'string' &&
+      parsed.id.trim().length > 0 &&
+      typeof parsed.email === 'string' &&
+      typeof parsed.displayName === 'string'
+    ) {
+      return {
+        id: parsed.id,
+        email: parsed.email,
+        displayName: parsed.displayName,
+        role: parsed.role === 'admin' ? 'admin' : 'reader',
+      };
+    }
+  } catch {
+    // Ignore malformed cache
+  }
+  return null;
+}
+
+export function saveCachedAuthUser(user: AuthUser | null): void {
+  try {
+    if (!user) {
+      window.localStorage.removeItem(CACHED_AUTH_USER_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(CACHED_AUTH_USER_STORAGE_KEY, JSON.stringify(user));
   } catch {
     // Ignore storage restriction
   }

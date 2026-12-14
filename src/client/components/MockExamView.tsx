@@ -33,6 +33,7 @@ interface MockExamViewProps {
     mode?: MockExamMode
   ) => void;
   onAddCustomCards?: (cards: CustomSrsCard[]) => void;
+  onRunningStateChange?: (running: boolean) => void;
 }
 
 const EXAM_LEVELS: readonly MockExamLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'] as const;
@@ -57,6 +58,7 @@ export function MockExamView({
   onBackToRoadmap,
   onCompleteMockExam,
   onAddCustomCards,
+  onRunningStateChange,
 }: MockExamViewProps) {
   const [bankPaper, setBankPaper] = useState<MockExamPaper | null>(null);
   const [examMode, setExamMode] = useState<MockExamMode>('set_a');
@@ -87,6 +89,13 @@ export function MockExamView({
       window.removeEventListener('offline', syncOnline);
     };
   }, []);
+
+  useEffect(() => {
+    onRunningStateChange?.(stage === 'running');
+    return () => {
+      onRunningStateChange?.(false);
+    };
+  }, [stage, onRunningStateChange]);
 
   useEffect(() => {
     let cancelled = false;

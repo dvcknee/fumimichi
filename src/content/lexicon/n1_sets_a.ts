@@ -9806,7 +9806,7 @@ export const N1_VOCAB_SETS_A: readonly UnitVocabSet[] = [
             "kanji": "繰",
             "sinoViet": "TAO",
             "strokes": 19,
-            "components": "糸 +  (cuộn tơ lặp đi lặp lại: 繰り返す)"
+            "components": "糸 (sợi tơ) + 喿 (cuộn tơ lặp đi lặp lại: 繰り返す)"
           }
         ]
       },

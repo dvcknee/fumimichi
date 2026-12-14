@@ -54,6 +54,7 @@ import {
   apiFetchSession,
   apiSyncProgress,
   clearGuestProgress,
+  clearLegacySessionAdminPin,
   clearLegacySharedProgress,
   getTodayYmd,
   isUserSyncDirty,
@@ -65,7 +66,6 @@ import {
   saveActiveStorageOwner,
   saveCachedAuthUser,
   saveGuestProgress,
-  saveSessionAdminPin,
   saveStoredTheme,
   saveUserProgressCache,
   setUserSyncDirty,
@@ -1154,7 +1154,7 @@ export function App() {
               window.clearTimeout(syncTimerRef.current);
               syncTimerRef.current = null;
             }
-            saveSessionAdminPin(null);
+            clearLegacySessionAdminPin();
             clearLegacySharedProgress();
             saveActiveStorageOwner('guest');
             saveCachedAuthUser(null);

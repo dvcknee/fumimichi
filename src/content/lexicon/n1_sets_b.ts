@@ -32352,7 +32352,7 @@ export const N1_VOCAB_SETS_B: readonly UnitVocabSet[] = [
             "kanji": "操",
             "sinoViet": "THAO",
             "strokes": 16,
-            "components": "扌 +  (điều khiển vận hành: 操作, 体操)"
+            "components": "扌 (bàn tay) + 喿 (điều khiển vận hành: 操作, 体操)"
           }
         ]
       },

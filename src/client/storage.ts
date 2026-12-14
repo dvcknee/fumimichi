@@ -11,7 +11,7 @@ const USER_DIRTY_SYNC_KEY_PREFIX = 'fumimichi_user_dirty_v2:';
 const ACTIVE_OWNER_STORAGE_KEY = 'fumimichi_active_owner_v2';
 const CACHED_AUTH_USER_STORAGE_KEY = 'fumimichi_cached_auth_user_v1';
 const THEME_STORAGE_KEY = 'fumimichi_theme_v2';
-const ADMIN_PIN_SESSION_KEY = 'fumimichi_admin_pin_session_v1';
+const LEGACY_ADMIN_PIN_SESSION_KEY = 'fumimichi_admin_pin_session_v1';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -202,36 +202,22 @@ export function setUserSyncDirty(userId: string, dirty: boolean): void {
   }
 }
 
-export function loadSessionAdminPin(): string {
+export function clearLegacySessionAdminPin(): void {
   try {
-    return window.sessionStorage.getItem(ADMIN_PIN_SESSION_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveSessionAdminPin(pin: string | null): void {
-  try {
-    if (pin && pin.trim()) {
-      window.sessionStorage.setItem(ADMIN_PIN_SESSION_KEY, pin.trim());
-    } else {
-      window.sessionStorage.removeItem(ADMIN_PIN_SESSION_KEY);
-    }
+    window.sessionStorage.removeItem(LEGACY_ADMIN_PIN_SESSION_KEY);
   } catch {
     // Ignore sessionStorage restrictions
   }
 }
 
-function buildAdminHeaders(json: boolean = false, overridePin?: string): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (json) {
-    headers['Content-Type'] = 'application/json';
+export class AdminStepUpRequiredError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code: string = 'ADMIN_PIN_REQUIRED') {
+    super(message);
+    this.name = 'AdminStepUpRequiredError';
+    this.code = code;
   }
-  const pin = overridePin !== undefined ? overridePin : loadSessionAdminPin();
-  if (pin) {
-    headers['X-Fumimichi-Admin-Pin'] = pin;
-  }
-  return headers;
 }
 
 export async function apiFetchSession(): Promise<{
@@ -329,21 +315,48 @@ export async function apiSyncProgress(progress: UserProgressState): Promise<User
 export interface AdminPinStatusResponse {
   configured: boolean;
   verified: boolean;
+  verifiedUntil?: string | null;
   updatedAt?: string;
   code?: string;
   error?: string;
 }
 
-export async function apiFetchAdminPinStatus(candidatePin?: string): Promise<AdminPinStatusResponse> {
+export async function apiFetchAdminPinStatus(): Promise<AdminPinStatusResponse> {
   const res = await fetch('/api/admin/pin-status', {
     credentials: 'include',
-    headers: buildAdminHeaders(false, candidatePin),
   });
   const data = (await res.json()) as AdminPinStatusResponse;
   if (!res.ok && res.status !== 403 && res.status !== 429) {
     throw new Error(data.error ?? 'Không thể kiểm tra trạng thái Khóa ấn Quản trị.');
   }
   return data;
+}
+
+export async function apiVerifyAdminPin(pin: string): Promise<AdminPinStatusResponse> {
+  const res = await fetch('/api/admin/pin-verify', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin }),
+  });
+  const data = (await res.json()) as AdminPinStatusResponse;
+  if (!res.ok) {
+    throw new Error(data.error ?? 'Mã khóa ấn Quản trị lớp 2 chưa chính xác.');
+  }
+  return data;
+}
+
+export async function apiLockAdminStepUp(): Promise<void> {
+  try {
+    await fetch('/api/admin/pin-lock', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    // Ignore transient network errors when manually locking locally
+  }
 }
 
 export async function apiSetupAdminPin(payload: {
@@ -363,6 +376,17 @@ export async function apiSetupAdminPin(payload: {
   }
 }
 
+function throwAdminApiError(
+  status: number,
+  data: { error?: string; code?: string },
+  fallbackMsg: string
+): never {
+  if (status === 403 && (data.code === 'ADMIN_PIN_REQUIRED' || data.code === 'ADMIN_PIN_SETUP_REQUIRED')) {
+    throw new AdminStepUpRequiredError(data.error ?? fallbackMsg, data.code);
+  }
+  throw new Error(data.error ?? fallbackMsg);
+}
+
 export async function apiFetchAdminDashboard(params?: {
   q?: string;
   level?: string;
@@ -378,11 +402,10 @@ export async function apiFetchAdminDashboard(params?: {
 
   const res = await fetch(`/api/admin/dashboard${querySuffix}`, {
     credentials: 'include',
-    headers: buildAdminHeaders(false),
   });
-  const data = (await res.json()) as AdminDashboardReport & { error?: string };
+  const data = (await res.json()) as AdminDashboardReport & { error?: string; code?: string };
   if (!res.ok || !data.overview || !Array.isArray(data.readers)) {
-    throw new Error(data.error ?? 'Không thể tải Sổ bộ Quản trị.');
+    throwAdminApiError(res.status, data, 'Không thể tải Sổ bộ Quản trị.');
   }
   return data;
 }
@@ -391,12 +414,12 @@ export async function apiAdminResetPassword(userId: string, newPassword: string)
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/reset-password`, {
     method: 'POST',
     credentials: 'include',
-    headers: buildAdminHeaders(true),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ newPassword }),
   });
-  const data = (await res.json()) as { ok?: boolean; error?: string };
+  const data = (await res.json()) as { ok?: boolean; error?: string; code?: string };
   if (!res.ok || !data.ok) {
-    throw new Error(data.error ?? 'Đặt lại mật khẩu chưa thành công.');
+    throwAdminApiError(res.status, data, 'Đặt lại mật khẩu chưa thành công.');
   }
 }
 
@@ -404,12 +427,12 @@ export async function apiAdminRevokeSessions(userId: string): Promise<void> {
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`, {
     method: 'POST',
     credentials: 'include',
-    headers: buildAdminHeaders(true),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ revoke: true }),
   });
-  const data = (await res.json()) as { ok?: boolean; error?: string };
+  const data = (await res.json()) as { ok?: boolean; error?: string; code?: string };
   if (!res.ok || !data.ok) {
-    throw new Error(data.error ?? 'Thu hồi phiên đăng nhập chưa thành công.');
+    throwAdminApiError(res.status, data, 'Thu hồi phiên đăng nhập chưa thành công.');
   }
 }
 
@@ -417,12 +440,12 @@ export async function apiAdminDeleteUser(userId: string, confirmEmail: string): 
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/delete`, {
     method: 'POST',
     credentials: 'include',
-    headers: buildAdminHeaders(true),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ confirmEmail }),
   });
-  const data = (await res.json()) as { ok?: boolean; error?: string };
+  const data = (await res.json()) as { ok?: boolean; error?: string; code?: string };
   if (!res.ok || !data.ok) {
-    throw new Error(data.error ?? 'Xóa tài khoản chưa thành công.');
+    throwAdminApiError(res.status, data, 'Xóa tài khoản chưa thành công.');
   }
 }
 
@@ -444,12 +467,12 @@ export async function apiAdminCheckCloudHealth(): Promise<AdminCloudHealthReport
   const res = await fetch('/api/admin/health', {
     method: 'POST',
     credentials: 'include',
-    headers: buildAdminHeaders(true),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ probe: true }),
   });
-  const data = (await res.json()) as AdminCloudHealthReport & { error?: string };
+  const data = (await res.json()) as AdminCloudHealthReport & { error?: string; code?: string };
   if (!res.ok || typeof data.d1ReadWriteOk !== 'boolean') {
-    throw new Error(data.error ?? 'Không thể kiểm tra sức khỏe Đám mây D1.');
+    throwAdminApiError(res.status, data, 'Không thể kiểm tra sức khỏe Đám mây D1.');
   }
   return data;
 }

@@ -465,14 +465,15 @@ async function warmBrowserAppShellCache(): Promise<void> {
   }
   try {
     const keys = await window.caches.keys();
-    const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v6.4';
-    const cache = await window.caches.open(targetCacheName);
+    const targetShellCache =
+      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v6.5';
+    const [shellCache, mediaCache] = await Promise.all([
+      window.caches.open(targetShellCache),
+      window.caches.open('fumimichi-media-v1'),
+    ]);
 
-    const urlsToWarm = new Set<string>([
-      '/',
-      '/favicon.svg',
-      '/site.webmanifest',
+    const shellUrls = new Set<string>(['/', '/favicon.svg', '/site.webmanifest']);
+    const mediaUrls = new Set<string>([
       '/images/hero_island.webp',
       '/images/michi_scholar.webp',
       '/images/island_kana.webp',
@@ -505,23 +506,30 @@ async function warmBrowserAppShellCache(): Promise<void> {
         try {
           const parsed = new URL(raw, window.location.origin);
           if (parsed.origin === window.location.origin && parsed.pathname.startsWith('/assets/')) {
-            urlsToWarm.add(parsed.pathname);
+            shellUrls.add(parsed.pathname);
           }
         } catch {
           // Ignore malformed asset URL
         }
       });
 
-    await Promise.all(
-      Array.from(urlsToWarm).map(async (path) => {
-        const existing = await cache.match(path);
-        if (existing) return;
-        const res = await fetch(path, { credentials: 'same-origin' });
-        if (res.ok) {
-          await cache.put(path, res.clone());
-        }
-      })
-    );
+    const warmGroup = async (targetCache: Cache, urls: Set<string>) => {
+      await Promise.all(
+        Array.from(urls).map(async (path) => {
+          const existing = await targetCache.match(path);
+          if (existing) return;
+          const res = await fetch(path, { credentials: 'same-origin' });
+          if (res.ok) {
+            await targetCache.put(path, res.clone());
+          }
+        })
+      );
+    };
+
+    await Promise.all([
+      warmGroup(shellCache, shellUrls),
+      warmGroup(mediaCache, mediaUrls),
+    ]);
   } catch {
     // Ignore storage quota or private-browsing cache restrictions
   }

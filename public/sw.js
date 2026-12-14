@@ -1,4 +1,6 @@
-const CACHE_NAME = 'fumimichi-offline-v6.4';
+const SHELL_CACHE_NAME = 'fumimichi-shell-v6.5';
+const MEDIA_CACHE_NAME = 'fumimichi-media-v1';
+
 const CORE_SHELL_URLS = [
   '/',
   '/favicon.svg',
@@ -6,6 +8,9 @@ const CORE_SHELL_URLS = [
   '/apple-touch-icon.png',
   '/icon-192.png',
   '/site.webmanifest',
+];
+
+const CORE_MEDIA_URLS = [
   '/images/hero_island.webp',
   '/images/michi_scholar.webp',
   '/fonts/be-vietnam-pro-400-vietnamese.woff2',
@@ -66,24 +71,24 @@ async function buildAudioResponseFromCache(req, cachedRes) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then(async (cache) => {
-        await cache.addAll(CORE_SHELL_URLS);
+    Promise.all([
+      caches.open(SHELL_CACHE_NAME).then(async (shellCache) => {
+        await shellCache.addAll(CORE_SHELL_URLS);
         try {
-          const rootRes = await cache.match('/');
+          const rootRes = await shellCache.match('/');
           if (rootRes) {
             const html = await rootRes.clone().text();
             const shellAssets = extractAppShellAssetsFromHtml(html);
             if (shellAssets.length > 0) {
-              await cache.addAll(shellAssets);
+              await shellCache.addAll(shellAssets);
             }
           }
         } catch {
           // App shell assets will also be cached on demand or via offline preloader
         }
-      })
-      .then(() => self.skipWaiting())
+      }),
+      caches.open(MEDIA_CACHE_NAME).then((mediaCache) => mediaCache.addAll(CORE_MEDIA_URLS)),
+    ]).then(() => self.skipWaiting())
   );
 });
 
@@ -94,7 +99,11 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME && key.startsWith('fumimichi-offline-')) {
+            // Preserve MEDIA_CACHE_NAME across shell deployments so downloaded MP3s and fonts stay intact
+            if (key === MEDIA_CACHE_NAME || key === SHELL_CACHE_NAME) {
+              return Promise.resolve(false);
+            }
+            if (key.startsWith('fumimichi-offline-') || key.startsWith('fumimichi-shell-')) {
               return caches.delete(key);
             }
             return Promise.resolve(false);
@@ -126,10 +135,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. On-demand Listening Audio (/audio/*.mp3) -> Cache full 200 response safely without 206 Partial Content errors
+  // 1. On-demand Listening Audio (/audio/*.mp3) -> Persist in long-lived MEDIA_CACHE_NAME (full 200 response)
   if (url.origin === self.location.origin && url.pathname.startsWith('/audio/') && url.pathname.endsWith('.mp3')) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      caches.open(MEDIA_CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(url.pathname);
         if (cached) {
           return buildAudioResponseFromCache(req, cached);
@@ -149,50 +158,71 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Immutable hashed Vite bundles (/assets/*) & local/remote fonts/icons -> Cache-First (status === 200 only)
-  const isImmutableAsset =
+  // 2A. Fonts & island artwork -> Persist in MEDIA_CACHE_NAME across releases
+  const isPersistentMedia =
     isGoogleFont ||
-    url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/fonts/') ||
     url.pathname.startsWith('/images/') ||
     url.pathname.endsWith('.woff2') ||
-    url.pathname.endsWith('.webp') ||
-    url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.ico') ||
-    url.pathname.endsWith('.webmanifest');
+    url.pathname.endsWith('.webp');
 
-  if (isImmutableAsset) {
+  if (isPersistentMedia) {
     event.respondWith(
-      caches.match(req).then((cached) => {
+      caches.open(MEDIA_CACHE_NAME).then(async (mediaCache) => {
+        const cached = await mediaCache.match(req);
         if (cached) {
           return cached;
         }
-        return fetch(req).then((networkRes) => {
-          if (networkRes && networkRes.status === 200) {
-            const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-          }
-          return networkRes;
-        });
+        const networkRes = await fetch(req);
+        if (networkRes && networkRes.status === 200) {
+          await mediaCache.put(req, networkRes.clone());
+        }
+        return networkRes;
       })
     );
     return;
   }
 
-  // 3. SPA HTML Document Navigation (/, /lesson/*, /roadmap/*, /kana-chart, etc.) -> Network-First with cached '/' fallback
+  // 2B. Immutable hashed Vite bundles (/assets/*) & app icons -> SHELL_CACHE_NAME
+  const isShellAsset =
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.ico') ||
+    url.pathname.endsWith('.webmanifest');
+
+  if (isShellAsset) {
+    event.respondWith(
+      caches.open(SHELL_CACHE_NAME).then(async (shellCache) => {
+        const cached = await shellCache.match(req);
+        if (cached) {
+          return cached;
+        }
+        const networkRes = await fetch(req);
+        if (networkRes && networkRes.status === 200) {
+          await shellCache.put(req, networkRes.clone());
+        }
+        return networkRes;
+      })
+    );
+    return;
+  }
+
+  // 3. SPA HTML Document Navigation (/, /lesson/*, /roadmap/*, /kana-chart, etc.) -> Network-First with SHELL_CACHE_NAME '/' fallback
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
       fetch(req)
         .then((networkRes) => {
           if (networkRes && networkRes.status === 200) {
             const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', clone));
+            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put('/', clone));
           }
           return networkRes;
         })
         .catch(() =>
-          caches.match(req).then((exact) => exact || caches.match('/'))
+          caches
+            .open(SHELL_CACHE_NAME)
+            .then((shellCache) => shellCache.match(req).then((exact) => exact || shellCache.match('/')))
         )
     );
   }

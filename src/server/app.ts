@@ -61,6 +61,13 @@ interface SessionJoinRow {
   display_name: string;
   role: string;
   expires_at: string;
+  admin_stepup_until: string | null;
+}
+
+interface AuthenticatedSession {
+  user: PublicUser;
+  tokenHash: string;
+  adminStepupUntil: string | null;
 }
 
 interface AdminJoinRow {
@@ -102,7 +109,7 @@ interface AdminAuditLogRow {
 
 const SESSION_COOKIE_HTTP = 'fumimichi_session';
 const SESSION_COOKIE_HTTPS_HOST = '__Host-fumimichi_session';
-const ADMIN_PIN_HEADER = 'x-fumimichi-admin-pin';
+const ADMIN_STEPUP_TTL_MS = 30 * 60 * 1000;
 const READER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SESSIONS_PER_USER = 5;
@@ -297,57 +304,41 @@ async function checkAndConsumeRateLimit(
   windowMs: number,
   nowMs: number
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
-  const existing = await db.queryFirst<RateLimitRow>(
-    'SELECT hit_count, reset_at FROM rate_limits WHERE bucket_key = ?',
-    [bucketKey]
-  );
-
-  if (existing) {
-    const resetMs = Date.parse(existing.reset_at);
-    if (Number.isFinite(resetMs) && resetMs > nowMs) {
-      const retryAfterSec = Math.max(1, Math.ceil((resetMs - nowMs) / 1000));
-      if (existing.hit_count >= maxHits) {
-        // Zero D1 writes when rejecting already-saturated spam buckets
-        return { allowed: false, retryAfterSec };
-      }
-      await db.execute(
-        'UPDATE rate_limits SET hit_count = hit_count + 1 WHERE bucket_key = ?',
-        [bucketKey]
-      );
-      return { allowed: true, retryAfterSec: 0 };
-    }
-
-    // Window expired -> reset bucket in place in 1 write
-    const nextResetIso = new Date(nowMs + windowMs).toISOString();
-    await db.execute(
-      'UPDATE rate_limits SET hit_count = 1, reset_at = ? WHERE bucket_key = ?',
-      [nextResetIso, bucketKey]
-    );
-    return { allowed: true, retryAfterSec: 0 };
-  }
-
-  // Probabilistic background cleanup (~1 in 25 new buckets) for expired rate limits & abandoned sessions
   const nowIso = new Date(nowMs).toISOString();
+  const resetIso = new Date(nowMs + windowMs).toISOString();
+
+  // Probabilistic background cleanup (~1 in 25 buckets) for expired rate limits & abandoned sessions
   if (Math.random() < 0.04) {
     await db.execute('DELETE FROM rate_limits WHERE reset_at <= ?', [nowIso]);
     await db.execute('DELETE FROM sessions WHERE expires_at <= ?', [nowIso]);
   }
 
-  const resetIso = new Date(nowMs + windowMs).toISOString();
-  await db.execute(
+  // Atomic single-statement counter increment & expired-window reset prevents TOCTOU race bursts
+  const row = await db.queryFirst<RateLimitRow>(
     `INSERT INTO rate_limits (bucket_key, hit_count, reset_at)
      VALUES (?, 1, ?)
      ON CONFLICT(bucket_key) DO UPDATE SET
        hit_count = CASE
          WHEN rate_limits.reset_at <= ? THEN 1
+         WHEN rate_limits.hit_count > ? THEN rate_limits.hit_count
          ELSE rate_limits.hit_count + 1
        END,
        reset_at = CASE
          WHEN rate_limits.reset_at <= ? THEN excluded.reset_at
          ELSE rate_limits.reset_at
-       END`,
-    [bucketKey, resetIso, nowIso, nowIso]
+       END
+     RETURNING hit_count, reset_at`,
+    [bucketKey, resetIso, nowIso, maxHits, nowIso]
   );
+
+  if (row && row.hit_count > maxHits) {
+    const resetMs = Date.parse(row.reset_at);
+    const retryAfterSec = Number.isFinite(resetMs)
+      ? Math.max(1, Math.ceil((resetMs - nowMs) / 1000))
+      : Math.max(1, Math.ceil(windowMs / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
   return { allowed: true, retryAfterSec: 0 };
 }
 
@@ -358,7 +349,14 @@ async function verifyTurnstileIfConfigured(
   clientIp: string
 ): Promise<{ ok: boolean; error?: string }> {
   const secret = typeof env.TURNSTILE_SECRET === 'string' ? env.TURNSTILE_SECRET.trim() : '';
+  const sitekey = typeof env.TURNSTILE_SITEKEY === 'string' ? env.TURNSTILE_SITEKEY.trim() : '';
   if (!secret) {
+    if (sitekey) {
+      return {
+        ok: false,
+        error: 'Cổng xác thực chống bot (Turnstile) chưa được cấu hình đầy đủ trên máy chủ.',
+      };
+    }
     return { ok: true };
   }
 
@@ -422,18 +420,16 @@ async function verifyTurnstileIfConfigured(
   }
 }
 
-async function verifyAdminStepUpGate(
+async function verifyAdminSessionStepUp(
   db: SqlDatabase,
-  adminUser: PublicUser,
-  clientIp: string,
-  rawPinHeader: string | undefined,
+  session: AuthenticatedSession,
   nowMs: number
 ): Promise<
   | { allowed: true }
-  | { allowed: false; status: 403 | 429; retryAfterSec?: number; code: string; error: string }
+  | { allowed: false; status: 403; code: 'ADMIN_PIN_SETUP_REQUIRED' | 'ADMIN_PIN_REQUIRED'; error: string }
 > {
-  const row = await db.queryFirst<AdminSecurityRow>(
-    'SELECT pin_hash, pin_salt, updated_at FROM admin_security WHERE singleton_id = 1'
+  const row = await db.queryFirst<{ updated_at: string }>(
+    'SELECT updated_at FROM admin_security WHERE singleton_id = 1'
   );
   if (!row) {
     // Fail-closed: block every /api/admin/dashboard and /api/admin/users/* call until owner sets 2nd-factor PIN
@@ -445,62 +441,16 @@ async function verifyAdminStepUpGate(
     };
   }
 
-  const candidate =
-    typeof rawPinHeader === 'string' ? normalizeSecretInput(rawPinHeader.trim()) : '';
-  if (!candidate || candidate.length > 64) {
+  const untilMs = session.adminStepupUntil ? Date.parse(session.adminStepupUntil) : Number.NaN;
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) {
     return {
       allowed: false,
       status: 403,
       code: 'ADMIN_PIN_REQUIRED',
-      error: 'Vui lòng nhập Mã khóa ấn Quản trị lớp 2 để mở Sổ bộ.',
+      error: 'Vui lòng xác thực Mã khóa ấn Quản trị lớp 2 để mở Sổ bộ.',
     };
   }
 
-  const pinLimit = await checkAndConsumeRateLimit(
-    db,
-    `admin_pin_try:${adminUser.id}`,
-    5,
-    15 * 60 * 1000,
-    nowMs
-  );
-  const nowIso = new Date(nowMs).toISOString();
-  if (!pinLimit.allowed) {
-    await recordAdminAuditLog(db, {
-      nowIso,
-      actorEmail: adminUser.email,
-      clientIp,
-      action: 'PIN_LOCKED_OUT',
-      targetInfo: 'Tạm khóa xác thực lớp 2 (15 phút) do sai PIN quá 5 lần',
-    });
-    return {
-      allowed: false,
-      status: 429,
-      retryAfterSec: pinLimit.retryAfterSec,
-      code: 'ADMIN_PIN_LOCKED',
-      error: 'Nhập sai Mã khóa ấn quá 5 lần. Tạm khóa xác thực lớp 2 trong 15 phút.',
-    };
-  }
-
-  const ok = await verifyPasswordPbkdf2(candidate, row.pin_salt, row.pin_hash);
-  if (!ok) {
-    await recordAdminAuditLog(db, {
-      nowIso,
-      actorEmail: adminUser.email,
-      clientIp,
-      action: 'PIN_VERIFY_FAILED',
-      targetInfo: 'Nhập sai Mã khóa ấn Quản trị lớp 2',
-    });
-    return {
-      allowed: false,
-      status: 403,
-      code: 'ADMIN_PIN_INVALID',
-      error: 'Mã khóa ấn Quản trị lớp 2 chưa chính xác.',
-    };
-  }
-
-  await db.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
-    `admin_pin_try:${adminUser.id}`,
-  ]);
   return { allowed: true };
 }
 
@@ -537,16 +487,16 @@ function normalizeUserRole(raw: string | undefined): UserRole {
   return raw === 'admin' ? 'admin' : 'reader';
 }
 
-async function resolveAuthenticatedUser(
+async function resolveAuthenticatedSession(
   db: SqlDatabase,
   rawToken: string | undefined,
   nowIso: string,
   adminAllowlist: ReadonlySet<string>
-): Promise<PublicUser | null> {
+): Promise<AuthenticatedSession | null> {
   if (!rawToken || rawToken.length > 128) return null;
   const tokenHash = await sha256Hex(rawToken);
   const row = await db.queryFirst<SessionJoinRow>(
-    `SELECT s.user_id, s.expires_at, u.email, u.display_name, u.role
+    `SELECT s.user_id, s.expires_at, s.admin_stepup_until, u.email, u.display_name, u.role
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?`,
@@ -563,11 +513,25 @@ async function resolveAuthenticatedUser(
     role = 'admin';
   }
   return {
-    id: row.user_id,
-    email: row.email,
-    displayName: row.display_name,
-    role,
+    user: {
+      id: row.user_id,
+      email: row.email,
+      displayName: row.display_name,
+      role,
+    },
+    tokenHash,
+    adminStepupUntil: row.admin_stepup_until ?? null,
   };
+}
+
+async function resolveAuthenticatedUser(
+  db: SqlDatabase,
+  rawToken: string | undefined,
+  nowIso: string,
+  adminAllowlist: ReadonlySet<string>
+): Promise<PublicUser | null> {
+  const session = await resolveAuthenticatedSession(db, rawToken, nowIso, adminAllowlist);
+  return session?.user ?? null;
 }
 
 async function issueRotatedSession(
@@ -575,7 +539,8 @@ async function issueRotatedSession(
   userId: string,
   previousRawToken: string | undefined,
   nowMs: number,
-  role: UserRole = 'reader'
+  role: UserRole = 'reader',
+  adminStepupUntil: string | null = null
 ): Promise<string> {
   const nowIso = new Date(nowMs).toISOString();
 
@@ -603,8 +568,8 @@ async function issueRotatedSession(
   const expiresIso = new Date(nowMs + ttlMs).toISOString();
 
   await db.execute(
-    'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
-    [tokenHash, userId, expiresIso, nowIso]
+    'INSERT INTO sessions (token_hash, user_id, expires_at, created_at, admin_stepup_until) VALUES (?, ?, ?, ?, ?)',
+    [tokenHash, userId, expiresIso, nowIso, adminStepupUntil]
   );
 
   return rawToken;
@@ -864,7 +829,29 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         return c.json({ error: 'Tài khoản tạm khóa đăng nhập từ địa chỉ mạng này vài phút do sai quá nhiều lần.' }, 429);
       }
 
-      if (!isConfiguredAdmin) {
+      if (isConfiguredAdmin) {
+        const adminAcctLimit = await checkAndConsumeRateLimit(
+          c.env.DB,
+          `login_acct:${email}`,
+          20,
+          15 * 60 * 1000,
+          nowMs
+        );
+        if (!adminAcctLimit.allowed) {
+          await recordAdminAuditLog(c.env.DB, {
+            nowIso: new Date(nowMs).toISOString(),
+            actorEmail: email,
+            clientIp,
+            action: 'ADMIN_LOGIN_LOCKED_OUT',
+            targetInfo: 'Tạm khóa đăng nhập Admin 15 phút do vượt ngưỡng 20 lần sai phân tán',
+          });
+          c.header('Retry-After', String(adminAcctLimit.retryAfterSec));
+          return c.json(
+            { error: 'Tài khoản Quản trị tạm khóa đăng nhập 15 phút do vượt ngưỡng an toàn.' },
+            429
+          );
+        }
+      } else {
         const acctLimit = await checkAndConsumeRateLimit(
           c.env.DB,
           `login_acct:${email}`,
@@ -1087,37 +1074,160 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.get('/api/admin/pin-status', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
+      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    }
+    if (session.user.role !== 'admin') {
+      return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
+    }
+
+    const row = await c.env.DB.queryFirst<{ updated_at: string }>(
+      'SELECT updated_at FROM admin_security WHERE singleton_id = 1'
+    );
+    if (!row) {
+      return c.json({ configured: false, verified: false });
+    }
+
+    const untilMs = session.adminStepupUntil ? Date.parse(session.adminStepupUntil) : Number.NaN;
+    const verified = Number.isFinite(untilMs) && untilMs > nowMs;
+    return c.json({
+      configured: true,
+      verified,
+      verifiedUntil: verified ? session.adminStepupUntil : null,
+      updatedAt: row.updated_at,
+    });
+  });
+
+  app.post('/api/admin/pin-verify', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
     const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!user) {
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
       return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
     }
-    if (user.role !== 'admin') {
-      return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
+    if (session.user.role !== 'admin') {
+      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
     }
 
     const row = await c.env.DB.queryFirst<AdminSecurityRow>(
       'SELECT pin_hash, pin_salt, updated_at FROM admin_security WHERE singleton_id = 1'
     );
     if (!row) {
-      return c.json({ configured: false, verified: false });
+      return c.json(
+        {
+          error: 'Cần thiết lập Mã khóa ấn Quản trị lớp 2 trước khi truy cập Sổ bộ Quản trị.',
+          code: 'ADMIN_PIN_SETUP_REQUIRED',
+        },
+        403
+      );
     }
 
-    const rawPin = c.req.header(ADMIN_PIN_HEADER);
-    if (!rawPin) {
-      return c.json({ configured: true, verified: false, updatedAt: row.updated_at });
-    }
-
-    const pinGate = await verifyAdminStepUpGate(c.env.DB, user, clientIp, rawPin, nowMs);
-    if (!pinGate.allowed) {
-      if (pinGate.retryAfterSec) {
-        c.header('Retry-After', String(pinGate.retryAfterSec));
+    try {
+      const body = await readBoundedJson<{ pin?: unknown }>(c.req.raw, AUTH_BODY_MAX_BYTES);
+      const candidate =
+        typeof body.pin === 'string' ? normalizeSecretInput(body.pin.trim()) : '';
+      if (!candidate || candidate.length > 64) {
+        return c.json(
+          {
+            error: 'Vui lòng nhập Mã khóa ấn Quản trị lớp 2 hợp lệ.',
+            code: 'ADMIN_PIN_REQUIRED',
+          },
+          400
+        );
       }
-      return c.json({ configured: true, verified: false, code: pinGate.code, error: pinGate.error }, pinGate.status);
+
+      const pinLimit = await checkAndConsumeRateLimit(
+        c.env.DB,
+        `admin_pin_try:${session.user.id}`,
+        5,
+        15 * 60 * 1000,
+        nowMs
+      );
+      if (!pinLimit.allowed) {
+        await recordAdminAuditLog(c.env.DB, {
+          nowIso,
+          actorEmail: session.user.email,
+          clientIp,
+          action: 'PIN_LOCKED_OUT',
+          targetInfo: 'Tạm khóa xác thực lớp 2 (15 phút) do sai PIN quá 5 lần',
+        });
+        c.header('Retry-After', String(pinLimit.retryAfterSec));
+        return c.json(
+          {
+            error: 'Nhập sai Mã khóa ấn quá 5 lần. Tạm khóa xác thực lớp 2 trong 15 phút.',
+            code: 'ADMIN_PIN_LOCKED',
+          },
+          429
+        );
+      }
+
+      const ok = await verifyPasswordPbkdf2(candidate, row.pin_salt, row.pin_hash);
+      if (!ok) {
+        await recordAdminAuditLog(c.env.DB, {
+          nowIso,
+          actorEmail: session.user.email,
+          clientIp,
+          action: 'PIN_VERIFY_FAILED',
+          targetInfo: 'Nhập sai Mã khóa ấn Quản trị lớp 2',
+        });
+        return c.json(
+          {
+            error: 'Mã khóa ấn Quản trị lớp 2 chưa chính xác.',
+            code: 'ADMIN_PIN_INVALID',
+          },
+          403
+        );
+      }
+
+      await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
+        `admin_pin_try:${session.user.id}`,
+      ]);
+      const verifiedUntil = new Date(nowMs + ADMIN_STEPUP_TTL_MS).toISOString();
+      await c.env.DB.execute(
+        'UPDATE sessions SET admin_stepup_until = ? WHERE token_hash = ?',
+        [verifiedUntil, session.tokenHash]
+      );
+
+      return c.json({
+        ok: true,
+        configured: true,
+        verified: true,
+        verifiedUntil,
+        updatedAt: row.updated_at,
+      });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
+      }
+      return c.json({ error: 'Không thể xác thực Mã khóa ấn Quản trị.' }, 400);
     }
-    return c.json({ configured: true, verified: true, updatedAt: row.updated_at });
+  });
+
+  app.post('/api/admin/pin-lock', async (c) => {
+    const nowIso = new Date().toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
+      return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
+    }
+    if (session.user.role !== 'admin') {
+      return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
+    }
+    await c.env.DB.execute(
+      'UPDATE sessions SET admin_stepup_until = NULL WHERE token_hash = ?',
+      [session.tokenHash]
+    );
+    return c.json({ ok: true, verified: false });
   });
 
   app.post('/api/admin/pin-setup', async (c) => {
@@ -1229,12 +1339,20 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
           : 'Khởi tạo Mã khóa ấn Quản trị lớp 2 lần đầu',
       });
 
-      // Evict all other sessions of this admin account and rotate cookie on current browser
+      // Evict all other sessions of this admin account and rotate cookie on current browser (marked verified for 30m)
+      const verifiedUntil = new Date(nowMs + ADMIN_STEPUP_TTL_MS).toISOString();
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [adminUser.id]);
-      const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs, 'admin');
+      const rotated = await issueRotatedSession(
+        c.env.DB,
+        adminUser.id,
+        undefined,
+        nowMs,
+        'admin',
+        verifiedUntil
+      );
       writeSessionCookie(c, rotated, 'admin');
 
-      return c.json({ ok: true, updatedAt: nowIso });
+      return c.json({ ok: true, updatedAt: nowIso, verified: true, verifiedUntil });
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.' }, 413);
@@ -1249,28 +1367,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.get('/api/admin/dashboard', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!user) {
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
       return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
     }
+    const user = session.user;
     if (user.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền truy cập Sổ bộ Quản trị.' }, 403);
     }
 
-    const pinGate = await verifyAdminStepUpGate(
-      c.env.DB,
-      user,
-      clientIp,
-      c.req.header(ADMIN_PIN_HEADER),
-      nowMs
-    );
+    const pinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!pinGate.allowed) {
-      if (pinGate.retryAfterSec) {
-        c.header('Retry-After', String(pinGate.retryAfterSec));
-      }
       return c.json({ error: pinGate.error, code: pinGate.code }, pinGate.status);
     }
 
@@ -1363,28 +1472,19 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
   app.post('/api/admin/health', async (c) => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!adminUser) {
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
       return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
     }
+    const adminUser = session.user;
     if (adminUser.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền chẩn đoán máy chủ.' }, 403);
     }
 
-    const pinGate = await verifyAdminStepUpGate(
-      c.env.DB,
-      adminUser,
-      clientIp,
-      c.req.header(ADMIN_PIN_HEADER),
-      nowMs
-    );
+    const pinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!pinGate.allowed) {
-      if (pinGate.retryAfterSec) {
-        c.header('Retry-After', String(pinGate.retryAfterSec));
-      }
       return c.json({ error: pinGate.error, code: pinGate.code }, pinGate.status);
     }
 
@@ -1458,25 +1558,17 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!adminUser) {
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
       return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
     }
+    const adminUser = session.user;
     if (adminUser.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
     }
 
-    const resetPinGate = await verifyAdminStepUpGate(
-      c.env.DB,
-      adminUser,
-      clientIp,
-      c.req.header(ADMIN_PIN_HEADER),
-      nowMs
-    );
+    const resetPinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!resetPinGate.allowed) {
-      if (resetPinGate.retryAfterSec) {
-        c.header('Retry-After', String(resetPinGate.retryAfterSec));
-      }
       return c.json({ error: resetPinGate.error, code: resetPinGate.code }, resetPinGate.status);
     }
 
@@ -1530,7 +1622,14 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       });
 
       if (target.id === adminUser.id) {
-        const rotated = await issueRotatedSession(c.env.DB, adminUser.id, undefined, nowMs, 'admin');
+        const rotated = await issueRotatedSession(
+          c.env.DB,
+          adminUser.id,
+          undefined,
+          nowMs,
+          'admin',
+          session.adminStepupUntil
+        );
         writeSessionCookie(c, rotated, 'admin');
       }
 
@@ -1552,25 +1651,17 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!adminUser) {
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
       return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
     }
+    const adminUser = session.user;
     if (adminUser.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
     }
 
-    const resetPinGate = await verifyAdminStepUpGate(
-      c.env.DB,
-      adminUser,
-      clientIp,
-      c.req.header(ADMIN_PIN_HEADER),
-      nowMs
-    );
+    const resetPinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!resetPinGate.allowed) {
-      if (resetPinGate.retryAfterSec) {
-        c.header('Retry-After', String(resetPinGate.retryAfterSec));
-      }
       return c.json({ error: resetPinGate.error, code: resetPinGate.code }, resetPinGate.status);
     }
 
@@ -1623,25 +1714,17 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
     const clientIp = getClientIp(c.req.raw);
     const rawToken = readSessionCookie(c);
     const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
-    const adminUser = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
-    if (!adminUser) {
+    const session = await resolveAuthenticatedSession(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!session) {
       return c.json({ error: 'Vui lòng đăng nhập để tiếp tục.' }, 401);
     }
+    const adminUser = session.user;
     if (adminUser.role !== 'admin') {
       return c.json({ error: 'Tài khoản này không có quyền quản trị.' }, 403);
     }
 
-    const resetPinGate = await verifyAdminStepUpGate(
-      c.env.DB,
-      adminUser,
-      clientIp,
-      c.req.header(ADMIN_PIN_HEADER),
-      nowMs
-    );
+    const resetPinGate = await verifyAdminSessionStepUp(c.env.DB, session, nowMs);
     if (!resetPinGate.allowed) {
-      if (resetPinGate.retryAfterSec) {
-        c.header('Retry-After', String(resetPinGate.retryAfterSec));
-      }
       return c.json({ error: resetPinGate.error, code: resetPinGate.code }, resetPinGate.status);
     }
 

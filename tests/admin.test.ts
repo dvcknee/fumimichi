@@ -131,13 +131,12 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(pinInitRes.status).toBe(200);
     const activeAdminCookie = extractSessionCookie(pinInitRes);
 
-    // Admin fetches /api/admin/dashboard using rotated session + Step-Up PIN
+    // Admin fetches /api/admin/dashboard using rotated session verified at pin-setup (zero header PIN needed)
     const dashRes = await app.request(
       'http://localhost/api/admin/dashboard',
       {
         headers: {
           Cookie: activeAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
       },
       envWithAdmin
@@ -172,7 +171,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       {
         headers: {
           Cookie: activeAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
       },
       envWithAdmin
@@ -192,7 +190,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         headers: {
           'Content-Type': 'application/json',
           Cookie: activeAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
         body: JSON.stringify({ newPassword: 'freshSupportPassword88' }),
       },
@@ -240,7 +237,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         headers: {
           'Content-Type': 'application/json',
           Cookie: activeAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
         body: JSON.stringify({ confirmEmail: 'test-spam@example.com' }),
       },
@@ -253,7 +249,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
       {
         headers: {
           Cookie: activeAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'OwnerSeal#88',
         },
       },
       envWithAdmin
@@ -354,7 +349,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         headers: {
           'Content-Type': 'application/json',
           Cookie: adminCookie,
-          'X-Fumimichi-Admin-Pin': 'GuardPin#77',
         },
         body: JSON.stringify({ newPassword: '123' }),
       },
@@ -370,7 +364,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         headers: {
           'Content-Type': 'application/json',
           Cookie: adminCookie,
-          'X-Fumimichi-Admin-Pin': 'GuardPin#77',
         },
         body: JSON.stringify({ confirmEmail: 'typo@example.com' }),
       },
@@ -386,7 +379,6 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
         headers: {
           'Content-Type': 'application/json',
           Cookie: adminCookie,
-          'X-Fumimichi-Admin-Pin': 'GuardPin#77',
         },
         body: JSON.stringify({ confirmEmail: 'owner-admin@example.com' }),
       },
@@ -460,20 +452,74 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     );
     expect(((await oldSessionCheck.json()) as { user: null }).user).toBeNull();
 
-    // 3. Once configured, /api/admin/dashboard WITHOUT X-Fumimichi-Admin-Pin is strictly blocked -> 403
-    const noPinDash = await app.request(
+    // 3. pin-setup automatically marks the rotated session step-up verified for 30 minutes
+    const autoVerifiedDash = await app.request(
       'http://localhost/api/admin/dashboard',
       { headers: { Cookie: rotatedAdminCookie } },
       env
     );
-    expect(noPinDash.status).toBe(403);
+    expect(autoVerifiedDash.status).toBe(200);
 
-    // 4. Attacker with stolen account password CANNOT overwrite existing PIN without knowing currentPin -> 403
+    // 3b. Manual lock clears step-up on the D1 session; subsequent /api/admin/dashboard & health fail closed -> 403
+    const lockRes = await app.request(
+      'http://localhost/api/admin/pin-lock',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: rotatedAdminCookie },
+        body: '{}',
+      },
+      env
+    );
+    expect(lockRes.status).toBe(200);
+
+    const lockedStatus = await app.request(
+      'http://localhost/api/admin/pin-status',
+      { headers: { Cookie: rotatedAdminCookie } },
+      env
+    );
+    expect(((await lockedStatus.json()) as { verified: boolean }).verified).toBe(false);
+
+    const noStepUpDash = await app.request(
+      'http://localhost/api/admin/dashboard',
+      { headers: { Cookie: rotatedAdminCookie } },
+      env
+    );
+    expect(noStepUpDash.status).toBe(403);
+
+    // 4. Fresh Admin login starts unverified (403) and ignores legacy X-Fumimichi-Admin-Pin header
+    const freshLoginRes = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'OwnerAccountPassword99',
+        }),
+      },
+      env
+    );
+    expect(freshLoginRes.status).toBe(200);
+    const freshAdminCookie = extractSessionCookie(freshLoginRes);
+
+    const legacyHeaderBypassAttempt = await app.request(
+      'http://localhost/api/admin/dashboard',
+      {
+        headers: {
+          Cookie: freshAdminCookie,
+          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
+        },
+      },
+      env
+    );
+    expect(legacyHeaderBypassAttempt.status).toBe(403);
+
+    // 5. Attacker with stolen account password CANNOT overwrite existing PIN without knowing currentPin -> 403
     const hijackPinAttempt = await app.request(
       'http://localhost/api/admin/pin-setup',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: rotatedAdminCookie },
+        headers: { 'Content-Type': 'application/json', Cookie: freshAdminCookie },
         body: JSON.stringify({
           currentAccountPassword: 'OwnerAccountPassword99',
           newPin: 'AttackerPin999',
@@ -483,27 +529,14 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     );
     expect(hijackPinAttempt.status).toBe(403);
 
-    // 5. Valid X-Fumimichi-Admin-Pin unlocks /api/admin/dashboard -> 200
-    const unlockedDash = await app.request(
-      'http://localhost/api/admin/dashboard',
-      {
-        headers: {
-          Cookie: rotatedAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
-        },
-      },
-      env
-    );
-    expect(unlockedDash.status).toBe(200);
-
-    // 5b. Cloud D1 health probe rejects missing PIN (403) and succeeds with valid PIN (200)
+    // 5b. Cloud D1 health probe rejects unverified session (403)
     const unpinnedHealth = await app.request(
       'http://localhost/api/admin/health',
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Cookie: rotatedAdminCookie,
+          Cookie: freshAdminCookie,
         },
         body: JSON.stringify({ probe: true }),
       },
@@ -511,14 +544,33 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     );
     expect(unpinnedHealth.status).toBe(403);
 
+    // 6. Valid POST /api/admin/pin-verify unlocks the session once (zero PIN headers needed afterwards)
+    const verifyOk = await app.request(
+      'http://localhost/api/admin/pin-verify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: freshAdminCookie },
+        body: JSON.stringify({ pin: 'HankoSeal#2026' }),
+      },
+      env
+    );
+    expect(verifyOk.status).toBe(200);
+    expect(((await verifyOk.json()) as { verified: boolean }).verified).toBe(true);
+
+    const unlockedDash = await app.request(
+      'http://localhost/api/admin/dashboard',
+      { headers: { Cookie: freshAdminCookie } },
+      env
+    );
+    expect(unlockedDash.status).toBe(200);
+
     const validHealth = await app.request(
       'http://localhost/api/admin/health',
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Cookie: rotatedAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
+          Cookie: freshAdminCookie,
         },
         body: JSON.stringify({ probe: true }),
       },
@@ -536,18 +588,17 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     expect(healthBody.d1ReadWriteOk).toBe(true);
     expect(healthBody.latencyMs).toBeGreaterThanOrEqual(1);
     expect(healthBody.counts.totalUsers).toBe(1);
-    expect(healthBody.counts.activeSessions).toBe(1);
+    expect(healthBody.counts.activeSessions).toBe(2);
     expect(healthBody.turnstileConfigured).toBe(true);
 
-    // 6. Brute-forcing 5 wrong PINs locks out 2nd-factor verification on 6th attempt -> 429
+    // 7. Brute-forcing 5 wrong PINs on /api/admin/pin-verify locks out 2nd-factor verification on 6th attempt -> 429
     for (let i = 1; i <= 5; i++) {
       const badPin = await app.request(
-        'http://localhost/api/admin/dashboard',
+        'http://localhost/api/admin/pin-verify',
         {
-          headers: {
-            Cookie: rotatedAdminCookie,
-            'X-Fumimichi-Admin-Pin': `WrongPinGuess${i}`,
-          },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: freshAdminCookie },
+          body: JSON.stringify({ pin: `WrongPinGuess${i}` }),
         },
         env
       );
@@ -555,12 +606,11 @@ describe('Admin Reader Ledger, Funnel Analytics & Account Support API', () => {
     }
 
     const lockedPin = await app.request(
-      'http://localhost/api/admin/dashboard',
+      'http://localhost/api/admin/pin-verify',
       {
-        headers: {
-          Cookie: rotatedAdminCookie,
-          'X-Fumimichi-Admin-Pin': 'HankoSeal#2026',
-        },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: freshAdminCookie },
+        body: JSON.stringify({ pin: 'HankoSeal#2026' }),
       },
       env
     );

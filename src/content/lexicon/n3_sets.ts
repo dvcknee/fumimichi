@@ -12239,7 +12239,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           },
           {
             "kanji": "費",
@@ -28743,7 +28743,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           }
         ]
       },
@@ -29709,7 +29709,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           }
         ]
       },
@@ -29735,7 +29735,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           },
           {
             "kanji": "法",
@@ -29767,7 +29767,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           }
         ]
       },
@@ -29793,7 +29793,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           },
           {
             "kanji": "所",
@@ -29819,7 +29819,7 @@ export const N3_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "療",
             "sinoViet": "LIỆU",
             "strokes": 17,
-            "components": "疒 +  (điều trị chăm sóc y tế 医療, 治療)"
+            "components": "疒 (bệnh tật) + 尞 (đốt lửa chữa trị, chăm sóc y tế: 医療, 治療)"
           },
           {
             "kanji": "養",

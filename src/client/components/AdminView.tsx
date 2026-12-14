@@ -3,15 +3,17 @@ import { LEVEL_METAS } from '../../content/index';
 import type { AdminDashboardReport, AdminReaderSummary } from '../../domain/admin_stats';
 import type { LevelId } from '../../domain/types';
 import {
+  AdminStepUpRequiredError,
   apiAdminCheckCloudHealth,
   apiAdminDeleteUser,
   apiAdminResetPassword,
   apiAdminRevokeSessions,
   apiFetchAdminDashboard,
   apiFetchAdminPinStatus,
+  apiLockAdminStepUp,
   apiSetupAdminPin,
-  loadSessionAdminPin,
-  saveSessionAdminPin,
+  apiVerifyAdminPin,
+  clearLegacySessionAdminPin,
   type AdminCloudHealthReport,
   type AuthUser,
 } from '../storage';
@@ -81,7 +83,12 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
         });
         setReport(data);
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Không thể tải Sổ bộ Quản trị.');
+        if (err instanceof AdminStepUpRequiredError) {
+          setPinVerified(false);
+          setPinError(err.message);
+        } else {
+          setLoadError(err instanceof Error ? err.message : 'Không thể tải Sổ bộ Quản trị.');
+        }
       } finally {
         setLoading(false);
       }
@@ -100,16 +107,13 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
     let cancelled = false;
     setPinChecking(true);
     setPinError(null);
-    const savedPin = loadSessionAdminPin();
+    clearLegacySessionAdminPin();
 
-    apiFetchAdminPinStatus(savedPin || undefined)
+    apiFetchAdminPinStatus()
       .then((status) => {
         if (cancelled) return;
         setPinConfigured(status.configured);
         setPinVerified(status.verified);
-        if (!status.verified && savedPin) {
-          saveSessionAdminPin(null);
-        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -145,7 +149,6 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
         newPin: setupNewPin,
         currentPin: pinConfigured ? setupCurrentPin : undefined,
       });
-      saveSessionAdminPin(setupNewPin);
       setSetupAcctPass('');
       setSetupCurrentPin('');
       setSetupNewPin('');
@@ -170,12 +173,11 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
     setPinError(null);
     try {
       const candidate = unlockPinInput.trim();
-      const status = await apiFetchAdminPinStatus(candidate);
+      const status = await apiVerifyAdminPin(candidate);
       if (!status.verified) {
         setPinError(status.error ?? 'Mã khóa ấn lớp 2 chưa chính xác.');
         return;
       }
-      saveSessionAdminPin(candidate);
       setUnlockPinInput('');
       setPinVerified(true);
       await reloadDashboard();
@@ -187,7 +189,8 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
   }
 
   function handleLockLedgerSession() {
-    saveSessionAdminPin(null);
+    clearLegacySessionAdminPin();
+    void apiLockAdminStepUp();
     setPinVerified(false);
     setReport(null);
     setHealthReport(null);
@@ -203,7 +206,12 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
       const probe = await apiAdminCheckCloudHealth();
       setHealthReport(probe);
     } catch (err) {
-      setHealthError(err instanceof Error ? err.message : 'Kiểm tra kết nối Đám mây D1 chưa thành công.');
+      if (err instanceof AdminStepUpRequiredError) {
+        setPinVerified(false);
+        setPinError(err.message);
+      } else {
+        setHealthError(err instanceof Error ? err.message : 'Kiểm tra kết nối Đám mây D1 chưa thành công.');
+      }
     } finally {
       setHealthBusy(false);
     }
@@ -251,10 +259,15 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
       });
       await reloadDashboard();
     } catch (err) {
-      setActionFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Đặt lại mật khẩu chưa thành công.',
-      });
+      if (err instanceof AdminStepUpRequiredError) {
+        setPinVerified(false);
+        setPinError(err.message);
+      } else {
+        setActionFeedback({
+          kind: 'err',
+          text: err instanceof Error ? err.message : 'Đặt lại mật khẩu chưa thành công.',
+        });
+      }
     } finally {
       setActionBusy(false);
     }
@@ -272,10 +285,15 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
       });
       await reloadDashboard();
     } catch (err) {
-      setActionFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Thu hồi phiên chưa thành công.',
-      });
+      if (err instanceof AdminStepUpRequiredError) {
+        setPinVerified(false);
+        setPinError(err.message);
+      } else {
+        setActionFeedback({
+          kind: 'err',
+          text: err instanceof Error ? err.message : 'Thu hồi phiên chưa thành công.',
+        });
+      }
     } finally {
       setActionBusy(false);
     }
@@ -297,10 +315,15 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
       });
       await reloadDashboard();
     } catch (err) {
-      setActionFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Xóa tài khoản chưa thành công.',
-      });
+      if (err instanceof AdminStepUpRequiredError) {
+        setPinVerified(false);
+        setPinError(err.message);
+      } else {
+        setActionFeedback({
+          kind: 'err',
+          text: err instanceof Error ? err.message : 'Xóa tài khoản chưa thành công.',
+        });
+      }
     } finally {
       setActionBusy(false);
     }

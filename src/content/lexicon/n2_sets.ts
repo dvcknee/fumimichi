@@ -17579,7 +17579,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繊",
             "sinoViet": "TIÊM",
             "strokes": 17,
-            "components": "糸 +  (sợi mảnh tinh tế: 繊維, 繊細)"
+            "components": "糸 (sợi tơ) + 戈 (mảnh nhỏ tinh tế: 繊維, 繊細)"
           },
           {
             "kanji": "維",
@@ -17617,7 +17617,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繊",
             "sinoViet": "TIÊM",
             "strokes": 17,
-            "components": "糸 +  (sợi mảnh tinh tế: 繊維, 繊細)"
+            "components": "糸 (sợi tơ) + 戈 (mảnh nhỏ tinh tế: 繊維, 繊細)"
           },
           {
             "kanji": "維",
@@ -17643,7 +17643,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繊",
             "sinoViet": "TIÊM",
             "strokes": 17,
-            "components": "糸 +  (sợi mảnh tinh tế: 繊維, 繊細)"
+            "components": "糸 (sợi tơ) + 戈 (mảnh nhỏ tinh tế: 繊維, 繊細)"
           },
           {
             "kanji": "細",
@@ -19223,7 +19223,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "操",
             "sinoViet": "THAO",
             "strokes": 16,
-            "components": "扌 +  (điều khiển vận hành: 操作, 体操)"
+            "components": "扌 (bàn tay) + 喿 (điều khiển vận hành: 操作, 体操)"
           },
           {
             "kanji": "作",
@@ -19249,7 +19249,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "操",
             "sinoViet": "THAO",
             "strokes": 16,
-            "components": "扌 +  (điều khiển vận hành: 操作, 体操)"
+            "components": "扌 (bàn tay) + 喿 (điều khiển vận hành: 操作, 体操)"
           },
           {
             "kanji": "縦",
@@ -19275,7 +19275,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "操",
             "sinoViet": "THAO",
             "strokes": 16,
-            "components": "扌 +  (điều khiển vận hành: 操作, 体操)"
+            "components": "扌 (bàn tay) + 喿 (điều khiển vận hành: 操作, 体操)"
           }
         ]
       },
@@ -19301,7 +19301,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "操",
             "sinoViet": "THAO",
             "strokes": 16,
-            "components": "扌 +  (điều khiển vận hành: 操作, 体操)"
+            "components": "扌 (bàn tay) + 喿 (điều khiển vận hành: 操作, 体操)"
           }
         ]
       },
@@ -19327,7 +19327,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "操",
             "sinoViet": "THAO",
             "strokes": 16,
-            "components": "扌 +  (điều khiển vận hành: 操作, 体操)"
+            "components": "扌 (bàn tay) + 喿 (điều khiển vận hành: 操作, 体操)"
           },
           {
             "kanji": "作",
@@ -42135,7 +42135,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繰",
             "sinoViet": "TAO",
             "strokes": 19,
-            "components": "糸 +  (cuộn tơ lặp đi lặp lại: 繰り返す)"
+            "components": "糸 (sợi tơ) + 喿 (cuộn tơ lặp đi lặp lại: 繰り返す)"
           },
           {
             "kanji": "返",
@@ -42161,7 +42161,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繰",
             "sinoViet": "TAO",
             "strokes": 19,
-            "components": "糸 +  (cuộn tơ lặp đi lặp lại: 繰り返す)"
+            "components": "糸 (sợi tơ) + 喿 (cuộn tơ lặp đi lặp lại: 繰り返す)"
           },
           {
             "kanji": "返",
@@ -42187,7 +42187,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繰",
             "sinoViet": "TAO",
             "strokes": 19,
-            "components": "糸 +  (cuộn tơ lặp đi lặp lại: 繰り返す)"
+            "components": "糸 (sợi tơ) + 喿 (cuộn tơ lặp đi lặp lại: 繰り返す)"
           },
           {
             "kanji": "上",
@@ -42213,7 +42213,7 @@ export const N2_VOCAB_SETS: readonly UnitVocabSet[] = [
             "kanji": "繰",
             "sinoViet": "TAO",
             "strokes": 19,
-            "components": "糸 +  (cuộn tơ lặp đi lặp lại: 繰り返す)"
+            "components": "糸 (sợi tơ) + 喿 (cuộn tơ lặp đi lặp lại: 繰り返す)"
           },
           {
             "kanji": "越",

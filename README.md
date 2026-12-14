@@ -13,7 +13,7 @@
 
 ## Stack & chạy thử trên máy
 
-- **Stack:** React 19, TypeScript, Vite, Hono trên Cloudflare Workers + Static Assets, cơ sở dữ liệu Cloudflare D1 (SQLite), kiểm thử bằng Vitest.
+- **Stack:** React 18, TypeScript, Vite, Hono trên Cloudflare Workers + Static Assets, cơ sở dữ liệu Cloudflare D1 (SQLite), kiểm thử bằng Vitest.
 - **Chạy local:**
   ```bash
   npm install

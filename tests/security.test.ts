@@ -485,9 +485,92 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
       env
     );
     expect(deepJsonRes.status).toBe(400);
+
+    // 9. Turnstile Fail-Closed when TURNSTILE_SITEKEY is configured without TURNSTILE_SECRET
+    const misconfiguredEnv = { DB: db, TURNSTILE_SITEKEY: '0x4AAAAAAGnabPAbbDCbmt5r' };
+    const failClosedReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.92' },
+        body: JSON.stringify({ email: 'misconf@example.com', password: 'ValidPassword123' }),
+      },
+      misconfiguredEnv
+    );
+    expect(failClosedReg.status).toBe(403);
+
+    const failClosedLogin = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.93' },
+        body: JSON.stringify({ email: 'owner-admin@example.com', password: 'WrongPasswordGuess' }),
+      },
+      misconfiguredEnv
+    );
+    expect(failClosedLogin.status).toBe(403);
+
+    // 10. Atomic SQL rate-limiting blocks concurrent burst beyond the 10/IP ceiling
+    const burstResponses = await Promise.all(
+      Array.from({ length: 14 }, (_, idx) =>
+        app.request(
+          'http://localhost/api/auth/login',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.210' },
+            body: JSON.stringify({
+              email: `burst-${idx}@example.com`,
+              password: 'WrongPasswordGuess',
+              'cf-turnstile-response': `valid-login-burst-${idx}`,
+            }),
+          },
+          env
+        )
+      )
+    );
+    const burst429Count = burstResponses.filter((r) => r.status === 429).length;
+    expect(burst429Count).toBe(4);
+
+    // 11. Distributed botnet hammering Admin across 21 distinct IPs triggers Admin account ceiling (429 + audit log)
+    for (let k = 1; k <= 20; k++) {
+      const distRes = await app.request(
+        'http://localhost/api/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': `100.64.0.${k}` },
+          body: JSON.stringify({
+            email: 'owner-admin@example.com',
+            password: 'WrongPasswordGuess',
+            'cf-turnstile-response': `valid-login-dist-${k}`,
+          }),
+        },
+        env
+      );
+      expect(distRes.status).toBe(401);
+    }
+
+    const adminDistBlocked = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '100.64.0.99' },
+        body: JSON.stringify({
+          email: 'owner-admin@example.com',
+          password: 'OwnerStrongPassword99!',
+          'cf-turnstile-response': 'valid-login-dist-21',
+        }),
+      },
+      env
+    );
+    expect(adminDistBlocked.status).toBe(429);
+
+    const adminAuditLock = await db.queryFirst<{ action: string }>(
+      "SELECT action FROM admin_audit_logs WHERE action = 'ADMIN_LOGIN_LOCKED_OUT'"
+    );
+    expect(adminAuditLock?.action).toBe('ADMIN_LOGIN_LOCKED_OUT');
   });
 
-  it('keeps Cloudflare Turnstile CSP, immutable /assets/* cache headers, and offline app-shell precaching intact', () => {
+  it('keeps Cloudflare Turnstile CSP, immutable /assets/* cache headers, and 2-tier offline caching intact', () => {
     const rootDir = path.resolve(__dirname, '..');
     const headersText = fs.readFileSync(path.join(rootDir, 'public', '_headers'), 'utf8');
     expect(headersText).toContain("script-src 'self' https://challenges.cloudflare.com");
@@ -498,5 +581,7 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
 
     const swText = fs.readFileSync(path.join(rootDir, 'public', 'sw.js'), 'utf8');
     expect(swText).toContain('extractAppShellAssetsFromHtml');
+    expect(swText).toContain('SHELL_CACHE_NAME');
+    expect(swText).toContain('MEDIA_CACHE_NAME');
   });
 });

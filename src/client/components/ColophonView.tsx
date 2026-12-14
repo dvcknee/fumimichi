@@ -4,74 +4,67 @@ interface ColophonViewProps {
 
 export function ColophonView({ onReturnHome }: ColophonViewProps) {
   return (
-    <div className="book-spread">
-      <aside className="book-spine" aria-hidden="true">
-        <span>文道・書誌奥付</span>
-        <span className="book-spine-accent">著作権・凡例</span>
-      </aside>
+    <div className="stack-lg">
+      <div className="row-between">
+        <div>
+          <span className="eyebrow-pill">GIỚI THIỆU & GIẤY PHÉP NGUỒN DỮ LIỆU MỞ</span>
+          <h1 className="title-section mt-xs">Nguồn học liệu & ghi nhận tác giả</h1>
+        </div>
+        <button type="button" className="pill-ghost-btn" onClick={onReturnHome}>
+          ← Quay lại
+        </button>
+      </div>
 
-      <div className="stack-xl">
-        <header className="section-divider-bottom stack-sm">
-          <span className="kicker">奥付 · THÔNG TIN ẤN BẢN & GIẤY PHÉP DỮ LIỆU MỞ</span>
-          <h1 className="title-section">Phàm lệ biên soạn & Nguồn học liệu hợp pháp</h1>
-          <p className="text-muted prose-measure text-sm">
-            Fumimichi (文道) tuân thủ chính sách bản quyền minh bạch cho định hướng phát triển lâu dài: chỉ tích hợp nội dung tự biên soạn và các cơ sở dữ liệu ngôn ngữ mở cho phép khai thác thương mại kèm ghi nhận tác giả đầy đủ.
+      <section className="double-bezel">
+        <div className="double-bezel-core paper-sheet stack-md">
+          <p className="text-muted text-sm prose-wide">
+            Fumimichi (文道) kết hợp hệ thống bài giảng tiếng Việt tự biên soạn với các cơ sở dữ liệu
+            ngôn ngữ mở quốc tế cho phép sử dụng hợp pháp kèm ghi nhận nguồn gốc tác giả đầy đủ.
           </p>
-        </header>
-
-        <section className="okuzuke-frame stack-md">
-          <div className="row-between hairline-bottom">
-            <div className="title-item">文道 Fumimichi · Ấn bản điện tử v5.4 (100 Chương · 10,331 Mục từ · Đạt 100% chuẩn cả 6 Quyển Kana - JLPT N1 · 2,137 Chữ Hán KanjiVG · 827 Mẫu Ngữ Pháp)</div>
-            <span className="brand-seal">文道印</span>
-          </div>
 
           <table className="okuzuke-table">
             <tbody>
               <tr>
-                <th>Cấu trúc ấn phẩm</th>
-                <td>Hệ thống 6 quyển từ Kana đến JLPT N1 hoàn chỉnh 100% định mức quy chuẩn kỳ thi JLPT trên cả 6/6 quyển gồm 100 Chương qua 33 Chặng xoắn ốc kèm 305 Bộ từ theo Chặng và 12 Chuyên đề thực chiến: tổng cộng 10,331 mục từ độc nhất (Kana 91 · N5 813 · N4 720 · N3 2,454 · N2 2,414 · N1 3,839), trọn bộ 2,137 Chữ Hán (bao phủ 100% bảng 2,136 常用漢字表) tích hợp đồ họa thứ tự nét viết KanjiVG và âm Hán Việt, 827 mẫu ngữ pháp từ N5 đến cổ văn N1, bài nghe hội thoại 2 giọng Nam-Nữ MP3, Bảng 50 âm tương tác 114 âm tiết, 50 câu Bài thi nhảy cóc, Phòng thi thử JLPT 180 câu, Võ đường chia 17 thể (96 từ · 1,392 tổ hợp) và Sổ thẻ SRS xuất tệp .tsv.</td>
-              </tr>
-              <tr>
-                <th>Hệ thống ấn hoàn thành</th>
+                <th>Quy mô hệ thống (v6.0)</th>
                 <td>
-                  Trao ấn trực tiếp ngay trong 1 lượt khảo theo tỷ lệ chính xác đạt được: Ấn <strong>極</strong> (Tinh thông 100%) · Ấn <strong>良</strong> (Vận dụng từ 85%) · Ấn <strong>可</strong> (Đạt chuẩn qua bài từ 80%, hoặc sai tối đa 1 câu ở bài khảo ngắn 3-4 câu).
+                  6 vùng đảo lộ trình từ Kana đến JLPT N1 gồm 33 chặng xoắn ốc, 100 chương chính khóa,
+                  303 bộ từ theo chặng và 12 chuyên đề giao tiếp thực tế: tổng cộng 10.009 mục từ vựng
+                  độc nhất, 2.137 chữ Hán kèm sơ đồ nét viết động (bao phủ 100% bảng 2.136 chữ Joyo
+                  Kanji), 827 mẫu ngữ pháp N5 - N1, Võ đường phản xạ 17 thể (~1.400 câu), 50 câu thi
+                  vượt cấp và 50 đề thi thử JLPT chuẩn JEES (900 câu hỏi có âm thanh hội thoại MP3 hai
+                  giọng nam - nữ).
                 </td>
               </tr>
               <tr>
-                <th>Phím tắt bàn phím</th>
+                <th>Từ điển & Chữ Hán</th>
                 <td>
-                  <kbd>A</kbd> Phát âm mục từ đang mở · <kbd>Space</kbd> Mở mặt sau tờ thẻ từ · <kbd>Enter</kbd> Đối chiếu đáp án gõ Hiragana/Romaji.
+                  Đối chiếu cấu trúc mở tương thích với <strong>JMdict</strong> và{' '}
+                  <strong>KANJIDIC2</strong> của Electronic Dictionary Research and Development Group
+                  (EDRDG, giấy phép <code>CC BY-SA 4.0</code>) cùng danh mục 2.136 chữ{' '}
+                  <strong>常用漢字表 (Joyo Kanji)</strong> của Cục Văn hóa Nhật Bản (
+                  <code>Public Domain</code>).
                 </td>
               </tr>
               <tr>
-                <th>Từ điển & Chữ Hán (Mở rộng)</th>
+                <th>Nét viết SVG & Văn bản đọc</th>
                 <td>
-                  Chuẩn hóa theo cấu trúc mở tương thích với <strong>JMdict</strong> và <strong>KANJIDIC2</strong> của Electronic Dictionary Research and Development Group (EDRDG, giấy phép <code>CC BY-SA 4.0</code>) cùng danh mục 2,136 chữ <strong>常用漢字表</strong> của Cục Văn hóa Nhật Bản (<code>Public Domain</code>).
+                  Dữ liệu tọa độ nét bút chữ Hán kế thừa từ <strong>KanjiVG</strong> của Ulrich Apel (
+                  <code>CC BY-SA 3.0</code>), câu ví dụ tham khảo từ <strong>Tatoeba Corpus</strong> (
+                  <code>CC BY 2.0 FR / CC0</code>) và trích đoạn văn học kinh điển Nhật Bản từ{' '}
+                  <strong>青空文庫 (Aozora Bunko)</strong> (<code>Public Domain</code>).
                 </td>
               </tr>
               <tr>
-                <th>Đồ họa nét viết & Văn liệu</th>
+                <th>Phím tắt phòng học</th>
                 <td>
-                  Tương thích chuẩn đường nét SVG <strong>KanjiVG</strong> của Ulrich Apel (<code>CC BY-SA 3.0</code>), kho câu ví dụ mở <strong>Tatoeba Corpus</strong> (<code>CC BY 2.0 FR / CC0</code>) và kho văn bản kinh điển Nhật Bản <strong>青空文庫 Aozora Bunko</strong> (<code>Public Domain</code>).
-                </td>
-              </tr>
-              <tr>
-                <th>Lưu giữ & Đọc ngoại tuyến</th>
-                <td>
-                  Cho phép đọc bài, luyện thẻ và bấm lưu sẵn toàn bộ 6 quyển ngay trên thiết bị để tự học kể cả khi tắt mạng; khi có kết nối và đăng nhập hồ sơ độc giả, toàn bộ ấn hoàn thành, sổ thẻ ôn tập và bản thảo ghi chú được tự động gộp và đồng bộ.
+                  <kbd>A</kbd> Nghe phát âm mục từ đang mở · <kbd>Space</kbd> Lật mặt sau thẻ từ ·{' '}
+                  <kbd>Enter</kbd> Đối chiếu đáp án gõ Hiragana hoặc Romaji.
                 </td>
               </tr>
             </tbody>
           </table>
-
-          <div className="row-between pt-xs">
-            <span className="kicker">CHẾ BẢN THEO QUY CHUẨN BUNKOBON NHẬT BẢN</span>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onReturnHome}>
-              Về trang Tổng mục lục
-            </button>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

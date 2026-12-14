@@ -399,18 +399,9 @@ export function LandingView({
         <span className="text-xs text-muted">
           文道 Fumimichi · Hành trình tự học tiếng Nhật từ Kana đến JLPT N1
         </span>
-        <div className="row-wrap">
-          <button type="button" className="link-action text-xs" onClick={onOpenColophon}>
-            Thông tin ấn bản & Giấy phép nguồn dữ liệu mở
-          </button>
-          <button
-            type="button"
-            className="link-action text-xs"
-            onClick={() => onOpenAuth('login')}
-          >
-            Cổng Đăng nhập Học viên
-          </button>
-        </div>
+        <button type="button" className="footer-muted-link" onClick={onOpenColophon}>
+          Nguồn dữ liệu
+        </button>
       </footer>
     </div>
   );

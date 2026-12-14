@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { loadPlacementPoolBundle } from '../../content/index';
+import { loadUnitVocabSetsByLevel, loadVolumeLessons } from '../../content/index';
 import {
   buildAdaptiveStageBatch,
   buildStratifiedGateExam,
@@ -21,8 +21,19 @@ import {
 import { romajiToHiragana } from '../../domain/romaji';
 import type { LevelId } from '../../domain/types';
 import { ISLAND_THEMES } from '../island_themes';
-import { speakDialogueTurns, stopJapaneseSpeech } from '../storage';
+import { apiFetchPlacementExamSlice, speakDialogueTurns, stopJapaneseSpeech } from '../storage';
 import { HankoSeal, IconVolume } from './Icons';
+
+async function fetchServerBackedPlacementPool(
+  level: PrerequisiteJlptLevel
+): Promise<PlacementPoolBundle> {
+  const [lessons, unitSets, examBank] = await Promise.all([
+    loadVolumeLessons(level),
+    loadUnitVocabSetsByLevel(level),
+    apiFetchPlacementExamSlice(level),
+  ]);
+  return { level, lessons, unitSets, examBank };
+}
 
 const COOLDOWN_STORAGE_PREFIX = 'fumimichi_placement_cooldown_v1:';
 const MAX_COOLDOWN_RUNS = 3;
@@ -111,6 +122,7 @@ export function PlacementExamView({
     mode === 'adaptive' ? `${userId}:adaptive` : `${userId}:gate:${gateTargetLevel}`;
 
   const [phase, setPhase] = useState<'lobby' | 'loading' | 'running' | 'verdict'>('lobby');
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(mode === 'adaptive' ? 15 * 60 : 18 * 60);
   const [playingAudioQId, setPlayingAudioQId] = useState<string | null>(null);
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
@@ -175,68 +187,88 @@ export function PlacementExamView({
 
   async function launchGateExam() {
     setPhase('loading');
+    setLoadError(null);
     stopJapaneseSpeech();
-    const recentIds = loadCooldownIds(cooldownScope);
-    const pool = await loadPlacementPoolBundle(testedPrereqLevel);
-    const rng = createCryptoOrFallbackRng();
-    const paper = buildStratifiedGateExam(gateTargetLevel, pool, {
-      recentIds,
-      rng,
-    });
-    recordCooldownRun(
-      cooldownScope,
-      paper.questions.map((q) => q.sourceItemId)
-    );
-    setGatePaper(paper);
-    setResponses({});
-    setFlaggedIds({});
-    setConfirmingSubmit(false);
-    setGateVerdict(null);
-    setGateCursor(0);
-    setSecondsLeft(paper.durationMinutes * 60);
-    setPhase('running');
+    try {
+      const recentIds = loadCooldownIds(cooldownScope);
+      const pool = await fetchServerBackedPlacementPool(testedPrereqLevel);
+      const rng = createCryptoOrFallbackRng();
+      const paper = buildStratifiedGateExam(gateTargetLevel, pool, {
+        recentIds,
+        rng,
+      });
+      recordCooldownRun(
+        cooldownScope,
+        paper.questions.map((q) => q.sourceItemId)
+      );
+      setGatePaper(paper);
+      setResponses({});
+      setFlaggedIds({});
+      setConfirmingSubmit(false);
+      setGateVerdict(null);
+      setGateCursor(0);
+      setSecondsLeft(paper.durationMinutes * 60);
+      setPhase('running');
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải dữ liệu đề mở cổng từ máy chủ. Vui lòng kiểm tra kết nối mạng.'
+      );
+      setPhase('lobby');
+    }
   }
 
   async function launchAdaptiveExam() {
     setPhase('loading');
+    setLoadError(null);
     stopJapaneseSpeech();
-    const recentIds = loadCooldownIds(cooldownScope);
-    const [n5Pool, n4Pool, n3Pool, n2Pool] = await Promise.all([
-      loadPlacementPoolBundle('n5'),
-      loadPlacementPoolBundle('n4'),
-      loadPlacementPoolBundle('n3'),
-      loadPlacementPoolBundle('n2'),
-    ]);
-    const allPools: Record<PrerequisiteJlptLevel, PlacementPoolBundle> = {
-      n5: n5Pool,
-      n4: n4Pool,
-      n3: n3Pool,
-      n2: n2Pool,
-    };
-    adaptiveUsedConcepts.clear();
-    adaptiveUsedSources.clear();
-    const rng = createCryptoOrFallbackRng();
-    const stage1 = buildAdaptiveStageBatch(
-      1,
-      'n5',
-      'full',
-      n5Pool,
-      adaptiveUsedConcepts,
-      adaptiveUsedSources,
-      recentIds,
-      rng
-    );
+    try {
+      const recentIds = loadCooldownIds(cooldownScope);
+      const [n5Pool, n4Pool, n3Pool, n2Pool] = await Promise.all([
+        fetchServerBackedPlacementPool('n5'),
+        fetchServerBackedPlacementPool('n4'),
+        fetchServerBackedPlacementPool('n3'),
+        fetchServerBackedPlacementPool('n2'),
+      ]);
+      const allPools: Record<PrerequisiteJlptLevel, PlacementPoolBundle> = {
+        n5: n5Pool,
+        n4: n4Pool,
+        n3: n3Pool,
+        n2: n2Pool,
+      };
+      adaptiveUsedConcepts.clear();
+      adaptiveUsedSources.clear();
+      const rng = createCryptoOrFallbackRng();
+      const stage1 = buildAdaptiveStageBatch(
+        1,
+        'n5',
+        'full',
+        n5Pool,
+        adaptiveUsedConcepts,
+        adaptiveUsedSources,
+        recentIds,
+        rng
+      );
 
-    setAdaptivePools(allPools);
-    setAdaptiveQuestions(stage1.questions);
-    setAdaptiveCursor(0);
-    setAdaptiveStageNum(1);
-    setAdaptiveCurrentLevel('n5');
-    setAdaptiveCurrentBand('full');
-    setResponses({});
-    setAdaptiveResult(null);
-    setSecondsLeft(15 * 60);
-    setPhase('running');
+      setAdaptivePools(allPools);
+      setAdaptiveQuestions(stage1.questions);
+      setAdaptiveCursor(0);
+      setAdaptiveStageNum(1);
+      setAdaptiveCurrentLevel('n5');
+      setAdaptiveCurrentBand('full');
+      setResponses({});
+      setAdaptiveResult(null);
+      setSecondsLeft(15 * 60);
+      setPhase('running');
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải dữ liệu bài định vị trình độ từ máy chủ. Vui lòng thử lại.'
+      );
+      setPhase('lobby');
+    }
   }
 
   function finalizeGatePaper(
@@ -409,6 +441,12 @@ export function PlacementExamView({
       {voiceMissing && (
         <div className="voice-notice">
           Không tải được âm thanh hội thoại hoặc gói giọng đọc tiếng Nhật trên thiết bị hiện tại.
+        </div>
+      )}
+
+      {loadError && (
+        <div className="nudge-notice" role="alert">
+          <span className="text-sm text-danger">{loadError}</span>
         </div>
       )}
 

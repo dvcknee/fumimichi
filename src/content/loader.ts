@@ -706,7 +706,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetShellCache =
-      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v6.9';
+      keys.find((k) => k.startsWith('fumimichi-shell-')) ?? 'fumimichi-shell-v7.0';
     const [shellCache, mediaCache] = await Promise.all([
       window.caches.open(targetShellCache),
       window.caches.open('fumimichi-media-v1'),
@@ -776,14 +776,12 @@ async function warmBrowserAppShellCache(): Promise<void> {
 }
 
 export async function preloadAllOfflineVolumes(): Promise<number> {
-  const examLevels: readonly MockExamLevelId[] = ['n5', 'n4', 'n3', 'n2', 'n1'];
   const [lessons] = await Promise.all([
     loadAllLessons(),
     loadThematicVocabPacks(),
     loadAllUnitVocabSets(),
     loadKanaChartModule(),
     loadKanjiStrokesModule(),
-    Promise.all(examLevels.map((lvl) => loadMockExamBankByLevel(lvl))),
     loadConjugationBankModule(),
     warmBrowserAppShellCache(),
   ]);

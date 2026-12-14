@@ -25,7 +25,7 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
           <table className="okuzuke-table">
             <tbody>
               <tr>
-                <th>Quy mô hệ thống (v6.7)</th>
+                <th>Quy mô hệ thống (v7.0)</th>
                 <td>
                   6 vùng đảo lộ trình từ Kana đến JLPT N1 gồm 33 chặng khóa tuần tự và 405 học phần
                   chính khóa bắt buộc đóng ấn (100 chương kỹ năng + 305 học phần Từ vựng & Chữ Hán
@@ -34,10 +34,24 @@ export function ColophonView({ onReturnHome }: ColophonViewProps) {
                   Hán kèm sơ đồ nét viết động (bao phủ 100% bảng 2.136 chữ Joyo Kanji), 827 mẫu ngữ
                   pháp N5 - N1, Võ đường phản xạ 17 thể (~1.400 câu), hệ thống Định vị trình độ CAT
                   thích ứng 16 câu cùng Kỳ thi mở cổng Đảo phân tầng 24 câu (6/6 Chặng, điểm sàn 3 trụ
-                  cột và khóa lặp đề 3 lượt), 50 đề thi thử Mini-JLPT rút gọn mô phỏng 3 phần thi và
-                  ngưỡng điểm liệt 19/60 (900 câu kèm băng nghe MP3 hai giọng) và sổ thẻ SRS SM-2. Dữ
-                  liệu trọng âm Tokyo (pitch accent) hiện phủ chuẩn hóa trên bảng Kana và các mục từ
-                  cốt lõi trong 100 chương chính khóa.
+                  cột và khóa lặp đề 3 lượt), 50 đề thi thử Mini-JLPT rút gọn được bảo vệ và chấm
+                  điểm trực tiếp trên máy chủ (900 câu kèm băng nghe MP3 hai giọng) và sổ thẻ SRS
+                  SM-2. Dữ liệu trọng âm Tokyo (pitch accent) hiện phủ chuẩn hóa trên bảng Kana và
+                  các mục từ cốt lõi trong 100 chương chính khóa.
+                </td>
+              </tr>
+              <tr>
+                <th>Điều khoản sử dụng & Bản quyền học liệu</th>
+                <td>
+                  Tài nguyên tham chiếu mở gồm <strong>JMdict</strong>, <strong>KANJIDIC2</strong> (
+                  <code>CC BY-SA 4.0</code>), <strong>KanjiVG</strong> (<code>CC BY-SA 3.0</code>),{' '}
+                  <strong>Tatoeba Corpus</strong> và ngữ liệu <code>Public Domain</code> được giữ
+                  nguyên giấy phép ghi nhận nguồn tác giả. Toàn bộ mã nguồn ứng dụng, hệ thống giao
+                  diện, 100 chương bài giảng tiếng Việt tự biên soạn, ngân hàng 50 đề thi thử
+                  Mini-JLPT bảo vệ trên máy chủ cùng bộ tranh linh vật mèo đạo sĩ Michi thuộc bản
+                  quyền riêng của <strong>Fumimichi (All Rights Reserved)</strong>, chỉ cấp phép phục
+                  vụ mục đích tự học cá nhân. Nghiêm cấm hành vi sao chép hàng loạt, cào dữ liệu tự
+                  động hoặc tái phân phối cho mục đích thương mại khi chưa có chấp thuận bằng văn bản.
                 </td>
               </tr>
               <tr>

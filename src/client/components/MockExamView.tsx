@@ -1,25 +1,30 @@
-import { useEffect, useState } from 'react';
-import { loadMockExamBankByLevel } from '../../content/index';
+import { useEffect, useRef, useState } from 'react';
 import {
-  assembleMockExamPaper,
   FIXED_MOCK_EXAM_MODES,
   getMockExamModeSpec,
-  gradeMockExam,
   MOCK_EXAM_MODE_SPECS,
   MOCK_EXAM_PAPER_TOPICS,
   type MockExamEvaluation,
 } from '../../domain/mock_exam';
 import type {
+  ClientMockExamPaper,
+  ClientMockExamQuestion,
   CustomSrsCard,
+  ExamReviewKeyEntry,
+  MockExamBankMeta,
   MockExamLevelId,
   MockExamMode,
-  MockExamPaper,
-  MockExamQuestion,
   MockExamRecord,
   MockExamSectionId,
   UserProgressState,
 } from '../../domain/types';
-import { speakDialogueTurns, stopJapaneseSpeech } from '../storage';
+import {
+  apiFetchExamMeta,
+  apiGradeExamAttempt,
+  apiStartExamAttempt,
+  speakDialogueTurns,
+  stopJapaneseSpeech,
+} from '../storage';
 import { IconVolume } from './Icons';
 
 interface MockExamViewProps {
@@ -60,15 +65,22 @@ export function MockExamView({
   onAddCustomCards,
   onRunningStateChange,
 }: MockExamViewProps) {
-  const [bankPaper, setBankPaper] = useState<MockExamPaper | null>(null);
+  const [bankMeta, setBankMeta] = useState<MockExamBankMeta | null>(null);
+  const [bankError, setBankError] = useState<string | null>(null);
+  const [metaRetryNonce, setMetaRetryNonce] = useState<number>(0);
   const [examMode, setExamMode] = useState<MockExamMode>('set_a');
-  const [activePaper, setActivePaper] = useState<MockExamPaper | null>(null);
+  const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
+  const [activePaper, setActivePaper] = useState<ClientMockExamPaper | null>(null);
+  const [reviewKey, setReviewKey] = useState<Record<string, ExamReviewKeyEntry> | null>(null);
   const [stage, setStage] = useState<'brief' | 'running' | 'result'>('brief');
   const [qIdx, setQIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, number | undefined>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [secondsLeft, setSecondsLeft] = useState<number>(1500);
   const [evaluation, setEvaluation] = useState<MockExamEvaluation | null>(null);
+  const [examBusy, setExamBusy] = useState<boolean>(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const gradingInFlightRef = useRef<boolean>(false);
   const [voiceMissing, setVoiceMissing] = useState<boolean>(false);
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
   const [listenRate, setListenRate] = useState<0.8 | 1.0>(1.0);
@@ -100,46 +112,81 @@ export function MockExamView({
   useEffect(() => {
     let cancelled = false;
     stopJapaneseSpeech();
+    gradingInFlightRef.current = false;
     setAudioPlaying(false);
-    setBankPaper(null);
+    setBankMeta(null);
+    setBankError(null);
+    setActiveAttemptId(null);
     setActivePaper(null);
+    setReviewKey(null);
     setStage('brief');
     setQIdx(0);
     setAnswers({});
     setFlagged({});
     setEvaluation(null);
+    setExamBusy(false);
+    setActionError(null);
     setConfirmSubmitOpen(false);
     setConfirmExitOpen(false);
     setReviewFilter('all');
     setAudioFallbackOpen(false);
 
-    loadMockExamBankByLevel(selectedLevel).then((loaded) => {
-      if (!cancelled) {
-        setBankPaper(loaded);
-      }
-    });
+    apiFetchExamMeta(selectedLevel)
+      .then((loaded) => {
+        if (!cancelled) {
+          setBankMeta(loaded);
+          setBankError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setBankError(
+            err instanceof Error
+              ? err.message
+              : 'Không thể kết nối kho đề thi thử trên máy chủ.'
+          );
+        }
+      });
 
     return () => {
       cancelled = true;
       stopJapaneseSpeech();
     };
-  }, [selectedLevel]);
+  }, [selectedLevel, metaRetryNonce]);
 
   const modeSpec = getMockExamModeSpec(examMode);
 
-  function finishExamNow() {
-    if (!activePaper) return;
+  async function finishExamNow() {
+    if (!activePaper || !activeAttemptId || gradingInFlightRef.current) return;
+    gradingInFlightRef.current = true;
+    setExamBusy(true);
+    setActionError(null);
     stopJapaneseSpeech();
     setAudioPlaying(false);
     setConfirmSubmitOpen(false);
     setConfirmExitOpen(false);
-    setReviewFilter('all');
-    setAudioFallbackOpen(false);
-    const nowIso = new Date().toISOString();
-    const { evaluation: evalRes, record } = gradeMockExam(activePaper, answers, nowIso);
-    setEvaluation(evalRes);
-    setStage('result');
-    onCompleteMockExam(activePaper.level, record, examMode);
+
+    try {
+      const { evaluation: evalRes, record, reviewKey: keyMap } = await apiGradeExamAttempt(
+        activeAttemptId,
+        answers
+      );
+      setReviewFilter('all');
+      setAudioFallbackOpen(false);
+      setEvaluation(evalRes);
+      setReviewKey(keyMap);
+      setStage('result');
+      onCompleteMockExam(activePaper.level, record, examMode);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể chấm bài trên máy chủ. Đáp án của bạn vẫn được giữ nguyên, hãy bấm thử lại.'
+      );
+    } finally {
+      gradingInFlightRef.current = false;
+      setExamBusy(false);
+    }
   }
 
   function handleOpenSubmitReview() {
@@ -151,54 +198,93 @@ export function MockExamView({
   useEffect(() => {
     if (stage !== 'running' || !activePaper) return;
     if (secondsLeft <= 0) {
-      finishExamNow();
+      if (!actionError && !gradingInFlightRef.current) {
+        void finishExamNow();
+      }
       return;
     }
     const id = window.setTimeout(() => {
       setSecondsLeft((s) => s - 1);
     }, 1000);
     return () => window.clearTimeout(id);
-  }, [stage, secondsLeft, activePaper]);
+  }, [stage, secondsLeft, activePaper, actionError]);
 
-  if (!bankPaper) {
+  if (bankError) {
+    return (
+      <section className="paper-sheet stack-md" aria-live="polite">
+        <span className="kicker">模擬試験問題バンク · KHO ĐỀ THI ĐƯỢC BẢO VỆ TRÊN MÁY CHỦ</span>
+        <h1 className="title-section">Không thể mở ngân hàng đề JLPT {selectedLevel.toUpperCase()}</h1>
+        <p className="text-sm text-danger">{bankError}</p>
+        <div className="row-wrap">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setMetaRetryNonce((n) => n + 1)}
+          >
+            Thử kết nối lại
+          </button>
+          <button type="button" className="btn" onClick={onBackToRoadmap}>
+            Về lộ trình ôn luyện
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!bankMeta) {
     return (
       <section className="paper-sheet stack-sm" aria-live="polite">
         <span className="kicker">模擬試験問題バンク · ĐANG MỞ NGÂN HÀNG KHẢO THÍ</span>
-        <h1 className="title-section">Đang dàn trang ngân hàng đề JLPT {selectedLevel.toUpperCase()}...</h1>
+        <h1 className="title-section">Đang kết nối kho đề JLPT {selectedLevel.toUpperCase()}...</h1>
       </section>
     );
   }
 
   const bestSaved = progress.mockExams?.[selectedLevel];
-  const paper = activePaper ?? bankPaper;
-  const currentQ = paper.questions[qIdx];
-  const answeredCount = paper.questions.filter((q) => answers[q.id] !== undefined).length;
-  const flaggedCountInRun = paper.questions.filter((q) => Boolean(flagged[q.id])).length;
-  const firstUnansweredIdx = paper.questions.findIndex((q) => answers[q.id] === undefined);
-  const firstFlaggedIdx = paper.questions.findIndex((q) => Boolean(flagged[q.id]));
-  const isLastQuestion = qIdx >= paper.questions.length - 1;
+  const runningQuestions = activePaper?.questions ?? [];
+  const currentQ = runningQuestions[qIdx];
+  const answeredCount = runningQuestions.filter((q) => answers[q.id] !== undefined).length;
+  const flaggedCountInRun = runningQuestions.filter((q) => Boolean(flagged[q.id])).length;
+  const firstUnansweredIdx = runningQuestions.findIndex((q) => answers[q.id] === undefined);
+  const firstFlaggedIdx = runningQuestions.findIndex((q) => Boolean(flagged[q.id]));
+  const isLastQuestion = qIdx >= runningQuestions.length - 1;
   const totalQuestionsForMode = modeSpec.questionsPerSection * 3;
 
-  function startExamWithMode(targetMode: MockExamMode) {
-    if (!bankPaper) return;
+  async function startExamWithMode(targetMode: MockExamMode) {
+    if (examBusy) return;
     stopJapaneseSpeech();
     setAudioPlaying(false);
-    setExamMode(targetMode);
-    const assembled = assembleMockExamPaper(bankPaper, targetMode);
-    setActivePaper(assembled);
-    setAnswers({});
-    setFlagged({});
-    setQIdx(0);
-    setEvaluation(null);
-    setConfirmSubmitOpen(false);
-    setConfirmExitOpen(false);
-    setReviewFilter('all');
-    setAudioFallbackOpen(false);
-    setSecondsLeft(assembled.durationMinutes * 60);
-    setStage('running');
+    setExamBusy(true);
+    setActionError(null);
+
+    try {
+      const { attemptId, paper: assembled } = await apiStartExamAttempt(selectedLevel, targetMode);
+      setExamMode(targetMode);
+      setActiveAttemptId(attemptId);
+      setActivePaper(assembled);
+      setReviewKey(null);
+      setAnswers({});
+      setFlagged({});
+      setQIdx(0);
+      setEvaluation(null);
+      setConfirmSubmitOpen(false);
+      setConfirmExitOpen(false);
+      setReviewFilter('all');
+      setAudioFallbackOpen(false);
+      setSecondsLeft(assembled.durationMinutes * 60);
+      setStage('running');
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể khởi tạo đề thi thử trên máy chủ lúc này.'
+      );
+    } finally {
+      setExamBusy(false);
+    }
   }
 
-  function playListeningQuestion(q: MockExamQuestion, rateOverride?: 0.8 | 1.0) {
+  function playListeningQuestion(q: ClientMockExamQuestion, rateOverride?: 0.8 | 1.0) {
     const rawTurns =
       q.audioTurns && q.audioTurns.length > 0
         ? q.audioTurns.map((t) => ({ text: t.text, role: t.role }))
@@ -275,10 +361,10 @@ export function MockExamView({
 
               {confirmExitOpen && (
                 <div className="nudge-notice row-between">
-                  <span className="text-sm">
+                    <span className="text-sm">
                     Bạn đang làm dở đề <strong>JLPT {selectedLevel.toUpperCase()}</strong> (đã chọn{' '}
                     <strong>
-                      {answeredCount}/{paper.questions.length} câu
+                      {answeredCount}/{runningQuestions.length} câu
                     </strong>
                     ). Thoát lúc này sẽ hủy lượt thi đang tính giờ.
                   </span>
@@ -366,6 +452,24 @@ export function MockExamView({
           </div>
         )}
 
+        {actionError && (
+          <div className="nudge-notice row-between" role="alert">
+            <span className="text-sm text-danger">{actionError}</span>
+            {stage === 'running' && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={examBusy}
+                onClick={() => {
+                  void finishExamNow();
+                }}
+              >
+                {examBusy ? 'Đang chấm bài...' : 'Thử nộp & chấm lại'}
+              </button>
+            )}
+          </div>
+        )}
+
         {stage === 'brief' &&
           (() => {
             const fixedSpecs = MOCK_EXAM_MODE_SPECS.filter((s) => Boolean(s.paperSet));
@@ -380,10 +484,10 @@ export function MockExamView({
                 <div className="row-between hairline-bottom">
                   <div>
                     <span className="kicker">
-                      模擬試験問題集 · NGÂN HÀNG 10 ĐỀ MINI-JLPT RÚT GỌN MỖI CẤP ({bankPaper.questions.length} CÂU CẤP{' '}
+                      模擬試験問題集 · NGÂN HÀNG 10 ĐỀ MINI-JLPT RÚT GỌN MỖI CẤP ({bankMeta.totalQuestions} CÂU CẤP{' '}
                       {selectedLevel.toUpperCase()} · 50 ĐỀ TOÀN KHÓA)
                     </span>
-                    <h1 className="title-section mt-xs">{bankPaper.title}</h1>
+                    <h1 className="title-section mt-xs">{bankMeta.title}</h1>
                   </div>
                   <div className="row-wrap">
                     <span className="mono-folio text-xs text-muted">
@@ -446,7 +550,7 @@ export function MockExamView({
 
                 <div className="stack-sm">
                   <span className="kicker">
-                    総合演習 · CHẾ ĐỘ RÚT NGẪU NHIÊN & TỔNG LỰC TỪ TOÀN KHO {bankPaper.questions.length} CÂU
+                    総合演習 · CHẾ ĐỘ RÚT NGẪU NHIÊN & TỔNG LỰC TỪ TOÀN KHO {bankMeta.totalQuestions} CÂU
                   </span>
                   <div className="exam-paper-grid" role="group" aria-label="Chế độ đề rút ngẫu nhiên và đề tổng lực">
                     {dynamicSpecs.map((spec) => {
@@ -499,13 +603,13 @@ export function MockExamView({
                     <tr>
                       <th>Điều kiện Đỗ (合格)</th>
                       <td>
-                        Tổng điểm đạt từ <strong>{bankPaper.passTotalScore} / 180 điểm</strong> trở lên, đồng thời <strong>không có phần thi nào bị điểm liệt dưới {bankPaper.sectionCutoffScore} / 60 điểm</strong>.
+                        Tổng điểm đạt từ <strong>{bankMeta.passTotalScore} / 180 điểm</strong> trở lên, đồng thời <strong>không có phần thi nào bị điểm liệt dưới {bankMeta.sectionCutoffScore} / 60 điểm</strong>.
                       </td>
                     </tr>
                     <tr>
                       <th>Thang chấm quy đổi</th>
                       <td>
-                        Mô phỏng cấu trúc 3 kỹ năng JLPT và ngưỡng điểm liệt {bankPaper.sectionCutoffScore}/60 dưới dạng bài bấm giờ rút gọn (18 câu / 25 phút hoặc 36 câu / 45 phút). Điểm từng phần được quy đổi tuyến tính trên thang 60 để tự chẩn đoán lỗ hổng, không phải thuật toán IRT của kỳ thi JEES chính thức.
+                        Mô phỏng cấu trúc 3 kỹ năng JLPT và ngưỡng điểm liệt {bankMeta.sectionCutoffScore}/60 dưới dạng bài bấm giờ rút gọn (18 câu / 25 phút hoặc 36 câu / 45 phút). Điểm từng phần được quy đổi tuyến tính trên thang 60 để tự chẩn đoán lỗ hổng, không phải thuật toán IRT của kỳ thi JEES chính thức.
                       </td>
                     </tr>
                     <tr>
@@ -536,14 +640,21 @@ export function MockExamView({
 
                 <div className="row-between pt-xs">
                   <span className="text-muted text-xs">
-                    Đỗ đề chuẩn đầu tiên ở mỗi cấp nhận +180 XP, mỗi đề chuẩn tiếp theo trong 10 đề nhận thêm +60 XP.
+                    {isOffline
+                      ? 'Đang ngoại tuyến: cần kết nối mạng để mở đề và chấm điểm trên máy chủ.'
+                      : 'Đỗ đề chuẩn đầu tiên ở mỗi cấp nhận +180 XP, mỗi đề chuẩn tiếp theo trong 10 đề nhận thêm +60 XP.'}
                   </span>
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => startExamWithMode(examMode)}
+                    disabled={examBusy || isOffline}
+                    onClick={() => {
+                      void startExamWithMode(examMode);
+                    }}
                   >
-                    Bắt đầu bấm giờ {modeSpec.shortLabelVi} →
+                    {examBusy
+                      ? 'Đang mở đề trên máy chủ...'
+                      : `Bắt đầu bấm giờ ${modeSpec.shortLabelVi} →`}
                   </button>
                 </div>
               </section>
@@ -745,9 +856,12 @@ export function MockExamView({
                     <button
                       type="button"
                       className="btn btn-seal btn-sm"
-                      onClick={finishExamNow}
+                      disabled={examBusy}
+                      onClick={() => {
+                        void finishExamNow();
+                      }}
                     >
-                      Chốt nộp & Chấm điểm
+                      {examBusy ? 'Đang chấm bài...' : 'Chốt nộp & Chấm điểm'}
                     </button>
                   </div>
                 </div>
@@ -802,7 +916,7 @@ export function MockExamView({
           </section>
         )}
 
-        {stage === 'result' && activePaper && evaluation && (
+        {stage === 'result' && activePaper && evaluation && reviewKey && (
           <section className="stack-xl">
             <article className="okuzuke-frame stack-lg" aria-label="Phiếu báo kết quả thi thử JLPT">
               <div className="row-between hairline-bottom">
@@ -862,11 +976,15 @@ export function MockExamView({
               </div>
 
               {onAddCustomCards &&
-                activePaper.questions.some((q) => answers[q.id] !== q.correctIndex) &&
+                activePaper.questions.some((q) => {
+                  const key = reviewKey[q.id];
+                  return !key || answers[q.id] !== key.correctIndex;
+                }) &&
                 (() => {
-                  const missedQs = activePaper.questions.filter(
-                    (q) => answers[q.id] !== q.correctIndex
-                  );
+                  const missedQs = activePaper.questions.filter((q) => {
+                    const key = reviewKey[q.id];
+                    return !key || answers[q.id] !== key.correctIndex;
+                  });
                   const savedMissedCount = missedQs.filter((q) =>
                     Boolean(progress.srsDeck[`exam-miss-${q.id}`])
                   ).length;
@@ -887,20 +1005,23 @@ export function MockExamView({
                         disabled={allSaved}
                         onClick={() => {
                           const nowIso = new Date().toISOString();
-                          const cards: CustomSrsCard[] = missedQs.map((q) => ({
-                            id: `exam-miss-${q.id}`.slice(0, 78),
-                            headword: `[JLPT ${activePaper.level.toUpperCase()}] ${q.prompt}`.slice(
-                              0,
-                              115
-                            ),
-                            reading: (q.options[q.correctIndex] ?? '').slice(0, 150),
-                            meaningVi: q.explanation.slice(0, 290),
-                            examplePlain: (q.contextPassageJp ?? q.audioScriptJp ?? '').slice(
-                              0,
-                              390
-                            ),
-                            createdAt: nowIso,
-                          }));
+                          const cards: CustomSrsCard[] = missedQs.map((q) => {
+                            const key = reviewKey[q.id];
+                            return {
+                              id: `exam-miss-${q.id}`.slice(0, 78),
+                              headword: `[JLPT ${activePaper.level.toUpperCase()}] ${q.prompt}`.slice(
+                                0,
+                                115
+                              ),
+                              reading: (key ? (q.options[key.correctIndex] ?? '') : '').slice(0, 150),
+                              meaningVi: (key?.explanation ?? '').slice(0, 290),
+                              examplePlain: (q.contextPassageJp ?? q.audioScriptJp ?? '').slice(
+                                0,
+                                390
+                              ),
+                              createdAt: nowIso,
+                            };
+                          });
                           onAddCustomCards(cards);
                         }}
                       >
@@ -928,7 +1049,10 @@ export function MockExamView({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => startExamWithMode(nextFixedMode)}
+                      disabled={examBusy}
+                      onClick={() => {
+                        void startExamWithMode(nextFixedMode);
+                      }}
                     >
                       Thi tiếp Mini-JLPT Đề {nextFixedNum} →
                     </button>
@@ -936,7 +1060,10 @@ export function MockExamView({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => startExamWithMode('random_18')}
+                      disabled={examBusy}
+                      onClick={() => {
+                        void startExamWithMode('random_18');
+                      }}
                     >
                       Rút đề ngẫu nhiên 18 câu mới
                     </button>
@@ -945,7 +1072,10 @@ export function MockExamView({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => startExamWithMode(examMode)}
+                  disabled={examBusy}
+                  onClick={() => {
+                    void startExamWithMode(examMode);
+                  }}
                 >
                   Thi lại {modeSpec.shortLabelVi}
                 </button>
@@ -968,12 +1098,14 @@ export function MockExamView({
             <section className="stack-md">
               {(() => {
                 const indexedQuestions = activePaper.questions.map((q, idx) => ({ q, idx }));
-                const wrongCount = indexedQuestions.filter(
-                  ({ q }) => answers[q.id] !== q.correctIndex
-                ).length;
+                const wrongCount = indexedQuestions.filter(({ q }) => {
+                  const key = reviewKey[q.id];
+                  return !key || answers[q.id] !== key.correctIndex;
+                }).length;
                 const flaggedCount = indexedQuestions.filter(({ q }) => Boolean(flagged[q.id])).length;
                 const visibleItems = indexedQuestions.filter(({ q }) => {
-                  if (reviewFilter === 'wrong') return answers[q.id] !== q.correctIndex;
+                  const key = reviewKey[q.id];
+                  if (reviewFilter === 'wrong') return !key || answers[q.id] !== key.correctIndex;
                   if (reviewFilter === 'flagged') return Boolean(flagged[q.id]);
                   return true;
                 });
@@ -1016,8 +1148,11 @@ export function MockExamView({
                     ) : (
                       <div className="stack-md">
                         {visibleItems.map(({ q, idx }) => {
+                          const key = reviewKey[q.id];
+                          const correctIdx = key?.correctIndex ?? -1;
+                          const explanationText = key?.explanation ?? '';
                           const userChoice = answers[q.id];
-                          const isCorrect = userChoice === q.correctIndex;
+                          const isCorrect = correctIdx >= 0 && userChoice === correctIdx;
                           const hasAudio = Boolean(
                             q.audioScriptJp || (q.audioTurns && q.audioTurns.length > 0)
                           );
@@ -1059,8 +1194,10 @@ export function MockExamView({
                                                   0,
                                                   115
                                                 ),
-                                                reading: (q.options[q.correctIndex] ?? '').slice(0, 150),
-                                                meaningVi: q.explanation.slice(0, 290),
+                                                reading: (
+                                                  correctIdx >= 0 ? (q.options[correctIdx] ?? '') : ''
+                                                ).slice(0, 150),
+                                                meaningVi: explanationText.slice(0, 290),
                                                 examplePlain: (
                                                   q.contextPassageJp ??
                                                   q.audioScriptJp ??
@@ -1100,12 +1237,15 @@ export function MockExamView({
                                 )
                               )}
                               <div className="text-sm">
-                                Đáp án chuẩn: <strong className="text-success">{q.options[q.correctIndex]}</strong>
+                                Đáp án chuẩn:{' '}
+                                <strong className="text-success">
+                                  {correctIdx >= 0 ? q.options[correctIdx] : ''}
+                                </strong>
                                 {!isCorrect && userChoice !== undefined && (
                                   <span className="text-danger"> (Bạn chọn: {q.options[userChoice]})</span>
                                 )}
                               </div>
-                              <div className="text-muted text-sm">Giải thích: {q.explanation}</div>
+                              <div className="text-muted text-sm">Giải thích: {explanationText}</div>
                             </article>
                           );
                         })}

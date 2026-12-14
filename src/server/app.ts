@@ -12,8 +12,16 @@ import {
   type UserRole,
 } from '../domain/admin_stats';
 import { createEmptyProgress, mergeProgressStates } from '../domain/progress';
+import { gradeMockExam, type MockExamEvaluation } from '../domain/mock_exam';
 import { sanitizeProgressPayload } from '../domain/schema';
-import { LEVEL_ORDER, type LevelId, type UserProgressState } from '../domain/types';
+import {
+  LEVEL_ORDER,
+  type ExamReviewKeyEntry,
+  type LevelId,
+  type MockExamPaper,
+  type MockExamRecord,
+  type UserProgressState,
+} from '../domain/types';
 import {
   generateSaltHex,
   generateSessionToken,
@@ -22,6 +30,16 @@ import {
   verifyPasswordPbkdf2,
 } from './crypto';
 import type { SqlDatabase } from './db';
+import {
+  assembleServerExamPaper,
+  buildPlacementExamSlice,
+  extractReviewKey,
+  getExamBankMeta,
+  isValidMockExamLevel,
+  isValidMockExamMode,
+  isValidPlacementLevel,
+  stripPaperForClient,
+} from './exam_vault';
 
 export interface TurnstileVerifyResult {
   success: boolean;
@@ -134,6 +152,16 @@ const MAX_JSON_NESTING_DEPTH = 24;
 
 const AUTH_BODY_MAX_BYTES = 64 * 1024;
 const SYNC_BODY_MAX_BYTES = 512 * 1024;
+const EXAM_BODY_MAX_BYTES = 16 * 1024;
+const EXAM_ATTEMPT_TTL_MS = 3 * 60 * 60 * 1000;
+
+interface ExamAttemptRow {
+  id: string;
+  paper_json: string;
+  result_json: string | null;
+  expires_at: string;
+  submitted_at: string | null;
+}
 
 // Constant dummy credentials for anti-enumeration timing equalization when email is absent
 const DUMMY_SALT_HEX = '0123456789abcdef0123456789abcdef';
@@ -1186,6 +1214,7 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
 
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [user.id]);
+      await c.env.DB.execute('DELETE FROM exam_attempts WHERE user_id = ?', [user.id]);
       await c.env.DB.execute('DELETE FROM user_progress WHERE user_id = ?', [user.id]);
       await c.env.DB.execute('DELETE FROM users WHERE id = ?', [user.id]);
       await c.env.DB.execute('DELETE FROM rate_limits WHERE bucket_key = ?', [
@@ -1309,6 +1338,233 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         return c.json({ error: 'Cấu trúc dữ liệu JSON lồng nhau vượt quá độ sâu an toàn.' }, 400);
       }
       return c.json({ error: 'Không thể đồng bộ dữ liệu.' }, 400);
+    }
+  });
+
+  app.get('/api/exams/meta', async (c) => {
+    const nowIso = new Date().toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Vui lòng đăng nhập để mở kho đề thi thử.' }, 401);
+    }
+
+    const level = c.req.query('level');
+    if (!isValidMockExamLevel(level)) {
+      return c.json({ error: 'Cấp độ đề thi không hợp lệ (chấp nhận n5 - n1).' }, 400);
+    }
+
+    return c.json({ meta: getExamBankMeta(level) });
+  });
+
+  app.post('/api/exams/start', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Vui lòng đăng nhập để bắt đầu lượt thi thử.' }, 401);
+    }
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `exam_start:${user.id}`,
+      20,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Bạn đã mở quá nhiều lượt thi trong giờ qua. Vui lòng thử lại sau.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{ level?: unknown; mode?: unknown }>(
+        c.req.raw,
+        EXAM_BODY_MAX_BYTES
+      );
+      if (!isValidMockExamLevel(body.level)) {
+        return c.json({ error: 'Cấp độ đề thi không hợp lệ.' }, 400);
+      }
+      if (!isValidMockExamMode(body.mode)) {
+        return c.json({ error: 'Hình thức đề thi không hợp lệ.' }, 400);
+      }
+
+      const paper = assembleServerExamPaper(body.level, body.mode);
+      const attemptId = crypto.randomUUID();
+      const expiresIso = new Date(nowMs + EXAM_ATTEMPT_TTL_MS).toISOString();
+
+      if (Math.random() < 0.15) {
+        await c.env.DB.execute('DELETE FROM exam_attempts WHERE expires_at <= ?', [nowIso]);
+      }
+
+      await c.env.DB.execute(
+        `INSERT INTO exam_attempts (
+           id, user_id, level, mode, paper_json, result_json, created_at, expires_at, submitted_at
+         ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, NULL)`,
+        [attemptId, user.id, body.level, body.mode, JSON.stringify(paper), nowIso, expiresIso]
+      );
+
+      return c.json({ attemptId, paper: stripPaperForClient(paper) });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Yêu cầu vượt quá dung lượng cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
+      }
+      return c.json({ error: 'Không thể khởi tạo đề thi thử lúc này.' }, 400);
+    }
+  });
+
+  app.post('/api/exams/grade', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
+    }
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `exam_grade:${user.id}`,
+      30,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Bạn đã nộp bài quá nhiều lần trong giờ qua. Vui lòng chờ giây lát.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{ attemptId?: unknown; answers?: unknown }>(
+        c.req.raw,
+        EXAM_BODY_MAX_BYTES
+      );
+      const attemptId = typeof body.attemptId === 'string' ? body.attemptId.trim() : '';
+      if (attemptId.length < 8 || attemptId.length > 80) {
+        return c.json({ error: 'Mã lượt thi không hợp lệ.' }, 400);
+      }
+
+      const row = await c.env.DB.queryFirst<ExamAttemptRow>(
+        `SELECT id, paper_json, result_json, expires_at, submitted_at
+         FROM exam_attempts
+         WHERE id = ? AND user_id = ?`,
+        [attemptId, user.id]
+      );
+      if (!row) {
+        return c.json({ error: 'Không tìm thấy lượt thi hợp lệ thuộc tài khoản này.' }, 404);
+      }
+
+      if (row.submitted_at && row.result_json) {
+        const saved = JSON.parse(row.result_json) as {
+          evaluation: MockExamEvaluation;
+          record: MockExamRecord;
+          reviewKey: Record<string, ExamReviewKeyEntry>;
+        };
+        return c.json(saved);
+      }
+
+      if (row.expires_at <= nowIso) {
+        return c.json(
+          { error: 'Phiên làm bài thi thử đã quá hạn lưu trữ (3 giờ). Vui lòng mở lượt thi mới.' },
+          410
+        );
+      }
+
+      const storedPaper = JSON.parse(row.paper_json) as MockExamPaper;
+      const optionCounts = new Map<string, number>();
+      for (const q of storedPaper.questions) {
+        optionCounts.set(q.id, q.options.length);
+      }
+
+      const cleanAnswers: Record<string, number | undefined> = {};
+      if (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers)) {
+        for (const [qId, rawVal] of Object.entries(body.answers as Record<string, unknown>)) {
+          const optLen = optionCounts.get(qId);
+          if (optLen === undefined) continue;
+          if (typeof rawVal === 'number' && Number.isInteger(rawVal) && rawVal >= 0 && rawVal < optLen) {
+            cleanAnswers[qId] = rawVal;
+          }
+        }
+      }
+
+      const { evaluation, record } = gradeMockExam(storedPaper, cleanAnswers, nowIso);
+      const reviewKey = extractReviewKey(storedPaper);
+      const responsePayload = { evaluation, record, reviewKey };
+      const serializedResult = JSON.stringify(responsePayload);
+
+      const updated = await c.env.DB.queryFirst<{ id: string }>(
+        `UPDATE exam_attempts
+         SET submitted_at = ?, result_json = ?
+         WHERE id = ? AND user_id = ? AND submitted_at IS NULL
+         RETURNING id`,
+        [nowIso, serializedResult, attemptId, user.id]
+      );
+
+      if (!updated) {
+        const raceRow = await c.env.DB.queryFirst<{ result_json: string | null }>(
+          'SELECT result_json FROM exam_attempts WHERE id = ? AND user_id = ?',
+          [attemptId, user.id]
+        );
+        if (raceRow?.result_json) {
+          return c.json(JSON.parse(raceRow.result_json));
+        }
+      }
+
+      return c.json(responsePayload);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Dữ liệu nộp bài vượt quá giới hạn cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
+      }
+      return c.json({ error: 'Không thể chấm bài thi lúc này.' }, 400);
+    }
+  });
+
+  app.post('/api/exams/placement-pool', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const rawToken = readSessionCookie(c);
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
+    if (!user) {
+      return c.json({ error: 'Vui lòng đăng nhập để mở bài thi vượt cấp.' }, 401);
+    }
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `placement_pool:${user.id}`,
+      30,
+      60 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Bạn đã tạo quá nhiều lượt thi vượt cấp trong giờ qua. Vui lòng thử lại sau.' }, 429);
+    }
+
+    try {
+      const body = await readBoundedJson<{ level?: unknown }>(c.req.raw, EXAM_BODY_MAX_BYTES);
+      if (!isValidPlacementLevel(body.level)) {
+        return c.json({ error: 'Cấp độ thi vượt cấp không hợp lệ (n5 - n2).' }, 400);
+      }
+      return c.json({ examBank: buildPlacementExamSlice(body.level) });
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return c.json({ error: 'Yêu cầu vượt quá dung lượng cho phép.' }, 413);
+      }
+      if (err instanceof JsonDepthExceededError) {
+        return c.json({ error: 'Cấu trúc JSON không hợp lệ.' }, 400);
+      }
+      return c.json({ error: 'Không thể tải dữ liệu đề vượt cấp lúc này.' }, 400);
     }
   });
 

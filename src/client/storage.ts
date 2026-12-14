@@ -1,7 +1,18 @@
 import type { AdminDashboardReport, UserRole } from '../domain/admin_stats';
+import type { MockExamEvaluation } from '../domain/mock_exam';
+import type { PrerequisiteJlptLevel } from '../domain/placement_engine';
 import { createEmptyProgress } from '../domain/progress';
 import { sanitizeProgressPayload } from '../domain/schema';
-import type { UserProgressState } from '../domain/types';
+import type {
+  ClientMockExamPaper,
+  ExamReviewKeyEntry,
+  MockExamBankMeta,
+  MockExamLevelId,
+  MockExamMode,
+  MockExamPaper,
+  MockExamRecord,
+  UserProgressState,
+} from '../domain/types';
 
 const LEGACY_PROGRESS_STORAGE_KEY = 'fumimichi_progress_v1';
 const LEGACY_DIRTY_SYNC_STORAGE_KEY = 'fumimichi_dirty_sync_v1';
@@ -326,6 +337,84 @@ export async function apiSyncProgress(progress: UserProgressState): Promise<User
     throw new Error(data.error ?? 'Đồng bộ chưa thành công.');
   }
   return data.progress;
+}
+
+export async function apiFetchExamMeta(level: MockExamLevelId): Promise<MockExamBankMeta> {
+  const res = await fetch(`/api/exams/meta?level=${encodeURIComponent(level)}`, {
+    credentials: 'include',
+  });
+  const data = (await res.json()) as { meta?: MockExamBankMeta; error?: string };
+  if (!res.ok || !data.meta) {
+    throw new Error(data.error ?? 'Không thể tải thông tin ngân hàng đề thi thử.');
+  }
+  return data.meta;
+}
+
+export async function apiStartExamAttempt(
+  level: MockExamLevelId,
+  mode: MockExamMode
+): Promise<{ attemptId: string; paper: ClientMockExamPaper }> {
+  const res = await fetch('/api/exams/start', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ level, mode }),
+  });
+  const data = (await res.json()) as {
+    attemptId?: string;
+    paper?: ClientMockExamPaper;
+    error?: string;
+  };
+  if (!res.ok || !data.attemptId || !data.paper) {
+    throw new Error(data.error ?? 'Không thể mở đề thi thử trên máy chủ.');
+  }
+  return { attemptId: data.attemptId, paper: data.paper };
+}
+
+export async function apiGradeExamAttempt(
+  attemptId: string,
+  answers: Readonly<Record<string, number | undefined>>
+): Promise<{
+  evaluation: MockExamEvaluation;
+  record: MockExamRecord;
+  reviewKey: Record<string, ExamReviewKeyEntry>;
+}> {
+  const res = await fetch('/api/exams/grade', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ attemptId, answers }),
+  });
+  const data = (await res.json()) as {
+    evaluation?: MockExamEvaluation;
+    record?: MockExamRecord;
+    reviewKey?: Record<string, ExamReviewKeyEntry>;
+    error?: string;
+  };
+  if (!res.ok || !data.evaluation || !data.record || !data.reviewKey) {
+    throw new Error(data.error ?? 'Không thể chấm bài thi trên máy chủ.');
+  }
+  return {
+    evaluation: data.evaluation,
+    record: data.record,
+    reviewKey: data.reviewKey,
+  };
+}
+
+export async function apiFetchPlacementExamSlice(
+  level: PrerequisiteJlptLevel
+): Promise<MockExamPaper> {
+  const res = await fetch('/api/exams/placement-pool', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ level }),
+  });
+  const data = (await res.json()) as { examBank?: MockExamPaper; error?: string };
+  if (!res.ok || !data.examBank) {
+    throw new Error(data.error ?? 'Không thể tải dữ liệu đề thi vượt cấp từ máy chủ.');
+  }
+  return data.examBank;
 }
 
 export interface AdminPinStatusResponse {

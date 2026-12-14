@@ -247,6 +247,33 @@ export interface MockExamPaper {
   questions: MockExamQuestion[];
 }
 
+export type ClientMockExamQuestion = Omit<MockExamQuestion, 'correctIndex' | 'explanation'>;
+
+export interface ClientMockExamPaper {
+  level: MockExamLevelId;
+  title: string;
+  durationMinutes: number;
+  passTotalScore: number;
+  sectionCutoffScore: number;
+  bonusXp: number;
+  questions: ClientMockExamQuestion[];
+}
+
+export interface MockExamBankMeta {
+  level: MockExamLevelId;
+  title: string;
+  totalQuestions: number;
+  durationMinutes: number;
+  passTotalScore: number;
+  sectionCutoffScore: number;
+  bonusXp: number;
+}
+
+export interface ExamReviewKeyEntry {
+  correctIndex: number;
+  explanation: string;
+}
+
 export type DojoKataTierId = '10_bouts' | '20_bouts' | '30_bouts';
 
 export interface DojoKataRecord {

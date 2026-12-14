@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Online Japanese self-study publication from Kana to JLPT N1, typeset in the tradition of Japanese Bunkobon pocket editions.",
+  "description": "Japanese self-study web application from Kana to JLPT N1 built with React, TypeScript, Hono, and Cloudflare Workers/D1.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

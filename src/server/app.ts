@@ -101,6 +101,7 @@ interface AdminBackfillRow {
 interface ProgressRow {
   payload_json: string;
   updated_at: string;
+  revision?: number;
 }
 
 interface RateLimitRow {
@@ -471,6 +472,42 @@ async function verifyAdminSessionStepUp(
 }
 
 const SAFE_EMAIL_REGEX = /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,24}$/;
+const WEAK_PASSWORD_DENYLIST = new Set([
+  '12345678',
+  '123456789',
+  '1234567890',
+  'qwerty123',
+  'abc12345',
+  'abcd1234',
+  'admin123',
+  'fumimichi123',
+  'password1',
+  '00000000',
+  '11111111',
+]);
+
+function validateNewPasswordStrength(password: string, email?: string): string | null {
+  if (password.length < 8 || password.length > 128) {
+    return 'Mật khẩu cần từ 8 đến 128 ký tự.';
+  }
+  if (/^(.)\1+$/u.test(password)) {
+    return 'Mật khẩu không được lặp cùng một ký tự.';
+  }
+  if (!/\p{L}/u.test(password) || !/[0-9\p{P}\p{S}]/u.test(password)) {
+    return 'Mật khẩu cần kết hợp cả chữ cái và chữ số hoặc ký tự đặc biệt.';
+  }
+  const lower = password.toLowerCase();
+  if (WEAK_PASSWORD_DENYLIST.has(lower)) {
+    return 'Mật khẩu quá phổ biến và dễ đoán. Vui lòng chọn mật khẩu an toàn hơn.';
+  }
+  if (email) {
+    const localPart = email.split('@')[0]?.trim().toLowerCase() ?? '';
+    if (localPart.length >= 4 && lower === localPart) {
+      return 'Mật khẩu không được trùng với tên tài khoản email.';
+    }
+  }
+  return null;
+}
 
 function isValidEmail(email: string): boolean {
   return (
@@ -591,27 +628,56 @@ async function issueRotatedSession(
   return rawToken;
 }
 
+async function loadUserProgressWithRevision(
+  db: SqlDatabase,
+  userId: string,
+  nowIso: string
+): Promise<{ progress: UserProgressState; revision: number; existed: boolean }> {
+  const nowMs = Date.parse(nowIso);
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const row = await db.queryFirst<ProgressRow>(
+    'SELECT payload_json, updated_at, revision FROM user_progress WHERE user_id = ?',
+    [userId]
+  );
+  if (!row) {
+    return {
+      progress: createEmptyProgress(nowIso),
+      revision: 0,
+      existed: false,
+    };
+  }
+  const rev = typeof row.revision === 'number' && Number.isFinite(row.revision) ? row.revision : 1;
+  try {
+    const parsed: unknown = JSON.parse(row.payload_json);
+    const clean = sanitizeProgressPayload(parsed, safeNowMs);
+    if (clean) {
+      return { progress: clean, revision: rev, existed: true };
+    }
+  } catch {
+    // Fall back cleanly if corrupted JSON encountered
+  }
+  return {
+    progress: createEmptyProgress(nowIso),
+    revision: rev,
+    existed: true,
+  };
+}
+
 async function loadOrInitUserProgress(
   db: SqlDatabase,
   userId: string,
   nowIso: string
 ): Promise<UserProgressState> {
-  const nowMs = Date.parse(nowIso);
-  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
-  const row = await db.queryFirst<ProgressRow>(
-    'SELECT payload_json, updated_at FROM user_progress WHERE user_id = ?',
-    [userId]
-  );
-  if (!row) {
-    const empty = createEmptyProgress(nowIso);
-    const summary = computeProgressCompactSummary(empty, CURRICULUM_OUTLINES);
+  const loaded = await loadUserProgressWithRevision(db, userId, nowIso);
+  if (!loaded.existed) {
+    const summary = computeProgressCompactSummary(loaded.progress, CURRICULUM_OUTLINES);
     await db.execute(
       `INSERT INTO user_progress (
-         user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at, revision
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         userId,
-        JSON.stringify(empty),
+        JSON.stringify(loaded.progress),
         JSON.stringify(summary),
         summary.highestUnlockedLevel,
         summary.totalXp,
@@ -619,18 +685,8 @@ async function loadOrInitUserProgress(
         nowIso,
       ]
     );
-    return empty;
   }
-  try {
-    const parsed: unknown = JSON.parse(row.payload_json);
-    const clean = sanitizeProgressPayload(parsed, safeNowMs);
-    if (clean) {
-      return clean;
-    }
-  } catch {
-    // Fall back cleanly if corrupted JSON encountered
-  }
-  return createEmptyProgress(nowIso);
+  return loaded.progress;
 }
 
 async function saveUserProgress(
@@ -642,15 +698,16 @@ async function saveUserProgress(
   const summary = computeProgressCompactSummary(progress, CURRICULUM_OUTLINES);
   await db.execute(
     `INSERT INTO user_progress (
-       user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?)
+       user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at, revision
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
      ON CONFLICT(user_id) DO UPDATE SET
        payload_json = excluded.payload_json,
        summary_json = excluded.summary_json,
        highest_level = excluded.highest_level,
        total_xp = excluded.total_xp,
        completed_chapters = excluded.completed_chapters,
-       updated_at = excluded.updated_at`,
+       updated_at = excluded.updated_at,
+       revision = user_progress.revision + 1`,
     [
       userId,
       JSON.stringify(progress),
@@ -685,6 +742,15 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
 
       const origin = c.req.header('origin');
+      let isHttps = false;
+      try {
+        isHttps = new URL(c.req.url).protocol === 'https:';
+      } catch {
+        isHttps = false;
+      }
+      if (isHttps && !origin && !fetchSite && Boolean(readSessionCookie(c))) {
+        return c.json({ error: 'Thiếu thông tin xác minh nguồn gốc yêu cầu (Origin).' }, 403);
+      }
       if (origin) {
         try {
           const originHost = new URL(origin).host;
@@ -734,8 +800,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (!isValidEmail(email)) {
         return c.json({ error: 'Địa chỉ email không hợp lệ.' }, 400);
       }
-      if (password.length < 8 || password.length > 128) {
-        return c.json({ error: 'Mật khẩu cần từ 8 đến 128 ký tự.' }, 400);
+      const regPwdError = validateNewPasswordStrength(password, email);
+      if (regPwdError) {
+        return c.json({ error: regPwdError }, 400);
       }
 
       const tsCheck = await verifyTurnstileIfConfigured(
@@ -1008,8 +1075,9 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (!currentPassword || currentPassword.length > 128) {
         return c.json({ error: 'Vui lòng nhập mật khẩu hiện tại.' }, 400);
       }
-      if (newPassword.length < 8 || newPassword.length > 128) {
-        return c.json({ error: 'Mật khẩu mới cần từ 8 đến 128 ký tự.' }, 400);
+      const chgPwdError = validateNewPasswordStrength(newPassword, user.email);
+      if (chgPwdError) {
+        return c.json({ error: chgPwdError }, 400);
       }
       if (newPassword === currentPassword) {
         return c.json({ error: 'Mật khẩu mới cần khác với mật khẩu đang dùng.' }, 400);
@@ -1094,10 +1162,65 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       if (!sanitizedIncoming) {
         return c.json({ error: 'Dữ liệu tiến độ gửi lên không hợp lệ hoặc vượt quá giới hạn trường.' }, 400);
       }
-      const currentRemote = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
-      const merged = mergeProgressStates(sanitizedIncoming, currentRemote, nowIso);
-      await saveUserProgress(c.env.DB, user.id, merged, nowIso);
-      return c.json({ progress: merged });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const current = await loadUserProgressWithRevision(c.env.DB, user.id, nowIso);
+        const merged = mergeProgressStates(sanitizedIncoming, current.progress, nowIso);
+        const summary = computeProgressCompactSummary(merged, CURRICULUM_OUTLINES);
+        const payloadText = JSON.stringify(merged);
+        const summaryText = JSON.stringify(summary);
+
+        if (!current.existed) {
+          try {
+            await c.env.DB.execute(
+              `INSERT INTO user_progress (
+                 user_id, payload_json, summary_json, highest_level, total_xp, completed_chapters, updated_at, revision
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+              [
+                user.id,
+                payloadText,
+                summaryText,
+                summary.highestUnlockedLevel,
+                summary.totalXp,
+                summary.completedChapters,
+                nowIso,
+              ]
+            );
+            return c.json({ progress: merged, revision: 1 });
+          } catch {
+            continue;
+          }
+        }
+
+        const updated = await c.env.DB.queryFirst<{ revision: number }>(
+          `UPDATE user_progress
+           SET payload_json = ?,
+               summary_json = ?,
+               highest_level = ?,
+               total_xp = ?,
+               completed_chapters = ?,
+               updated_at = ?,
+               revision = revision + 1
+           WHERE user_id = ? AND revision = ?
+           RETURNING revision`,
+          [
+            payloadText,
+            summaryText,
+            summary.highestUnlockedLevel,
+            summary.totalXp,
+            summary.completedChapters,
+            nowIso,
+            user.id,
+            current.revision,
+          ]
+        );
+        if (updated) {
+          return c.json({ progress: merged, revision: updated.revision });
+        }
+      }
+      return c.json(
+        { error: 'Dữ liệu tiến độ đang được đồng bộ đồng thời từ thiết bị khác. Vui lòng thử lại sau giây lát.' },
+        409
+      );
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
         return c.json({ error: 'Gói dữ liệu đồng bộ vượt quá dung lượng tối đa (512 KB).' }, 413);

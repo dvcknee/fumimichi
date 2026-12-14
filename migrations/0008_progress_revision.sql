@@ -1,0 +1,1 @@
+ALTER TABLE user_progress ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;

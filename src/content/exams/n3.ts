@@ -2,7 +2,7 @@ import type { MockExamPaper } from '../../domain/types';
 
 export const N3_MOCK_EXAM_BANK: MockExamPaper = {
   "level": "n3",
-  "title": "Ngân hàng 10 Đề thi thử JLPT N3 (180 câu chuẩn JEES · Thang 180 điểm)",
+  "title": "Ngân hàng 10 Đề thi thử Mini-JLPT N3 (180 câu · Quy đổi thang 180 điểm)",
   "durationMinutes": 25,
   "passTotalScore": 95,
   "sectionCutoffScore": 19,

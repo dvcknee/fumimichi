@@ -2,11 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
-  loadAllStudyCardsWithMeta,
-  loadAllUnitVocabSets,
-  loadCourseGrammarIndex,
-  loadCourseKanjiIndex,
-  loadThematicVocabPacks,
+  loadReviewPoolForLevels,
   type GrammarIndexEntry,
   type IndexedStudyCard,
   type KanjiIndexEntry,
@@ -108,6 +104,19 @@ function resolveUnitIdFromSource(sourceId: string, outlineUnitMap: Map<string, s
   const directSet = /^set-([a-z0-9]+-u\d+)-/.exec(sourceId);
   if (directSet) return directSet[1];
   return outlineUnitMap.get(sourceId);
+}
+
+function inferLevelFromId(rawId: string): LevelId | null {
+  const clean = rawId.trim().toLowerCase();
+  if (/^(?:set-)?kana(?:-|s-|$)|^k-/.test(clean)) return 'kana';
+  if (/^(?:set-)?n5(?:s?-\d+|-|$)|^(?:grammar-gp-|quiz-miss-|exam-miss-me-)n5/.test(clean)) return 'n5';
+  if (/^(?:set-)?n4(?:s?-\d+|-|$)|^(?:grammar-gp-|quiz-miss-|exam-miss-me-)n4/.test(clean)) return 'n4';
+  if (/^(?:set-)?n3(?:s?-\d+|-|$)|^(?:grammar-gp-|quiz-miss-|exam-miss-me-)n3/.test(clean)) return 'n3';
+  if (/^(?:set-)?n2(?:s?-\d+|-|$)|^(?:grammar-gp-|quiz-miss-|exam-miss-me-)n2/.test(clean)) return 'n2';
+  if (/^(?:set-)?n1(?:s?-\d+|-|$)|^(?:grammar-gp-|quiz-miss-|exam-miss-me-)n1/.test(clean)) return 'n1';
+  const sub = /(?:^|[-:])(kana|n5|n4|n3|n2|n1)(?:-|s\d|$)/.exec(clean);
+  if (sub) return sub[1] as LevelId;
+  return null;
 }
 
 function inferCustomCardMeta(
@@ -247,28 +256,6 @@ export function ReviewView({
     }
   }, [initialZone, initialTopicId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      loadAllStudyCardsWithMeta(),
-      loadThematicVocabPacks(),
-      loadAllUnitVocabSets(),
-      loadCourseGrammarIndex(),
-      loadCourseKanjiIndex(),
-    ]).then(([cards, packs, uSets, gIdx, kIdx]) => {
-      if (!cancelled) {
-        setIndexedCards(cards);
-        setThematicPacks(packs);
-        setUnitVocabSets(uSets);
-        setGrammarIndex(gIdx);
-        setKanjiIndex(kIdx);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const highestUnlockedLevel = useMemo<LevelId>(() => {
     let highest: LevelId = 'n5';
     for (const lvl of LEVEL_ORDER) {
@@ -280,6 +267,50 @@ export function ReviewView({
   }, [progress, adminUnlockAll]);
 
   const highestUnlockedRank = PRACTICE_LEVEL_RANK[highestUnlockedLevel];
+
+  const requiredReviewLevelsKey = useMemo(() => {
+    const needed = new Set<LevelId>([focusedLevel]);
+    if (srsLevelScope !== 'all' && srsLevelScope !== 'unlocked') {
+      needed.add(srsLevelScope);
+    }
+    if (selectedTopicId) {
+      const topicLvl = inferLevelFromId(selectedTopicId);
+      if (topicLvl) needed.add(topicLvl);
+    }
+    for (const cardId of Object.keys(progress.srsDeck)) {
+      const lvl = inferLevelFromId(cardId);
+      if (lvl) needed.add(lvl);
+    }
+    for (const [lessonId, rec] of Object.entries(progress.lessonStars)) {
+      if (rec && rec.stars >= 1) {
+        const lvl = inferLevelFromId(lessonId);
+        if (lvl) needed.add(lvl);
+      }
+    }
+    if (needed.size === 1 && highestUnlockedLevel !== 'kana') {
+      needed.add(highestUnlockedLevel);
+    }
+    return LEVEL_ORDER.filter((lvl) => needed.has(lvl)).join(',');
+  }, [focusedLevel, srsLevelScope, selectedTopicId, progress.srsDeck, progress.lessonStars, highestUnlockedLevel]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const levels = requiredReviewLevelsKey
+      .split(',')
+      .filter((x): x is LevelId => Boolean(x));
+    loadReviewPoolForLevels(levels).then((pool) => {
+      if (!cancelled) {
+        setIndexedCards(pool.indexedCards);
+        setThematicPacks(pool.thematicPacks);
+        setUnitVocabSets(pool.unitSets);
+        setGrammarIndex(pool.grammarIndex);
+        setKanjiIndex(pool.kanjiIndex);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [requiredReviewLevelsKey]);
 
   // Keep focusedLevel aligned within learner's unlocked ceiling on initial load
   useEffect(() => {
@@ -637,6 +668,11 @@ export function ReviewView({
     return scheduleSrsReview(activeSrsState, 'good', new Date().toISOString());
   }, [activeSrsState]);
 
+  const easyPassPreview = useMemo(() => {
+    if (!activeSrsState) return null;
+    return scheduleSrsReview(activeSrsState, 'easy', new Date().toISOString());
+  }, [activeSrsState]);
+
   // Seedable cards from lessons already stamped (>= 1 star)
   const stampedLessonIds = useMemo(() => {
     const set = new Set<string>();
@@ -767,7 +803,7 @@ export function ReviewView({
     }
   }
 
-  function handleSrsAdvanceCard(grade: 'again' | 'hard' | 'good') {
+  function handleSrsAdvanceCard(grade: 'again' | 'hard' | 'good' | 'easy') {
     if (!activeCard) return;
     // Lock current round snapshot on first graded card so re-sorting dueQueue mid-round never shifts indices
     if (srsRoundQueue === null) {
@@ -2095,6 +2131,14 @@ export function ReviewView({
                       >
                         Nhớ chắc (Lên Hộp {nextPassPreview?.box ?? 2} · +
                         {nextPassPreview?.intervalDays ?? 3} ngày)
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-soft"
+                        onClick={() => handleSrsAdvanceCard('easy')}
+                      >
+                        Rất dễ (Lên Hộp {easyPassPreview?.box ?? 2} · +
+                        {easyPassPreview?.intervalDays ?? 12} ngày)
                       </button>
                     </div>
                   </div>

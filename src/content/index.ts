@@ -37,6 +37,7 @@ export {
   loadMockExamBankByLevel,
   loadMockExamsModule,
   loadPlacementPoolBundle,
+  loadReviewPoolForLevels,
   loadThematicVocabPacks,
   loadUnitVocabSetsByLevel,
   loadUnitVocabSetsByUnit,
@@ -48,6 +49,7 @@ export {
   type IndexedStudyCard,
   type KanjiCompoundRef,
   type KanjiIndexEntry,
+  type ReviewLevelPool,
 } from './loader';
 
 export type { ThematicVocabPack } from './thematic_vocab';

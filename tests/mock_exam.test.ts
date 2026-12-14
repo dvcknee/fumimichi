@@ -19,6 +19,8 @@ describe('v5.7: 900-Question (50-Paper) JEES JLPT Mock Exam Bank & 12-Mode Paper
     const seenIds = new Set<string>();
 
     for (const paper of MOCK_EXAM_PAPERS) {
+      expect(paper.title).not.toContain('chuẩn JEES');
+      expect(paper.title).toContain('Mini-JLPT');
       expect(paper.questions).toHaveLength(180);
       expect(paper.questions.filter((q) => q.section === 'vocab')).toHaveLength(60);
       expect(paper.questions.filter((q) => q.section === 'grammar_reading')).toHaveLength(60);

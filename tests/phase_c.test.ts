@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   loadKanaChartModule,
   loadLessonById,
+  loadReviewPoolForLevels,
   loadVolumeLessons,
   preloadAllOfflineVolumes,
 } from '../src/content/index';
@@ -112,5 +113,15 @@ describe('Phase C: Per-Volume Lazy Loading, Aozora Bunko Texts & Commercial-Safe
     expect(res.valid).toBe(false);
     expect(res.errors.some((e) => e.includes('CC-BY-NC-ND-4.0'))).toBe(true);
     expect(res.errors.some((e) => e.includes('missing sourceName attribution'))).toBe(true);
+  });
+
+  it('loads level-scoped review pools on demand without pulling unrelated N3-N1 lexicon shards (v6.8)', async () => {
+    const pool = await loadReviewPoolForLevels(['n5']);
+    expect(pool.unitSets).toHaveLength(27);
+    expect(pool.unitSets.every((s) => s.level === 'n5')).toBe(true);
+    expect(pool.grammarIndex.length).toBeGreaterThanOrEqual(6);
+    expect(pool.grammarIndex.every((g) => g.level === 'N5')).toBe(true);
+    expect(pool.indexedCards.every((c) => c.level === 'n5')).toBe(true);
+    expect(pool.thematicPacks).toHaveLength(12);
   });
 });

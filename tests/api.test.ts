@@ -364,4 +364,84 @@ describe('Hono + D1 SQLite Auth & Multi-Device Sync API', () => {
       }
     }
   });
+
+  it('enforces optimistic concurrency control (revision CAS retry) across racing progress sync writes without losing data (v6.8)', async () => {
+    const baseDb = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+
+    const reg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'cas-sync@example.com', password: 'StrongSyncPassword9!' }),
+      },
+      { DB: baseDb }
+    );
+    expect(reg.status).toBe(201);
+    const cookie = extractSessionCookie(reg);
+    const regBody = (await reg.json()) as {
+      user: { id: string };
+      progress: ReturnType<typeof createEmptyProgress>;
+    };
+
+    const p1 = structuredClone(regBody.progress);
+    p1.lessonStars['kana-01'] = { stars: 3, bestScore: 100, updatedAt: '2026-12-14T10:00:00.000Z' };
+
+    const sync1 = await app.request(
+      'http://localhost/api/progress/sync',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ progress: p1 }),
+      },
+      { DB: baseDb }
+    );
+    expect(sync1.status).toBe(200);
+    const sync1Body = (await sync1.json()) as { revision: number };
+    expect(sync1Body.revision).toBe(2);
+
+    // Simulate a concurrent writer bumping revision to 3 right after sync2 reads revision 2
+    let injectedRace = false;
+    const racingDb: typeof baseDb = {
+      async queryFirst(sql, params) {
+        if (!injectedRace && sql.includes('UPDATE user_progress') && sql.includes('AND revision = ?')) {
+          injectedRace = true;
+          const competing = createEmptyProgress('2026-12-14T10:05:00.000Z');
+          competing.lessonStars['kana-01'] = { stars: 3, bestScore: 100, updatedAt: '2026-12-14T10:00:00.000Z' };
+          competing.lessonStars['kana-02'] = { stars: 2, bestScore: 90, updatedAt: '2026-12-14T10:05:00.000Z' };
+          await baseDb.execute(
+            'UPDATE user_progress SET payload_json = ?, revision = 3 WHERE user_id = ?',
+            [JSON.stringify(competing), regBody.user.id]
+          );
+        }
+        return baseDb.queryFirst(sql, params);
+      },
+      queryAll: (sql, params) => baseDb.queryAll(sql, params),
+      execute: (sql, params) => baseDb.execute(sql, params),
+    };
+
+    const p2 = structuredClone(p1);
+    p2.lessonStars['kana-03'] = { stars: 3, bestScore: 100, updatedAt: '2026-12-14T10:06:00.000Z' };
+
+    const sync2 = await app.request(
+      'http://localhost/api/progress/sync',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ progress: p2 }),
+      },
+      { DB: racingDb }
+    );
+    expect(sync2.status).toBe(200);
+    const sync2Body = (await sync2.json()) as {
+      revision: number;
+      progress: ReturnType<typeof createEmptyProgress>;
+    };
+    expect(injectedRace).toBe(true);
+    expect(sync2Body.revision).toBe(4);
+    expect(sync2Body.progress.lessonStars['kana-01'].stars).toBe(3);
+    expect(sync2Body.progress.lessonStars['kana-02'].stars).toBe(2);
+    expect(sync2Body.progress.lessonStars['kana-03'].stars).toBe(3);
+  });
 });

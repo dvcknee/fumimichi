@@ -584,4 +584,68 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     expect(swText).toContain('SHELL_CACHE_NAME');
     expect(swText).toContain('MEDIA_CACHE_NAME');
   });
+
+  it('rejects trivial/repeated/email-matching passwords on register and change-password, and enforces HTTPS Origin/Sec-Fetch-Site (v6.8)', async () => {
+    const db = createNodeSqliteDatabase(':memory:');
+    const app = createApiApp();
+
+    const weakCandidates = ['12345678', 'aaaaaaaa', 'abcdefgh', 'qwerty123', 'myname99'];
+    for (let i = 0; i < weakCandidates.length; i++) {
+      const email = weakCandidates[i] === 'myname99' ? 'myname99@example.com' : `weak${i}@example.com`;
+      const res = await app.request(
+        'http://localhost/api/auth/register',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': `198.51.101.${i + 1}`,
+          },
+          body: JSON.stringify({ email, password: weakCandidates[i] }),
+        },
+        { DB: db }
+      );
+      expect(res.status, `Expected 400 for weak password ${weakCandidates[i]}`).toBe(400);
+    }
+
+    const okReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.101.50',
+        },
+        body: JSON.stringify({ email: 'gooduser@example.com', password: 'GoodPassword99!' }),
+      },
+      { DB: db }
+    );
+    expect(okReg.status).toBe(201);
+    const cookie = extractCookie(okReg);
+
+    const weakChg = await app.request(
+      'http://localhost/api/auth/change-password',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ currentPassword: 'GoodPassword99!', newPassword: '11111111' }),
+      },
+      { DB: db }
+    );
+    expect(weakChg.status).toBe(400);
+
+    // State-changing HTTPS request carrying a session cookie without Origin or Sec-Fetch-Site must be blocked (403)
+    const missingOriginHttps = await app.request(
+      'https://fumimichi.fumimichi.workers.dev/api/progress/sync',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+        },
+        body: JSON.stringify({ progress: {} }),
+      },
+      { DB: db }
+    );
+    expect(missingOriginHttps.status).toBe(403);
+  });
 });

@@ -212,9 +212,15 @@ export function isLevelUnlockedForViewer(
   return Boolean(progress.unlockedLevels[level]);
 }
 
+function extractUnitNumber(unitId: string | undefined): number | null {
+  if (!unitId) return null;
+  const match = /-u(\d+)$/.exec(unitId);
+  return match ? Number(match[1]) : null;
+}
+
 export function isLessonUnlocked(
-  lesson: Pick<Lesson, 'id' | 'level' | 'order'>,
-  allLessonsInLevel: ReadonlyArray<Pick<Lesson, 'id' | 'level' | 'order'>>,
+  lesson: Pick<Lesson, 'id' | 'level' | 'order' | 'unitId'>,
+  allLessonsInLevel: ReadonlyArray<Pick<Lesson, 'id' | 'level' | 'order' | 'unitId'>>,
   progress: UserProgressState,
   options?: UnlockViewerOptions
 ): boolean {
@@ -230,8 +236,81 @@ export function isLessonUnlocked(
   const sorted = [...allLessonsInLevel].sort((a, b) => a.order - b.order);
   const idx = sorted.findIndex((item) => item.id === lesson.id);
   if (idx <= 0) return true;
+
+  const clearedUnit = progress.unlockedUpToUnit?.[lesson.level] ?? 0;
+  if (clearedUnit > 0) {
+    const curUnitNum = extractUnitNumber(lesson.unitId);
+    if (curUnitNum !== null) {
+      if (curUnitNum <= clearedUnit) {
+        return true;
+      }
+      const prevInList = sorted[idx - 1];
+      if (curUnitNum === clearedUnit + 1 && prevInList.unitId !== lesson.unitId) {
+        return true;
+      }
+    }
+  }
+
   const prev = sorted[idx - 1];
   return (progress.lessonStars[prev.id]?.stars ?? 0) >= 1;
+}
+
+/**
+ * Applies a passed Island Gate Exam or Adaptive Diagnostic result:
+ * - Marks prerequisite levels strictly BELOW targetLevel as cleared so foundation islands are open for reference.
+ * - Opens targetLevel starting sequentially at Unit (clearedUnitsInTarget + 1) WITHOUT unlocking all units of targetLevel
+ *   and WITHOUT cascading to unlock higher levels above targetLevel.
+ */
+export function applyCalibratedPlacementUnlock(
+  prev: UserProgressState,
+  targetLevel: LevelId,
+  clearedUnitsInTarget: number,
+  scorePercent: number,
+  allOutlines: ReadonlyArray<Pick<Lesson, 'id' | 'level'>>,
+  nowIso: string
+): UserProgressState {
+  const targetIdx = LEVEL_ORDER.indexOf(targetLevel);
+  const nextPlacementPassed = { ...prev.placementPassed };
+  const nextUnlockedLevels: Record<LevelId, boolean> = {
+    ...prev.unlockedLevels,
+    kana: true,
+    n5: true,
+  };
+
+  for (let i = 0; i <= targetIdx; i++) {
+    const lvl = LEVEL_ORDER[i];
+    nextUnlockedLevels[lvl] = true;
+    // Mark strictly lower JLPT levels (n5 .. targetIdx - 1) as cleared prerequisites
+    if (i < targetIdx && lvl !== 'kana') {
+      const existingScore = nextPlacementPassed[lvl]?.score ?? 0;
+      nextPlacementPassed[lvl] = {
+        score: Math.max(80, existingScore, scorePercent),
+        passedAt: nowIso,
+      };
+    }
+  }
+
+  const safeClearedUnit = Math.max(0, Math.min(5, Math.floor(clearedUnitsInTarget)));
+  const prevClearedUnit = prev.unlockedUpToUnit?.[targetLevel] ?? 0;
+  const mergedClearedUnit = Math.max(prevClearedUnit, safeClearedUnit);
+  const nextUnlockedUpToUnit: Partial<Record<LevelId, number>> = {
+    ...(prev.unlockedUpToUnit ?? {}),
+  };
+  if (mergedClearedUnit > 0) {
+    nextUnlockedUpToUnit[targetLevel] = mergedClearedUnit;
+  }
+
+  const draft: UserProgressState = {
+    ...prev,
+    unlockedLevels: nextUnlockedLevels,
+    ...(Object.keys(nextUnlockedUpToUnit).length > 0
+      ? { unlockedUpToUnit: nextUnlockedUpToUnit }
+      : {}),
+    placementPassed: nextPlacementPassed,
+    updatedAt: nowIso,
+  };
+  draft.unlockedLevels = recomputeLevelUnlocks(draft, allOutlines);
+  return draft;
 }
 
 export function recomputeLevelUnlocks(
@@ -305,6 +384,17 @@ export function mergeProgressStates(
     n2: Boolean(local.unlockedLevels.n2 || remote.unlockedLevels.n2),
     n1: Boolean(local.unlockedLevels.n1 || remote.unlockedLevels.n1),
   };
+
+  const unlockedUpToUnit: Partial<Record<LevelId, number>> = {};
+  for (const lvl of LEVEL_ORDER) {
+    const bestUnit = Math.max(
+      local.unlockedUpToUnit?.[lvl] ?? 0,
+      remote.unlockedUpToUnit?.[lvl] ?? 0
+    );
+    if (bestUnit > 0) {
+      unlockedUpToUnit[lvl] = bestUnit;
+    }
+  }
 
   const placementPassed: UserProgressState['placementPassed'] = { ...remote.placementPassed };
   for (const [lvl, locPass] of Object.entries(local.placementPassed)) {
@@ -404,6 +494,7 @@ export function mergeProgressStates(
   return {
     lessonStars,
     unlockedLevels,
+    ...(Object.keys(unlockedUpToUnit).length > 0 ? { unlockedUpToUnit } : {}),
     placementPassed,
     mockExams,
     mockExamPapers,

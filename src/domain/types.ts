@@ -318,6 +318,7 @@ export interface NoteRecord {
 export interface UserProgressState {
   lessonStars: Record<string, LessonStarRecord>;
   unlockedLevels: Record<LevelId, boolean>;
+  unlockedUpToUnit?: Partial<Record<LevelId, number>>;
   placementPassed: Record<string, PlacementPassRecord>;
   mockExams?: Record<string, MockExamRecord>;
   mockExamPapers?: Record<string, MockExamRecord>;

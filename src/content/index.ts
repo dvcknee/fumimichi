@@ -34,6 +34,7 @@ export {
   loadLessonById,
   loadMockExamBankByLevel,
   loadMockExamsModule,
+  loadPlacementPoolBundle,
   loadThematicVocabPacks,
   loadUnitVocabSetsByLevel,
   loadVolumeLessons,

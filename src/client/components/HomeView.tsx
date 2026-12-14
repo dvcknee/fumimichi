@@ -26,6 +26,7 @@ interface HomeViewProps {
   onOpenKanaChart: () => void;
   onOpenConjugation: () => void;
   onOpenMockExam: () => void;
+  onOpenAdaptivePlacement: () => void;
   onCheckInToday: () => void;
 }
 
@@ -87,6 +88,7 @@ export function HomeView({
   onOpenKanaChart,
   onOpenConjugation,
   onOpenMockExam,
+  onOpenAdaptivePlacement,
   onCheckInToday,
 }: HomeViewProps) {
   const today = getTodayYmd();
@@ -235,6 +237,13 @@ export function HomeView({
           <span className="stat-pill tone-emerald">
             {totalXp} XP · {stampedLessonsCount}/{CURRICULUM_OUTLINES.length} học phần
           </span>
+          <button
+            type="button"
+            className="pill-ghost-btn text-xs"
+            onClick={onOpenAdaptivePlacement}
+          >
+            Định vị trình độ (16 câu)
+          </button>
           <button
             type="button"
             className="pill-ghost-btn text-xs"

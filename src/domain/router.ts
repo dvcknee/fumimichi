@@ -11,6 +11,7 @@ export type AppRoute =
   | { view: 'roadmap'; level: LevelId }
   | { view: 'lesson'; lessonId: string; mode: 'learn' | 'quiz'; tier: 1 | 2 | 3 }
   | { view: 'placement'; level: PlacementLevelId }
+  | { view: 'placement_adaptive' }
   | { view: 'review' }
   | { view: 'notebook' }
   | { view: 'colophon' }
@@ -83,8 +84,13 @@ export function parseAppRoute(pathname: string): AppRoute {
     return { view: 'not_found', rawPath: clean };
   }
 
-  if (parts[0] === 'placement' && parts.length === 2 && isPlacementLevelId(parts[1])) {
-    return { view: 'placement', level: parts[1] };
+  if (parts[0] === 'placement' && parts.length === 2) {
+    if (parts[1] === 'adaptive') {
+      return { view: 'placement_adaptive' };
+    }
+    if (isPlacementLevelId(parts[1])) {
+      return { view: 'placement', level: parts[1] };
+    }
   }
 
   if (parts.length === 1 && parts[0] === 'kana-chart') {
@@ -134,6 +140,8 @@ export function formatAppRoute(route: AppRoute): string {
         : `/lesson/${route.lessonId}`;
     case 'placement':
       return `/placement/${route.level}`;
+    case 'placement_adaptive':
+      return '/placement/adaptive';
     case 'review':
       return '/review';
     case 'notebook':

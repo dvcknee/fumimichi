@@ -3,9 +3,10 @@ import {
   CURRICULUM_OUTLINES,
   getLessonOutlineById,
   loadLessonById,
-  PLACEMENT_TESTS,
 } from '../content/index';
+import type { GateTargetLevel } from '../domain/placement_engine';
 import {
+  applyCalibratedPlacementUnlock,
   createEmptyProgress,
   deleteCardFromProgress,
   isBetterDojoKataRecord,
@@ -25,7 +26,6 @@ import type {
   MockExamLevelId,
   MockExamMode,
   MockExamRecord,
-  PlacementTest,
   UserProgressState,
 } from '../domain/types';
 import { AdminView } from './components/AdminView';
@@ -47,6 +47,7 @@ import {
 import { LessonPlayer } from './components/LessonPlayer';
 import { LandingView } from './components/LandingView';
 import { NotebookView, type NotebookTab } from './components/NotebookView';
+import { PlacementExamView } from './components/PlacementExamView';
 import { ReviewView } from './components/ReviewView';
 import { RoadmapView } from './components/RoadmapView';
 import {
@@ -113,7 +114,11 @@ export function App() {
     const onPopState = () => {
       const parsed = parseAppRoute(window.location.pathname);
       setRoute(parsed);
-      if (parsed.view !== 'lesson' && parsed.view !== 'placement') {
+      if (
+        parsed.view !== 'lesson' &&
+        parsed.view !== 'placement' &&
+        parsed.view !== 'placement_adaptive'
+      ) {
         setZenMode(false);
       }
       if (parsed.view === 'roadmap') {
@@ -140,7 +145,11 @@ export function App() {
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-    if (nextRoute.view !== 'lesson' && nextRoute.view !== 'placement') {
+    if (
+      nextRoute.view !== 'lesson' &&
+      nextRoute.view !== 'placement' &&
+      nextRoute.view !== 'placement_adaptive'
+    ) {
       setZenMode(false);
     }
     if (nextRoute.view === 'roadmap') {
@@ -303,10 +312,15 @@ export function App() {
     });
   }
 
-  function handleStartPlacement(test: PlacementTest) {
-    setLastRoadmapLevel(test.level);
+  function handleStartGatePlacement(targetLevel: GateTargetLevel) {
+    setLastRoadmapLevel(targetLevel);
     handleRecordStudyActivity();
-    navigate({ view: 'placement', level: test.level });
+    navigate({ view: 'placement', level: targetLevel });
+  }
+
+  function handleOpenAdaptivePlacement() {
+    handleRecordStudyActivity();
+    navigate({ view: 'placement_adaptive' });
   }
 
   function handleBookmarkCard(
@@ -488,30 +502,26 @@ export function App() {
     });
   }
 
-  function handleCompletePlacement(test: PlacementTest, passed: boolean, scorePercent: number) {
+  function handleApplyCalibratedPlacementUnlock(
+    targetLevel: LevelId,
+    clearedUnitsInTarget: number,
+    scorePercent: number
+  ) {
     const nowIso = new Date().toISOString();
+    setLastRoadmapLevel(targetLevel);
     commitProgress((prev) => {
-      const prevScore = prev.placementPassed[test.level]?.score ?? 0;
-      const draft: UserProgressState = {
-        ...prev,
-        placementPassed:
-          passed || scorePercent > prevScore
-            ? {
-                ...prev.placementPassed,
-                [test.level]: {
-                  score: Math.max(prevScore, scorePercent),
-                  passedAt: nowIso,
-                },
-              }
-            : prev.placementPassed,
-        unlockedLevels: passed
-          ? { ...prev.unlockedLevels, [test.level]: true }
-          : prev.unlockedLevels,
+      const calibrated = applyCalibratedPlacementUnlock(
+        prev,
+        targetLevel,
+        clearedUnitsInTarget,
+        scorePercent,
+        CURRICULUM_OUTLINES,
+        nowIso
+      );
+      return {
+        ...calibrated,
         studyDays: recordStudyToday(prev.studyDays),
-        updatedAt: nowIso,
       };
-      draft.unlockedLevels = recomputeLevelUnlocks(draft, CURRICULUM_OUTLINES);
-      return draft;
     });
   }
 
@@ -568,10 +578,6 @@ export function App() {
 
   const resolvedOutline: LessonOutline | null =
     activeLessonRouteId !== null ? getLessonOutlineById(activeLessonRouteId) ?? null : null;
-  const resolvedPlacement: PlacementTest | null =
-    route.view === 'placement'
-      ? PLACEMENT_TESTS.find((t) => t.level === route.level) ?? null
-      : null;
 
   const isLockedLessonDirectUrl =
     resolvedOutline !== null &&
@@ -619,10 +625,11 @@ export function App() {
     resolvedLesson === null;
 
   const inPlayer =
-    (activeLessonRouteId !== null && resolvedLesson !== null && !isLockedLessonDirectUrl) ||
-    (route.view === 'placement' && resolvedPlacement !== null);
+    activeLessonRouteId !== null && resolvedLesson !== null && !isLockedLessonDirectUrl;
+  const inPlacementExam =
+    route.view === 'placement' || route.view === 'placement_adaptive';
 
-  const isRoadmapActive = route.view === 'roadmap' || inPlayer;
+  const isRoadmapActive = route.view === 'roadmap' || inPlayer || inPlacementExam;
   const isReviewHubActive =
     route.view === 'review' ||
     route.view === 'topics' ||
@@ -631,6 +638,7 @@ export function App() {
 
   const isFullFocusTheatre =
     inPlayer ||
+    inPlacementExam ||
     (route.view === 'review' && reviewTheatreActive) ||
     (route.view === 'mock_exam' && examRunningActive);
 
@@ -805,17 +813,33 @@ export function App() {
       )}
 
       <main className="app-main">
-        {inPlayer ? (
+        {inPlacementExam ? (
+          <PlacementExamView
+            mode={
+              route.view === 'placement_adaptive' ||
+              (route.view === 'placement' && route.level === 'n5')
+                ? 'adaptive'
+                : 'gate'
+            }
+            gateTargetLevel={
+              route.view === 'placement' && route.level !== 'n5' ? route.level : 'n4'
+            }
+            userId={user.id}
+            onApplyCalibratedUnlock={handleApplyCalibratedPlacementUnlock}
+            onOpenIslandRoadmap={(lvl) => navigate({ view: 'roadmap', level: lvl })}
+            onExit={() => {
+              if (route.view === 'placement') {
+                navigate({ view: 'roadmap', level: route.level });
+              } else {
+                navigate({ view: 'home' });
+              }
+            }}
+          />
+        ) : inPlayer ? (
           <LessonPlayer
             lesson={resolvedLesson}
-            placementTest={resolvedPlacement}
-            initialMode={
-              route.view === 'lesson'
-                ? route.mode
-                : route.view === 'placement'
-                  ? 'quiz'
-                  : 'learn'
-            }
+            placementTest={null}
+            initialMode={route.view === 'lesson' ? route.mode : 'learn'}
             initialTier={route.view === 'lesson' ? route.tier : 1}
             zenMode={zenMode}
             progress={progress}
@@ -834,11 +858,7 @@ export function App() {
             }}
             onToggleZen={() => setZenMode((z) => !z)}
             onExit={() => {
-              const targetLvl = resolvedLesson
-                ? resolvedLesson.level
-                : resolvedPlacement
-                  ? resolvedPlacement.level
-                  : lastRoadmapLevel;
+              const targetLvl = resolvedLesson ? resolvedLesson.level : lastRoadmapLevel;
               navigate({ view: 'roadmap', level: targetLvl });
             }}
             onBookmarkCard={handleBookmarkCard}
@@ -847,7 +867,7 @@ export function App() {
             onReviewCardResult={handleReviewCardResult}
             onSaveNote={handleSaveNote}
             onCompleteLessonQuiz={handleCompleteLessonQuiz}
-            onCompletePlacement={handleCompletePlacement}
+            onCompletePlacement={() => {}}
             nextOutline={nextOutlineForPlayer}
             onOpenNextOutline={(next) => handleOpenLesson(next, 'learn')}
           />
@@ -923,6 +943,7 @@ export function App() {
               navigate({ view: 'conjugation' });
             }}
             onOpenMockExam={() => navigate({ view: 'mock_exam', level: lastMockExamLevel })}
+            onOpenAdaptivePlacement={handleOpenAdaptivePlacement}
             onCheckInToday={handleRecordStudyActivity}
           />
         ) : route.view === 'kana_chart' ? (
@@ -958,7 +979,8 @@ export function App() {
             onToggleAdminPreview={() => setAdminPreviewAsReader((v) => !v)}
             onSelectLevel={(lvl) => navigate({ view: 'roadmap', level: lvl })}
             onOpenLesson={handleOpenLesson}
-            onStartPlacement={handleStartPlacement}
+            onStartGatePlacement={handleStartGatePlacement}
+            onOpenAdaptivePlacement={handleOpenAdaptivePlacement}
             onOpenKanaChart={() => {
               handleRecordStudyActivity();
               navigate({ view: 'kana_chart' });

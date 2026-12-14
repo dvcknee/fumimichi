@@ -208,6 +208,15 @@ export function sanitizeProgressPayload(
   }
 
   if (
+    obj.unlockedUpToUnit !== undefined &&
+    (typeof obj.unlockedUpToUnit !== 'object' ||
+      obj.unlockedUpToUnit === null ||
+      Array.isArray(obj.unlockedUpToUnit))
+  ) {
+    return null;
+  }
+
+  if (
     obj.deletedCardIds !== undefined &&
     (typeof obj.deletedCardIds !== 'object' || obj.deletedCardIds === null || Array.isArray(obj.deletedCardIds))
   ) {
@@ -282,7 +291,7 @@ export function sanitizeProgressPayload(
     };
   }
 
-  // 2. Reconstruct unlockedLevels
+  // 2. Reconstruct unlockedLevels & optional unlockedUpToUnit
   const rawUnlocks = obj.unlockedLevels as Record<string, unknown>;
   const unlockedLevels: Record<LevelId, boolean> = {
     kana: true,
@@ -292,6 +301,32 @@ export function sanitizeProgressPayload(
     n2: Boolean(rawUnlocks.n2),
     n1: Boolean(rawUnlocks.n1),
   };
+
+  let unlockedUpToUnit: Partial<Record<LevelId, number>> | undefined;
+  if (obj.unlockedUpToUnit !== undefined) {
+    const rawUnitUnlocks = obj.unlockedUpToUnit as Record<string, unknown>;
+    const allowedLevelSet = new Set<string>(LEVEL_ORDER);
+    const unitEntries = Object.entries(rawUnitUnlocks);
+    if (unitEntries.length > 10) return null;
+    const cleanMap: Partial<Record<LevelId, number>> = {};
+    for (const [lvlKey, rawUnitNum] of unitEntries) {
+      if (!allowedLevelSet.has(lvlKey) || FORBIDDEN_OBJECT_KEYS.has(lvlKey)) return null;
+      if (
+        typeof rawUnitNum !== 'number' ||
+        !Number.isInteger(rawUnitNum) ||
+        rawUnitNum < 0 ||
+        rawUnitNum > 6
+      ) {
+        return null;
+      }
+      if (rawUnitNum > 0) {
+        cleanMap[lvlKey as LevelId] = rawUnitNum;
+      }
+    }
+    if (Object.keys(cleanMap).length > 0) {
+      unlockedUpToUnit = cleanMap;
+    }
+  }
 
   // 3. Reconstruct placementPassed
   const allowedPlacements = new Set(['n5', 'n4', 'n3', 'n2', 'n1']);
@@ -480,6 +515,7 @@ export function sanitizeProgressPayload(
   return {
     lessonStars,
     unlockedLevels,
+    ...(unlockedUpToUnit ? { unlockedUpToUnit } : {}),
     placementPassed,
     mockExams,
     mockExamPapers,

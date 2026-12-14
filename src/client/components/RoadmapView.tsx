@@ -6,15 +6,17 @@ import {
   LEVEL_BENCHMARKS,
   LEVEL_CURRICULUM_GUIDES,
   LEVEL_METAS,
-  PLACEMENT_TESTS,
 } from '../../content/index';
+import {
+  GATE_PREREQUISITE_LEVEL,
+  type GateTargetLevel,
+} from '../../domain/placement_engine';
 import { isLessonUnlocked, isLevelUnlockedForViewer } from '../../domain/progress';
 import {
   LEVEL_ORDER,
   type LessonKind,
   type LessonOutline,
   type LevelId,
-  type PlacementTest,
   type UserProgressState,
 } from '../../domain/types';
 import { ISLAND_THEMES } from '../island_themes';
@@ -28,7 +30,8 @@ interface RoadmapViewProps {
   onToggleAdminPreview?: () => void;
   onSelectLevel: (level: LevelId) => void;
   onOpenLesson: (lesson: LessonOutline, initialMode: 'learn' | 'quiz', quizTier?: 1 | 2 | 3) => void;
-  onStartPlacement: (test: PlacementTest) => void;
+  onStartGatePlacement: (targetLevel: GateTargetLevel) => void;
+  onOpenAdaptivePlacement: () => void;
   onOpenKanaChart: () => void;
 }
 
@@ -119,7 +122,8 @@ export function RoadmapView({
   onToggleAdminPreview,
   onSelectLevel,
   onOpenLesson,
-  onStartPlacement,
+  onStartGatePlacement,
+  onOpenAdaptivePlacement,
   onOpenKanaChart,
 }: RoadmapViewProps) {
   const levelMeta = LEVEL_METAS.find((m) => m.id === selectedLevel) ?? LEVEL_METAS[0];
@@ -201,11 +205,17 @@ export function RoadmapView({
     .filter((g) => g.unitLessons.length > 0);
 
   const levelUnlocked = isLevelUnlockedForViewer(selectedLevel, progress, { adminUnlockAll });
-  const placement =
-    selectedLevel === 'kana'
-      ? undefined
-      : PLACEMENT_TESTS.find((t) => t.level === selectedLevel);
-  const placementRecord = progress.placementPassed[selectedLevel];
+  const gateTargetLevel: GateTargetLevel | null =
+    selectedLevel === 'n4' ||
+    selectedLevel === 'n3' ||
+    selectedLevel === 'n2' ||
+    selectedLevel === 'n1'
+      ? selectedLevel
+      : null;
+  const gatePrereqLevel = gateTargetLevel ? GATE_PREREQUISITE_LEVEL[gateTargetLevel] : null;
+  const prereqPlacementRecord = gatePrereqLevel
+    ? progress.placementPassed[gatePrereqLevel]
+    : undefined;
 
   const anyUnitExpanded =
     activeUnitGroups.length > 0 &&
@@ -394,16 +404,28 @@ export function RoadmapView({
                   </button>
                 )}
 
-                {placement && (
+                {selectedLevel === 'n5' && (
+                  <button
+                    type="button"
+                    className="cta-pill-secondary is-on-banner"
+                    onClick={onOpenAdaptivePlacement}
+                  >
+                    <span>Đã có nền tiếng Nhật? Định vị trình độ (16 câu)</span>
+                  </button>
+                )}
+
+                {gateTargetLevel && gatePrereqLevel && (
                   <button
                     type="button"
                     className={levelUnlocked ? 'cta-pill-secondary is-on-banner' : 'cta-pill-btn'}
-                    onClick={() => onStartPlacement(placement)}
+                    onClick={() => onStartGatePlacement(gateTargetLevel)}
                   >
                     <span>
-                      {placementRecord
-                        ? `Đã đỗ vượt cấp (${placementRecord.score}%) · Thi lại`
-                        : `Thi vượt cấp mở trọn đảo (+${placement.bonusXp} XP)`}
+                      {(prereqPlacementRecord?.score ?? 0) >= 80
+                        ? `Đã đỗ cổng ${gatePrereqLevel.toUpperCase()} (${prereqPlacementRecord!.score}%) · Sát hạch lại`
+                        : levelUnlocked
+                          ? `Đề sát hạch cổng Đảo (24 câu ${gatePrereqLevel.toUpperCase()})`
+                          : `Thi mở cổng Đảo (24 câu ${gatePrereqLevel.toUpperCase()} · 18 phút)`}
                     </span>
                     {!levelUnlocked && (
                       <span className="cta-arrow-orb" aria-hidden="true">
@@ -583,6 +605,18 @@ export function RoadmapView({
 
                 {isUnitOpen && (
                   <div className="unit-accordion-panel stack-lg">
+                    {!firstInUnitUnlocked && uIdx === 0 && gatePrereqLevel && (
+                      <div className="ruled-callout text-xs">
+                        <strong>Cổng Đảo {selectedLevel.toUpperCase()} đang khóa:</strong> Cần hoàn
+                        thành đủ 6/6 Chặng của Đảo {gatePrereqLevel.toUpperCase()} hoặc vượt qua{' '}
+                        <strong>
+                          Kỳ Thi Mở Cổng Đảo (24 câu phân tầng {gatePrereqLevel.toUpperCase()} · đạt
+                          từ 80%)
+                        </strong>{' '}
+                        để mở Chặng 1 của Đảo này.
+                      </div>
+                    )}
+
                     {!firstInUnitUnlocked && uIdx > 0 && (
                       <div className="ruled-callout text-xs">
                         <strong>Chặng {unit.unitNumber} đang khóa:</strong> Cần hoàn thành và đóng

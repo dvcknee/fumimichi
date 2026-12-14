@@ -11,6 +11,10 @@ import {
   type StudyCard,
   type UnitVocabSet,
 } from '../domain/types';
+import type {
+  PlacementPoolBundle,
+  PrerequisiteJlptLevel,
+} from '../domain/placement_engine';
 import { buildUnitVocabSetQuiz } from '../domain/unit_set_quiz';
 import { getLessonOutlineById, LEVEL_METAS, PLACEMENT_TESTS } from './manifest';
 import type { ThematicVocabPack } from './thematic_vocab';
@@ -431,6 +435,22 @@ export function loadMockExamBankByLevel(level: MockExamLevelId): Promise<MockExa
   return pending;
 }
 
+export async function loadPlacementPoolBundle(
+  level: PrerequisiteJlptLevel
+): Promise<PlacementPoolBundle> {
+  const [lessons, unitSets, examBank] = await Promise.all([
+    loadVolumeLessons(level),
+    loadUnitVocabSetsByLevel(level),
+    loadMockExamBankByLevel(level),
+  ]);
+  return {
+    level,
+    lessons,
+    unitSets,
+    examBank,
+  };
+}
+
 export function loadMockExamsModule() {
   return import('./mock_exams');
 }
@@ -446,7 +466,7 @@ async function warmBrowserAppShellCache(): Promise<void> {
   try {
     const keys = await window.caches.keys();
     const targetCacheName =
-      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v6.2.1';
+      keys.find((k) => k.startsWith('fumimichi-offline-')) ?? 'fumimichi-offline-v6.3';
     const cache = await window.caches.open(targetCacheName);
 
     const urlsToWarm = new Set<string>([

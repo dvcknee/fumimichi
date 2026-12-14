@@ -7507,7 +7507,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "豊",
             "sinoViet": "PHONG",
             "strokes": 13,
-            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 日 + 廾 (13 nét)"
+            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 豆 (13 nét)"
           },
           {
             "kanji": "作",
@@ -7533,7 +7533,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "豊",
             "sinoViet": "PHONG",
             "strokes": 13,
-            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 日 + 廾 (13 nét)"
+            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 豆 (13 nét)"
           },
           {
             "kanji": "潤",
@@ -7559,7 +7559,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "豊",
             "sinoViet": "PHONG",
             "strokes": 13,
-            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 日 + 廾 (13 nét)"
+            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 豆 (13 nét)"
           },
           {
             "kanji": "満",
@@ -7585,7 +7585,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "豊",
             "sinoViet": "PHONG",
             "strokes": 13,
-            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 日 + 廾 (13 nét)"
+            "components": "Bộ thủ 豆 · Cấu tạo: 曲 + 豆 (13 nét)"
           },
           {
             "kanji": "年",
@@ -7909,7 +7909,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貝",
             "sinoViet": "BUỔI",
             "strokes": 7,
-            "components": "Bộ thủ 貝 · Cấu tạo: 目 + 八 (7 nét)"
+            "components": "Bộ thủ 貝 (tự thân: 目 + 八, 7 nét)"
           }
         ]
       },
@@ -7935,7 +7935,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貝",
             "sinoViet": "BUỔI",
             "strokes": 7,
-            "components": "Bộ thủ 貝 · Cấu tạo: 目 + 八 (7 nét)"
+            "components": "Bộ thủ 貝 (tự thân: 目 + 八, 7 nét)"
           }
         ]
       },
@@ -7955,7 +7955,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貝",
             "sinoViet": "BUỔI",
             "strokes": 7,
-            "components": "Bộ thủ 貝 · Cấu tạo: 目 + 八 (7 nét)"
+            "components": "Bộ thủ 貝 (tự thân: 目 + 八, 7 nét)"
           },
           {
             "kanji": "類",
@@ -8065,7 +8065,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貨",
             "sinoViet": "HOÁ",
             "strokes": 11,
-            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 亻 + 匕 (11 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 貝 (11 nét)"
           }
         ]
       },
@@ -8091,7 +8091,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貨",
             "sinoViet": "HOÁ",
             "strokes": 11,
-            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 亻 + 匕 (11 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 貝 (11 nét)"
           }
         ]
       },
@@ -8117,7 +8117,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貨",
             "sinoViet": "HOÁ",
             "strokes": 11,
-            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 亻 + 匕 (11 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 貝 (11 nét)"
           }
         ]
       },
@@ -8137,7 +8137,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貨",
             "sinoViet": "HOÁ",
             "strokes": 11,
-            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 亻 + 匕 (11 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 化 + 貝 (11 nét)"
           },
           {
             "kanji": "車",
@@ -8389,7 +8389,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貴",
             "sinoViet": "QUÝ",
             "strokes": 12,
-            "components": "Bộ thủ 貝 · Cấu tạo: 中 + 口 + 丨 (12 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 中 + 一 + 貝 (12 nét)"
           }
         ]
       },
@@ -8409,7 +8409,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貴",
             "sinoViet": "QUÝ",
             "strokes": 12,
-            "components": "Bộ thủ 貝 · Cấu tạo: 中 + 口 + 丨 (12 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 中 + 一 + 貝 (12 nét)"
           }
         ]
       }

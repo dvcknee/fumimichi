@@ -58,6 +58,7 @@ export interface GrammarPatternEntry {
   exampleRubyHtml: string;
   examplePlain: string;
   exampleVi: string;
+  nuanceNoteVi?: string;
 }
 
 export interface GrammarTheory {

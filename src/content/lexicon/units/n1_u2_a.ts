@@ -29,7 +29,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "堕",
             "sinoViet": "ĐOẠ",
             "strokes": 12,
-            "components": "Bộ thủ 土 · Cấu tạo: 陏 + ⻖ + 有 (12 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 陏 + 土 (12 nét)"
           },
           {
             "kanji": "落",
@@ -61,7 +61,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "堕",
             "sinoViet": "ĐOẠ",
             "strokes": 12,
-            "components": "Bộ thủ 土 · Cấu tạo: 陏 + ⻖ + 有 (12 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 陏 + 土 (12 nét)"
           },
           {
             "kanji": "落",
@@ -87,7 +87,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "堕",
             "sinoViet": "ĐOẠ",
             "strokes": 12,
-            "components": "Bộ thủ 土 · Cấu tạo: 陏 + ⻖ + 有 (12 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 陏 + 土 (12 nét)"
           }
         ]
       },
@@ -107,7 +107,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "堕",
             "sinoViet": "ĐOẠ",
             "strokes": 12,
-            "components": "Bộ thủ 土 · Cấu tạo: 陏 + ⻖ + 有 (12 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 陏 + 土 (12 nét)"
           },
           {
             "kanji": "胎",
@@ -309,7 +309,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "忍",
             "sinoViet": "NHẪN",
             "strokes": 7,
-            "components": "Bộ thủ 心 · Cấu tạo: 刃 + 刀 + 丶 (7 nét)"
+            "components": "Bộ thủ 心 · Cấu tạo: 刃 + 心 (7 nét)"
           }
         ]
       },
@@ -583,7 +583,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塑",
             "sinoViet": "TỐ",
             "strokes": 13,
-            "components": "Bộ thủ 土 · Cấu tạo: 朔 + 屰 + 屮 (13 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 朔 + 土 (13 nét)"
           },
           {
             "kanji": "性",
@@ -615,7 +615,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塑",
             "sinoViet": "TỐ",
             "strokes": 13,
-            "components": "Bộ thủ 土 · Cấu tạo: 朔 + 屰 + 屮 (13 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 朔 + 土 (13 nét)"
           }
         ]
       },
@@ -635,7 +635,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塑",
             "sinoViet": "TỐ",
             "strokes": 13,
-            "components": "Bộ thủ 土 · Cấu tạo: 朔 + 屰 + 屮 (13 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 朔 + 土 (13 nét)"
           },
           {
             "kanji": "像",
@@ -661,7 +661,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貝",
             "sinoViet": "BUỔI",
             "strokes": 7,
-            "components": "Bộ thủ 貝 · Cấu tạo: 目 + 八 (7 nét)"
+            "components": "Bộ thủ 貝 (tự thân: 目 + 八, 7 nét)"
           },
           {
             "kanji": "塚",
@@ -933,7 +933,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塾",
             "sinoViet": "THỤC",
             "strokes": 14,
-            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 享 + 亠 (14 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 土 (14 nét)"
           }
         ]
       },
@@ -965,7 +965,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塾",
             "sinoViet": "THỤC",
             "strokes": 14,
-            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 享 + 亠 (14 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 土 (14 nét)"
           }
         ]
       },
@@ -985,7 +985,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塾",
             "sinoViet": "THỤC",
             "strokes": 14,
-            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 享 + 亠 (14 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 土 (14 nét)"
           },
           {
             "kanji": "生",
@@ -1017,7 +1017,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "塾",
             "sinoViet": "THỤC",
             "strokes": 14,
-            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 享 + 亠 (14 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 孰 + 土 (14 nét)"
           }
         ]
       },
@@ -1037,7 +1037,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "墜",
             "sinoViet": "TRUỴ",
             "strokes": 15,
-            "components": "Bộ thủ 土 · Cấu tạo: 隊 + ⻖ + 豕 (15 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 隊 + 土 (15 nét)"
           },
           {
             "kanji": "落",
@@ -1069,7 +1069,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "墜",
             "sinoViet": "TRUỴ",
             "strokes": 15,
-            "components": "Bộ thủ 土 · Cấu tạo: 隊 + ⻖ + 豕 (15 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 隊 + 土 (15 nét)"
           }
         ]
       },
@@ -1095,7 +1095,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "墜",
             "sinoViet": "TRUỴ",
             "strokes": 15,
-            "components": "Bộ thủ 土 · Cấu tạo: 隊 + ⻖ + 豕 (15 nét)"
+            "components": "Bộ thủ 土 · Cấu tạo: 隊 + 土 (15 nét)"
           }
         ]
       },
@@ -2015,7 +2015,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           }
         ]
       },
@@ -2035,7 +2035,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           },
           {
             "kanji": "功",
@@ -2067,7 +2067,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           }
         ]
       },
@@ -2093,7 +2093,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           }
         ]
       },
@@ -2119,7 +2119,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           }
         ]
       },
@@ -2145,7 +2145,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           }
         ]
       },
@@ -2165,7 +2165,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奏",
             "sinoViet": "TẤU",
             "strokes": 9,
-            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 + 三 + 一 (9 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 𡗗 (trên 大) + 天 (9 nét)"
           }
         ]
       },
@@ -2353,7 +2353,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奨",
             "sinoViet": "TƯỞNG",
             "strokes": 13,
-            "components": "Bộ thủ 大 · Cấu tạo: 将 + ⺦ + ⺤ (13 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 将 + 大 (13 nét)"
           },
           {
             "kanji": "励",
@@ -2385,7 +2385,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奨",
             "sinoViet": "TƯỞNG",
             "strokes": 13,
-            "components": "Bộ thủ 大 · Cấu tạo: 将 + ⺦ + ⺤ (13 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 将 + 大 (13 nét)"
           }
         ]
       },
@@ -2405,7 +2405,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奨",
             "sinoViet": "TƯỞNG",
             "strokes": 13,
-            "components": "Bộ thủ 大 · Cấu tạo: 将 + ⺦ + ⺤ (13 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 将 + 大 (13 nét)"
           },
           {
             "kanji": "学",
@@ -2437,7 +2437,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "奨",
             "sinoViet": "TƯỞNG",
             "strokes": 13,
-            "components": "Bộ thủ 大 · Cấu tạo: 将 + ⺦ + ⺤ (13 nét)"
+            "components": "Bộ thủ 大 · Cấu tạo: 将 + 大 (13 nét)"
           },
           {
             "kanji": "学",
@@ -2469,7 +2469,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "還",
             "sinoViet": "HOÀN",
             "strokes": 16,
-            "components": "Bộ thủ ⻌ · Cấu tạo: 睘 + 罒 + 口 (16 nét)"
+            "components": "Bộ thủ ⻌ · Cấu tạo: ⻌ + 睘 (16 nét)"
           }
         ]
       },
@@ -4309,7 +4309,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "婆",
             "sinoViet": "BÀ",
             "strokes": 11,
-            "components": "Bộ thủ 女 · Cấu tạo: 波 + 氵 + 皮 (11 nét)"
+            "components": "Bộ thủ 女 · Cấu tạo: 波 + 女 (11 nét)"
           }
         ]
       },
@@ -4335,7 +4335,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "婆",
             "sinoViet": "BÀ",
             "strokes": 11,
-            "components": "Bộ thủ 女 · Cấu tạo: 波 + 氵 + 皮 (11 nét)"
+            "components": "Bộ thủ 女 · Cấu tạo: 波 + 女 (11 nét)"
           },
           {
             "kanji": "心",
@@ -4413,7 +4413,7 @@ export const UNIT_SETS: readonly UnitVocabSet[] = [
             "kanji": "貴",
             "sinoViet": "QUÝ",
             "strokes": 12,
-            "components": "Bộ thủ 貝 · Cấu tạo: 中 + 口 + 丨 (12 nét)"
+            "components": "Bộ thủ 貝 · Cấu tạo: 中 + 一 + 貝 (12 nét)"
           },
           {
             "kanji": "婦",

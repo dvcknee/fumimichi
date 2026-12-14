@@ -1271,6 +1271,11 @@ export function LessonPlayer({
                         >
                           {pat.exampleVi}
                         </button>
+                        {pat.nuanceNoteVi && (
+                          <div className="text-xs text-muted ruled-callout">
+                            <strong>Phân biệt &amp; lưu ý dùng:</strong> {pat.nuanceNoteVi}
+                          </div>
+                        )}
                       </div>
                     );
                   })}

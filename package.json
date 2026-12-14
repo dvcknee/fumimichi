@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Japanese self-study web application from Kana to JLPT N1 built with React, TypeScript, Hono, and Cloudflare Workers/D1.",
+  "description": "Japanese self-study web application covering Kana to JLPT N1 with guided lessons, adaptive review, and Mini-JLPT mock exams.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

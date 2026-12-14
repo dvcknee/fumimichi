@@ -476,63 +476,78 @@ export function NotebookView({
       </aside>
 
       <div className="stack-xl">
-        <header className="stack-sm section-divider-bottom">
-          <span className="kicker">総合索引 · CẨM NANG TRA CỨU & QUẢN LÝ KHO THẺ TOÀN KHÓA (KANA → JLPT N1)</span>
-          <h1 className="title-section">
-            Sổ tay Từ vựng, Ngữ pháp, {allKanji.length || 2137} Chữ Hán, Kho thẻ SRS & Bản thảo cá nhân
-          </h1>
-          <p className="text-muted prose-measure text-sm">
-            Tra cứu tức thời toàn bộ từ vựng kèm trọng âm, các chuyên đề ngữ pháp từ N5 đến N1, bảng chiết tự {allKanji.length || 2137} chữ Hán tích hợp đồ họa nét viết KanjiVG, quản lý/xuất kho thẻ SRS và sổ ghi chép riêng của bạn.
+        <header className="notebook-hub-header">
+          <h1 className="title-section">Sổ tay toàn khóa</h1>
+          <p className="text-sm text-muted">
+            Từ điển Kana đến JLPT N1 và kho thẻ ghi nhớ cá nhân của bạn.
           </p>
+        </header>
 
-          <div className="volume-strip" role="tablist" aria-label="Chọn ngăn tra cứu trong Sổ tay">
+        <div className="notebook-workspace-grid">
+          <nav
+            className="notebook-rail-card"
+            role="tablist"
+            aria-label="Chọn ngăn tra cứu trong Sổ tay"
+          >
+            <span className="notebook-rail-group">Tra cứu toàn khóa</span>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'vocab'}
-              className={`volume-tab ${tab === 'vocab' ? 'active' : ''}`}
+              className={`notebook-rail-btn ${tab === 'vocab' ? 'active' : ''}`}
               onClick={() => setTab('vocab')}
             >
-              <span>語彙索引 · Từ vựng</span>
+              Từ vựng
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'grammar'}
-              className={`volume-tab ${tab === 'grammar' ? 'active' : ''}`}
-              onClick={() => setTab('grammar')}
+              className={`notebook-rail-btn ${tab === 'grammar' ? 'active' : ''}`}
+              onClick={() => {
+                if (levelFilter === 'KANA') setLevelFilter('ALL');
+                setTab('grammar');
+              }}
             >
-              <span>文法総覧 · Ngữ pháp N5-N1</span>
+              Ngữ pháp N5-N1
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'kanji'}
-              className={`volume-tab ${tab === 'kanji' ? 'active' : ''}`}
-              onClick={() => setTab('kanji')}
+              className={`notebook-rail-btn ${tab === 'kanji' ? 'active' : ''}`}
+              onClick={() => {
+                if (levelFilter === 'KANA') setLevelFilter('ALL');
+                setTab('kanji');
+              }}
             >
-              <span>漢字総覧 · Chữ Hán</span>
+              Chữ Hán nét bút
             </button>
+
+            <hr className="notebook-rail-divider" />
+
+            <span className="notebook-rail-group">Kho cá nhân</span>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'srs_deck'}
-              className={`volume-tab ${tab === 'srs_deck' ? 'active' : ''}`}
+              className={`notebook-rail-btn ${tab === 'srs_deck' ? 'active' : ''}`}
               onClick={() => setTab('srs_deck')}
             >
-              <span>カード保管庫 · Kho thẻ SRS & Tự soạn</span>
+              Kho thẻ SRS &amp; Anki
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'notes'}
-              className={`volume-tab ${tab === 'notes' ? 'active' : ''}`}
+              className={`notebook-rail-btn ${tab === 'notes' ? 'active' : ''}`}
               onClick={() => setTab('notes')}
             >
-              <span>個人手記 · Ghi chú</span>
+              Ghi chú bài học
             </button>
-          </div>
-        </header>
+          </nav>
+
+          <div className="notebook-workspace-main">
 
         {voiceMissing && (
           <div className="voice-notice">
@@ -541,7 +556,7 @@ export function NotebookView({
         )}
 
         {tab !== 'notes' && tab !== 'srs_deck' && (
-          <div className="paper-sheet split-2">
+          <div className="paper-sheet notebook-search-card">
             <div className="field">
               <label htmlFor="notebook-search-input">
                 {tab === 'vocab'
@@ -559,22 +574,29 @@ export function NotebookView({
               />
             </div>
 
-            <div className="field">
-              <label htmlFor="notebook-level-filter">Lọc theo quyển trình độ</label>
-              <select
-                id="notebook-level-filter"
-                className="select"
-                value={levelFilter}
-                onChange={(e) => setLevelFilter(e.target.value)}
-              >
-                <option value="ALL">Toàn bộ các quyển ({tab === 'vocab' ? 'Kana → N1' : 'N5 → N1'})</option>
-                {tab === 'vocab' && <option value="KANA">Quyển 零 · Kana</option>}
-                <option value="N5">Quyển 一 · JLPT N5</option>
-                <option value="N4">Quyển 二 · JLPT N4</option>
-                <option value="N3">Quyển 三 · JLPT N3</option>
-                <option value="N2">Quyển 四 · JLPT N2</option>
-                <option value="N1">Quyển 五 · JLPT N1</option>
-              </select>
+            <div
+              className="notebook-level-chips"
+              role="group"
+              aria-label="Lọc nhanh theo quyển trình độ"
+            >
+              {[
+                { id: 'ALL', label: 'Tất cả' },
+                ...(tab === 'vocab' ? [{ id: 'KANA', label: 'Kana' }] : []),
+                { id: 'N5', label: 'N5' },
+                { id: 'N4', label: 'N4' },
+                { id: 'N3', label: 'N3' },
+                { id: 'N2', label: 'N2' },
+                { id: 'N1', label: 'N1' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`notebook-lvl-chip ${levelFilter === item.id ? 'active' : ''}`}
+                  onClick={() => setLevelFilter(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -582,20 +604,11 @@ export function NotebookView({
         {/* ================= TAB 1: VOCABULARY INDEX ================= */}
         {tab === 'vocab' && (
           <section className="stack-md" aria-label="Bảng chỉ mục từ vựng">
-            <div className="row-between">
-              <span className="kicker">KẾT QUẢ KHỚP: {filteredVocab.length} MỤC TỪ</span>
-              {vocabTotalPages > 1 && (
-                <span className="mono-folio kicker">
-                  TRANG {safeVocabPage} / {vocabTotalPages}
-                </span>
-              )}
-            </div>
-
             {visibleVocab.length === 0 ? (
               <div className="paper-sheet stack-sm">
                 <div className="title-item">Không tìm thấy mục từ nào khớp với "{query}"</div>
                 <p className="text-muted text-sm">
-                  Thử tìm theo chữ Hán (ví dụ: 準備), âm Romaji (junbi), âm Hán Việt (CHUẨN BỊ) hoặc đặt lại bộ lọc quyển về "Toàn bộ các quyển".
+                  Thử tìm theo chữ Hán (ví dụ: 準備), âm Romaji (junbi), âm Hán Việt (CHUẨN BỊ) hoặc chọn lại bộ lọc "Tất cả".
                 </p>
                 {(query || levelFilter !== 'ALL') && (
                   <div>
@@ -607,75 +620,84 @@ export function NotebookView({
                         setLevelFilter('ALL');
                       }}
                     >
-                      Xóa từ khóa & xem toàn bộ mục từ
+                      Xóa từ khóa &amp; xem toàn bộ mục từ
                     </button>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="toc-list">
-              {visibleVocab.map((item) => {
-                const saved = Boolean(progress.srsDeck[item.id]);
-                const unlocked = checkChapterUnlocked(item.lessonId);
-                return (
-                  <div key={item.id} className="toc-row">
-                    <div className="mono-folio kicker pt-xs">{item.level}</div>
-                    <div className="stack-sm">
-                      <div className="row-wrap">
-                        <strong className="jp-serif dict-headword">{item.headword}</strong>
-                        <PitchDiagram reading={item.reading} downstep={item.pitchAccent} />
-                        {item.sinoViet && <span className="sino-tag">[{item.sinoViet}]</span>}
-                        <strong>· {item.meaningVi}</strong>
+              <div className="paper-sheet notebook-results-sheet">
+                <div className="notebook-results-head">
+                  <span className="kicker">KẾT QUẢ KHỚP: {filteredVocab.length} MỤC TỪ</span>
+                  {vocabTotalPages > 1 && (
+                    <span className="mono-folio kicker">
+                      TRANG {safeVocabPage} / {vocabTotalPages}
+                    </span>
+                  )}
+                </div>
+
+                {visibleVocab.map((item) => {
+                  const saved = Boolean(progress.srsDeck[item.id]);
+                  const unlocked = checkChapterUnlocked(item.lessonId);
+                  return (
+                    <div key={item.id} className="notebook-dict-row">
+                      <div className="notebook-dict-main">
+                        <div className="row-wrap">
+                          <span className="notebook-lvl-tag">{item.level}</span>
+                          <strong className="jp-serif dict-headword">{item.headword}</strong>
+                          <PitchDiagram reading={item.reading} downstep={item.pitchAccent} />
+                          {item.sinoViet && <span className="sino-tag">[{item.sinoViet}]</span>}
+                          <strong>· {item.meaningVi}</strong>
+                        </div>
+                        <div className="text-muted jp-serif text-sm">
+                          {item.examplePlain}{' '}
+                          {onOpenLessonById ? (
+                            <button
+                              type="button"
+                              className="link-action"
+                              onClick={() => onOpenLessonById(item.lessonId)}
+                            >
+                              {item.lessonId.startsWith('topic:')
+                                ? `Mở ${item.lessonTitle}`
+                                : unlocked
+                                  ? `Mở chương: ${item.lessonTitle}`
+                                  : `Xem mục lục ${item.level}`}
+                            </button>
+                          ) : (
+                            <span className="kicker">({item.lessonTitle})</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-muted jp-serif text-sm">
-                        {item.examplePlain}{' '}
-                        {onOpenLessonById ? (
+                      <div className="notebook-dict-actions">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label={`Nghe ${item.headword}`}
+                          onClick={() => playAudio(item.headword)}
+                        >
+                          <IconVolume size={13} />
+                        </button>
+                        {saved ? (
                           <button
                             type="button"
-                            className="link-action"
-                            onClick={() => onOpenLessonById(item.lessonId)}
+                            className="notebook-save-pill is-saved"
+                            onClick={() => onDeleteCard(item.id)}
                           >
-                            ({item.lessonId.startsWith('topic:')
-                              ? `Mở ${item.lessonTitle}`
-                              : unlocked
-                                ? `Mở chương: ${item.lessonTitle}`
-                                : `Xem mục lục ${item.level}`})
+                            Đã kẹp (Bỏ)
                           </button>
                         ) : (
-                          <span className="kicker">({item.lessonTitle})</span>
+                          <button
+                            type="button"
+                            className="notebook-save-pill"
+                            onClick={() => onBookmarkCard(item.id)}
+                          >
+                            + Kẹp Sổ ôn
+                          </button>
                         )}
                       </div>
                     </div>
-                    <div className="row-wrap">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        aria-label={`Nghe ${item.headword}`}
-                        onClick={() => playAudio(item.headword)}
-                      >
-                        <IconVolume size={13} />
-                      </button>
-                      {saved ? (
-                        <button
-                          type="button"
-                          className="link-action danger"
-                          onClick={() => onDeleteCard(item.id)}
-                        >
-                          Bỏ kẹp
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="link-action"
-                          onClick={() => onBookmarkCard(item.id)}
-                        >
-                          + Kẹp Sổ ôn
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
               </div>
             )}
 
@@ -1360,6 +1382,8 @@ export function NotebookView({
             )}
           </section>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );

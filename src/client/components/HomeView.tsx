@@ -52,7 +52,7 @@ function getRecent7Days(
   return list;
 }
 
-const PLUM_NODE_X = [30, 90, 150, 210, 270, 330, 390] as const;
+const PLUM_NODE_X = [27.5, 88.3, 149.2, 210, 270.8, 331.7, 392.5] as const;
 const PLUM_NODE_Y = [34, 26, 32, 23, 30, 23, 27] as const;
 const PLUM_PETAL_ANGLES = [0, 72, 144, 216, 288] as const;
 
@@ -399,6 +399,27 @@ export function HomeView({
                       : done
                         ? 'past-done'
                         : 'past-empty';
+
+                    if (d.isToday && !done) {
+                      return (
+                        <button
+                          key={d.ymd}
+                          type="button"
+                          className={`plum-day-col ${cellState} is-interactive`}
+                          title="Mở bài đang kẹp dở để điểm danh hôm nay"
+                          onClick={() => onOpenLesson(resumeLesson, 'learn')}
+                        >
+                          <span className="plum-day-head">
+                            <span>H.nay</span>
+                            <span className="plum-day-num">{d.dayNum}</span>
+                          </span>
+                          <span className="plum-status-slot">
+                            <span className="plum-tag today-pending">Mở bài</span>
+                          </span>
+                        </button>
+                      );
+                    }
+
                     return (
                       <div key={d.ymd} className={`plum-day-col ${cellState}`}>
                         <div className="plum-day-head">
@@ -408,15 +429,6 @@ export function HomeView({
                         <div className="plum-status-slot">
                           {d.isToday && done ? (
                             <span className="plum-tag today-done">Đã học</span>
-                          ) : d.isToday && !done ? (
-                            <button
-                              type="button"
-                              className="plum-tag today-pending"
-                              title="Mở bài đang kẹp dở để điểm danh hôm nay"
-                              onClick={() => onOpenLesson(resumeLesson, 'learn')}
-                            >
-                              Mở bài
-                            </button>
                           ) : done ? (
                             <span className="plum-tag past-done">Đã học</span>
                           ) : null}

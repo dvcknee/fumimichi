@@ -12,7 +12,6 @@ import { shuffleQuizOptions } from '../../domain/quiz';
 import {
   evaluateActiveRecallAttempt,
   finalizeLiveKanaInput,
-  hasPendingTrailingN,
   hiraganaToRomaji,
   romajiToHiragana,
   type RecallAttemptOutcome,
@@ -29,7 +28,14 @@ import type {
   UserProgressState,
 } from '../../domain/types';
 import { speakDialogueTurns, stopJapaneseSpeech } from '../storage';
-import { applyLiveKanaChange, applyLiveKanaCompositionEnd, useJapaneseVoice } from '../utils';
+import {
+  applyLiveKanaChange,
+  applyLiveKanaCompositionEnd,
+  createLiveKanaImeState,
+  guardLiveKanaKeyDown,
+  useJapaneseVoice,
+  type LiveKanaImeState,
+} from '../utils';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
@@ -151,7 +157,7 @@ export function LessonPlayer({
   const [flipped, setFlipped] = useState<boolean>(false);
   const [recallInput, setRecallInput] = useState<string>('');
   const [recallOutcome, setRecallOutcome] = useState<RecallAttemptOutcome | null>(null);
-  const imeComposingRef = useRef(false);
+  const imeComposingRef = useRef<LiveKanaImeState>(createLiveKanaImeState());
 
   const [quizTier, setQuizTier] = useState<1 | 2 | 3>(initialTier);
   const [attemptSeed, setAttemptSeed] = useState<number>(1);
@@ -401,6 +407,7 @@ export function LessonPlayer({
   function handleCheckRecall(e: FormEvent) {
     e.preventDefault();
     if (!currentCard) return;
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(recallInput);
     const outcome = evaluateActiveRecallAttempt(finalized, currentCard.reading, currentCard.romaji);
     if (outcome.status !== 'nudge') {
@@ -451,6 +458,7 @@ export function LessonPlayer({
     if (!currentQuestion?.clozeAnswer) return;
     if (clozeOutcome && clozeOutcome.status !== 'nudge') return;
 
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(clozeInput);
     const outcome = evaluateActiveRecallAttempt(finalized, currentQuestion.clozeAnswer);
     if (outcome.status !== 'nudge') {
@@ -996,7 +1004,7 @@ export function LessonPlayer({
                               autoFocus
                               value={recallInput}
                               onCompositionStart={() => {
-                                imeComposingRef.current = true;
+                                imeComposingRef.current.composing = true;
                               }}
                               onCompositionEnd={(e) =>
                                 applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -1004,8 +1012,9 @@ export function LessonPlayer({
                                   setRecallOutcome(null);
                                 })
                               }
+                              onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                               onChange={(e) =>
-                                applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                applyLiveKanaChange(e, recallInput, imeComposingRef, (val) => {
                                   setRecallInput(val);
                                   setRecallOutcome(null);
                                 })
@@ -1020,7 +1029,6 @@ export function LessonPlayer({
                       {liveRecallRomaji && (
                         <div className="text-muted jp-sans text-xs">
                           Romaji: <strong>{liveRecallRomaji}</strong>
-                          {hasPendingTrailingN(recallInput) ? ' · Gõ thêm n hoặc nhấn Enter để thành ん' : ''}
                         </div>
                       )}
                     </form>
@@ -1772,7 +1780,7 @@ export function LessonPlayer({
                         disabled={quizQuestionAnswered}
                         value={clozeInput}
                         onCompositionStart={() => {
-                          imeComposingRef.current = true;
+                          imeComposingRef.current.composing = true;
                         }}
                         onCompositionEnd={(e) =>
                           applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -1782,8 +1790,9 @@ export function LessonPlayer({
                             }
                           })
                         }
+                        onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                         onChange={(e) =>
-                          applyLiveKanaChange(e, imeComposingRef, (val) => {
+                          applyLiveKanaChange(e, clozeInput, imeComposingRef, (val) => {
                             setClozeInput(val);
                             if (clozeOutcome?.status === 'nudge') {
                               setClozeOutcome(null);
@@ -1804,7 +1813,6 @@ export function LessonPlayer({
                 {liveClozeRomaji && !quizQuestionAnswered && (
                   <div className="text-muted jp-sans text-xs">
                     Romaji: <strong>{liveClozeRomaji}</strong>
-                    {hasPendingTrailingN(clozeInput) ? ' · Gõ thêm n hoặc nhấn Enter để thành ん' : ''}
                   </div>
                 )}
               </form>

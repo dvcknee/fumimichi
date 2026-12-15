@@ -3,25 +3,43 @@ import {
   useState,
   type ChangeEvent,
   type CompositionEvent,
+  type KeyboardEvent,
   type MutableRefObject,
 } from 'react';
-import { convertLiveRomajiToHiragana } from '../domain/romaji';
+import {
+  convertLiveRomajiToHiragana,
+  finalizeLiveKanaInput,
+  stepLiveRomajiInput,
+  type LiveNasalState,
+} from '../domain/romaji';
 import { speakJapanese } from './storage';
 
-/** Convert Romaji to Hiragana live inside an input without breaking OS IME composition or mid-string cursor. */
+export interface LiveKanaImeState {
+  composing: boolean;
+  nasal: LiveNasalState;
+}
+
+export function createLiveKanaImeState(): LiveKanaImeState {
+  return { composing: false, nasal: 'none' };
+}
+
+/** Convert Romaji to Hiragana live inside an input (with instant `ん`) without breaking OS IME composition. */
 export function applyLiveKanaChange(
   e: ChangeEvent<HTMLInputElement>,
-  composingRef: MutableRefObject<boolean>,
+  prevValue: string,
+  imeRef: MutableRefObject<LiveKanaImeState>,
   onValueChange: (val: string) => void
 ): void {
   const target = e.target;
   const raw = target.value;
-  if (composingRef.current || (e.nativeEvent as InputEvent | undefined)?.isComposing) {
+  if (imeRef.current.composing || (e.nativeEvent as InputEvent | undefined)?.isComposing) {
+    imeRef.current.nasal = 'none';
     onValueChange(raw);
     return;
   }
   const sel = target.selectionStart;
   if (sel !== null && sel < raw.length) {
+    imeRef.current.nasal = 'none';
     const prefix = convertLiveRomajiToHiragana(raw.slice(0, sel));
     const suffix = raw.slice(sel);
     onValueChange(prefix + suffix);
@@ -32,17 +50,33 @@ export function applyLiveKanaChange(
     });
     return;
   }
-  onValueChange(convertLiveRomajiToHiragana(raw));
+  const step = stepLiveRomajiInput(prevValue, raw, imeRef.current.nasal);
+  imeRef.current.nasal = step.state;
+  onValueChange(step.value);
 }
 
-/** Finalize pending live conversion once native OS IME composition ends. */
+/** Finalize live conversion once native OS IME composition ends. */
 export function applyLiveKanaCompositionEnd(
   e: CompositionEvent<HTMLInputElement>,
-  composingRef: MutableRefObject<boolean>,
+  imeRef: MutableRefObject<LiveKanaImeState>,
   onValueChange: (val: string) => void
 ): void {
-  composingRef.current = false;
-  onValueChange(convertLiveRomajiToHiragana(e.currentTarget.value));
+  imeRef.current.composing = false;
+  imeRef.current.nasal = 'none';
+  onValueChange(finalizeLiveKanaInput(e.currentTarget.value));
+}
+
+/** Prevent Enter from accidentally submitting a form while native OS Japanese IME is still composing. */
+export function guardLiveKanaKeyDown(
+  e: KeyboardEvent<HTMLInputElement>,
+  imeRef: MutableRefObject<LiveKanaImeState>
+): void {
+  if (
+    e.key === 'Enter' &&
+    (imeRef.current.composing || e.nativeEvent.isComposing || e.keyCode === 229)
+  ) {
+    e.preventDefault();
+  }
 }
 
 /** Format non-negative seconds as MM:SS for exam and timed drill clocks. */

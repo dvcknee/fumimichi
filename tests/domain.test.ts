@@ -8,6 +8,8 @@ import {
   hiraganaToRomaji,
   katakanaToHiragana,
   romajiToHiragana,
+  stepLiveRomajiInput,
+  type LiveNasalState,
 } from '../src/domain/romaji';
 import {
   createInitialSrsCard,
@@ -101,6 +103,71 @@ describe('Romaji & Active Recall Engine', () => {
     expect(hiraganaToRomaji('コーヒー')).toBe('ko-hi-');
     expect(hiraganaToRomaji('会社員')).toBe('');
     expect(hiraganaToRomaji('nhân viên')).toBe('');
+  });
+
+  it('emits ん immediately on typing n via stepLiveRomajiInput and resolves n+vowel/y/nn transitions accurately', () => {
+    const typeWord = (keys: string): { steps: string[]; value: string; state: LiveNasalState } => {
+      let val = '';
+      let state: LiveNasalState = 'none';
+      const steps: string[] = [];
+      for (const ch of keys) {
+        const res = stepLiveRomajiInput(val, val + ch, state);
+        val = res.value;
+        state = res.state;
+        steps.push(val);
+      }
+      return { steps, value: val, state };
+    };
+
+    const singleN = typeWord('n');
+    expect(singleN.value).toBe('ん');
+
+    const sanbyakuen = typeWord('sanbyakuen');
+    expect(sanbyakuen.steps[2]).toBe('さん');
+    expect(sanbyakuen.steps[3]).toBe('さんb');
+    expect(sanbyakuen.value).toBe('さんびゃくえん');
+
+    expect(typeWord('kaishain').value).toBe('かいしゃいん');
+
+    const hana = typeWord('hana');
+    expect(hana.steps[2]).toBe('はん');
+    expect(hana.value).toBe('はな');
+
+    expect(typeWord('nihon').value).toBe('にほん');
+    expect(typeWord('nihonn').value).toBe('にほん');
+    expect(typeWord('shinnen').value).toBe('しんねん');
+    expect(typeWord('annai').value).toBe('あんない');
+    expect(typeWord('konnichiwa').value).toBe('こんにちわ');
+    expect(typeWord('konnnichiwa').value).toBe('こんにちわ');
+    expect(typeWord('minna').value).toBe('みんな');
+    expect(typeWord('onnanoko').value).toBe('おんなのこ');
+    expect(typeWord('nya').value).toBe('にゃ');
+    expect(typeWord('honnya').value).toBe('ほんや');
+    expect(typeWord('hannnya').value).toBe('はんにゃ');
+    expect(typeWord("tan'i").value).toBe('たんい');
+    expect(typeWord('kinnyoubi').value).toBe('きんようび');
+    expect(typeWord('gakkou').value).toBe('がっこう');
+    expect(typeWord('matcha').value).toBe('まっちゃ');
+
+    // Backspace from 'さん' resets state cleanly so typing 'k' yields 'さk' -> 'さか'
+    const back = stepLiveRomajiInput('さん', 'さ', 'softN');
+    expect(back).toEqual({ value: 'さ', state: 'none' });
+
+    // Multi-char paste converts directly with trailing n finalized
+    expect(stepLiveRomajiInput('', 'kaishain', 'none')).toEqual({
+      value: 'かいしゃいん',
+      state: 'none',
+    });
+
+    // Preserves Kanji and Vietnamese untouched
+    expect(stepLiveRomajiInput('', '三百円', 'none')).toEqual({
+      value: '三百円',
+      state: 'none',
+    });
+    expect(stepLiveRomajiInput('', 'nhân viên', 'none')).toEqual({
+      value: 'nhân viên',
+      state: 'none',
+    });
   });
 });
 

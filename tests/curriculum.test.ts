@@ -21,6 +21,7 @@ import {
   UNIT_SET_OUTLINES,
 } from '../src/content/index';
 import { formatAppRoute, parseAppRoute } from '../src/domain/router';
+import { hiraganaToRomaji } from '../src/domain/romaji';
 import { parseSafeRubyMarkup } from '../src/domain/ruby';
 import { validateCurriculumBundle } from '../src/domain/schema';
 
@@ -426,6 +427,35 @@ describe('Six-Level JLPT Curriculum Integrity (Lazy Volumes + Manifest)', () => 
       if (needsAB) {
         expect(joined).toContain('【文章A】');
         expect(joined).toContain('【文章B】');
+      }
+    }
+  });
+
+  it('prevents clozeHint strings across all 6 volumes and placement tests from spoiling full Hiragana or Romaji answers', async () => {
+    const bundle = await loadAllVolumesBundle();
+    const allClozeQuestions = [
+      ...bundle.lessons.flatMap((l) => l.quiz.map((q) => ({ source: l.id, q }))),
+      ...bundle.placementTests.flatMap((pt) => pt.questions.map((q) => ({ source: pt.level, q }))),
+    ].filter(({ q }) => Boolean(q.clozeAnswer && q.clozeHint));
+
+    expect(allClozeQuestions.length).toBeGreaterThanOrEqual(90);
+
+    for (const { source, q } of allClozeQuestions) {
+      const normAns = (q.clozeAnswer ?? '').replace(/\s+/g, '');
+      const hint = q.clozeHint ?? '';
+      if (normAns.length < 2) continue;
+
+      expect(hint, `${source}:${q.id} leaked raw clozeAnswer`).not.toContain(normAns);
+
+      const kanaOnlyInHint = hint.replace(/[^\u3040-\u30ffー]/g, '');
+      expect(kanaOnlyInHint, `${source}:${q.id} leaked concatenated kana`).not.toContain(normAns);
+
+      const romajiAns = hiraganaToRomaji(normAns).replace(/[^a-z]/g, '');
+      if (romajiAns.length >= 2) {
+        const hintAscii = hint.toLowerCase().replace(/[^a-z]/g, '');
+        expect(hintAscii, `${source}:${q.id} leaked romaji "${romajiAns}"`).not.toContain(
+          romajiAns
+        );
       }
     }
   });

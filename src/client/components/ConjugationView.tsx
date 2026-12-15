@@ -20,7 +20,6 @@ import {
 } from '../../domain/conjugation';
 import {
   finalizeLiveKanaInput,
-  hasPendingTrailingN,
   hiraganaToRomaji,
   romajiToHiragana,
 } from '../../domain/romaji';
@@ -33,8 +32,11 @@ import type {
 import {
   applyLiveKanaChange,
   applyLiveKanaCompositionEnd,
+  createLiveKanaImeState,
   formatClock,
+  guardLiveKanaKeyDown,
   useJapaneseVoice,
+  type LiveKanaImeState,
 } from '../utils';
 import { IconVolume } from './Icons';
 
@@ -209,7 +211,7 @@ export function ConjugationView({
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pairInputRef = useRef<HTMLInputElement | null>(null);
-  const imeComposingRef = useRef(false);
+  const imeComposingRef = useRef<LiveKanaImeState>(createLiveKanaImeState());
   const focusTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -498,6 +500,7 @@ export function ConjugationView({
       return;
     }
 
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(answerInput);
     const check = checkConjugationAnswer(finalized, activePrompt.expected);
     if (check.status === 'nudge') {
@@ -554,6 +557,7 @@ export function ConjugationView({
       return;
     }
 
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(pairInput);
     const evalRes = evaluatePairTrapAttempt(finalized, currentPairChallenge, wordMap);
     if (evalRes.status === 'nudge') {
@@ -1015,7 +1019,7 @@ export function ConjugationView({
                         value={pairInput}
                         readOnly={pairResult !== null}
                         onCompositionStart={() => {
-                          imeComposingRef.current = true;
+                          imeComposingRef.current.composing = true;
                         }}
                         onCompositionEnd={(e) =>
                           applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -1023,8 +1027,9 @@ export function ConjugationView({
                             if (pairNudge) setPairNudge(null);
                           })
                         }
+                        onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                         onChange={(e) =>
-                          applyLiveKanaChange(e, imeComposingRef, (val) => {
+                          applyLiveKanaChange(e, pairInput, imeComposingRef, (val) => {
                             setPairInput(val);
                             if (pairNudge) setPairNudge(null);
                           })
@@ -1044,9 +1049,6 @@ export function ConjugationView({
                   {livePairRomajiPreview && !pairResult && (
                     <div className="text-muted text-xs jp-sans">
                       Romaji: <strong>{livePairRomajiPreview}</strong>
-                      {hasPendingTrailingN(pairInput)
-                        ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                        : ''}
                     </div>
                   )}
 
@@ -1322,7 +1324,7 @@ export function ConjugationView({
                     value={answerInput}
                     readOnly={resultState !== null}
                     onCompositionStart={() => {
-                      imeComposingRef.current = true;
+                      imeComposingRef.current.composing = true;
                     }}
                     onCompositionEnd={(e) =>
                       applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -1330,8 +1332,9 @@ export function ConjugationView({
                         if (nudgeText) setNudgeText(null);
                       })
                     }
+                    onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                     onChange={(e) =>
-                      applyLiveKanaChange(e, imeComposingRef, (val) => {
+                      applyLiveKanaChange(e, answerInput, imeComposingRef, (val) => {
                         setAnswerInput(val);
                         if (nudgeText) setNudgeText(null);
                       })
@@ -1359,9 +1362,6 @@ export function ConjugationView({
               {liveRomajiPreview && !resultState && (
                 <div className="text-muted text-xs jp-sans">
                   Romaji: <strong>{liveRomajiPreview}</strong>
-                  {hasPendingTrailingN(answerInput)
-                    ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                    : ''}
                 </div>
               )}
 

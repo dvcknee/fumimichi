@@ -28,7 +28,6 @@ import { isLevelUnlockedForViewer } from '../../domain/progress';
 import {
   evaluateActiveRecallAttempt,
   finalizeLiveKanaInput,
-  hasPendingTrailingN,
   hiraganaToRomaji,
   type RecallAttemptOutcome,
 } from '../../domain/romaji';
@@ -42,7 +41,14 @@ import {
   type UnitVocabSet,
   type UserProgressState,
 } from '../../domain/types';
-import { applyLiveKanaChange, applyLiveKanaCompositionEnd, useJapaneseVoice } from '../utils';
+import {
+  applyLiveKanaChange,
+  applyLiveKanaCompositionEnd,
+  createLiveKanaImeState,
+  guardLiveKanaKeyDown,
+  useJapaneseVoice,
+  type LiveKanaImeState,
+} from '../utils';
 import { HankoSeal, IconLock, IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
@@ -242,7 +248,7 @@ export function ReviewView({
   const [topicDrillInput, setTopicDrillInput] = useState<string>('');
   const [topicDrillOutcome, setTopicDrillOutcome] = useState<RecallAttemptOutcome | null>(null);
   const [topicDrillRevealed, setTopicDrillRevealed] = useState<boolean>(false);
-  const imeComposingRef = useRef(false);
+  const imeComposingRef = useRef<LiveKanaImeState>(createLiveKanaImeState());
 
   useEffect(() => {
     const active = inFocusTheatre && (zone === 'srs' || zone === 'focused') && !selectedTopicId;
@@ -801,6 +807,7 @@ export function ReviewView({
   function handleSrsCheckReading(e: FormEvent) {
     e.preventDefault();
     if (!activeCard) return;
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(recallInput);
     const res = evaluateActiveRecallAttempt(finalized, activeCard.reading);
     if (res.status !== 'nudge') {
@@ -1121,6 +1128,7 @@ export function ReviewView({
     if (!activeFocusedExercise || activeFocusedExercise.kind !== 'kanji') return;
     const expectedReading = activeFocusedExercise.q.primaryCompound.reading;
     if (!expectedReading) return;
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(focusedReadingInput);
     const res = evaluateActiveRecallAttempt(finalized, expectedReading);
     if (res.status !== 'nudge') {
@@ -1235,6 +1243,7 @@ export function ReviewView({
       setTopicDrillRevealed(false);
       return;
     }
+    imeComposingRef.current.nasal = 'none';
     const finalized = finalizeLiveKanaInput(topicDrillInput);
     const res = evaluateActiveRecallAttempt(finalized, activeTopicDrillCard.reading);
     if (res.status !== 'nudge') {
@@ -1437,7 +1446,7 @@ export function ReviewView({
                           spellCheck={false}
                           value={topicDrillInput}
                           onCompositionStart={() => {
-                            imeComposingRef.current = true;
+                            imeComposingRef.current.composing = true;
                           }}
                           onCompositionEnd={(e) =>
                             applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -1447,8 +1456,9 @@ export function ReviewView({
                               }
                             })
                           }
+                          onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                           onChange={(e) =>
-                            applyLiveKanaChange(e, imeComposingRef, (val) => {
+                            applyLiveKanaChange(e, topicDrillInput, imeComposingRef, (val) => {
                               setTopicDrillInput(val);
                               if (topicDrillOutcome?.status === 'nudge') {
                                 setTopicDrillOutcome(null);
@@ -1474,9 +1484,6 @@ export function ReviewView({
                   {hiraganaToRomaji(topicDrillInput) && !topicDrillRevealed && (
                     <div className="text-muted jp-sans text-xs">
                       Romaji: <strong>{hiraganaToRomaji(topicDrillInput)}</strong>
-                      {hasPendingTrailingN(topicDrillInput)
-                        ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                        : ''}
                     </div>
                   )}
                 </form>
@@ -1947,7 +1954,7 @@ export function ReviewView({
                               spellCheck={false}
                               value={recallInput}
                               onCompositionStart={() => {
-                                imeComposingRef.current = true;
+                                imeComposingRef.current.composing = true;
                               }}
                               onCompositionEnd={(e) =>
                                 applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -1955,8 +1962,9 @@ export function ReviewView({
                                   if (outcome?.status === 'nudge') setOutcome(null);
                                 })
                               }
+                              onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                               onChange={(e) =>
-                                applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                applyLiveKanaChange(e, recallInput, imeComposingRef, (val) => {
                                   setRecallInput(val);
                                   if (outcome?.status === 'nudge') setOutcome(null);
                                 })
@@ -1980,9 +1988,6 @@ export function ReviewView({
                       {hiraganaToRomaji(recallInput) && !revealed && (
                         <div className="text-muted jp-sans text-xs">
                           Romaji: <strong>{hiraganaToRomaji(recallInput)}</strong>
-                          {hasPendingTrailingN(recallInput)
-                            ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                            : ''}
                         </div>
                       )}
                     </form>
@@ -2140,7 +2145,7 @@ export function ReviewView({
                                 spellCheck={false}
                                 value={recallInput}
                                 onCompositionStart={() => {
-                                  imeComposingRef.current = true;
+                                  imeComposingRef.current.composing = true;
                                 }}
                                 onCompositionEnd={(e) =>
                                   applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -2148,8 +2153,9 @@ export function ReviewView({
                                     if (outcome?.status === 'nudge') setOutcome(null);
                                   })
                                 }
+                                onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                                 onChange={(e) =>
-                                  applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                  applyLiveKanaChange(e, recallInput, imeComposingRef, (val) => {
                                     setRecallInput(val);
                                     if (outcome?.status === 'nudge') setOutcome(null);
                                   })
@@ -2173,9 +2179,6 @@ export function ReviewView({
                         {hiraganaToRomaji(recallInput) && !revealed && (
                           <div className="text-muted jp-sans text-xs">
                             Romaji: <strong>{hiraganaToRomaji(recallInput)}</strong>
-                            {hasPendingTrailingN(recallInput)
-                              ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                              : ''}
                           </div>
                         )}
                       </form>
@@ -2820,7 +2823,7 @@ export function ReviewView({
                                     spellCheck={false}
                                     value={focusedReadingInput}
                                     onCompositionStart={() => {
-                                      imeComposingRef.current = true;
+                                      imeComposingRef.current.composing = true;
                                     }}
                                     onCompositionEnd={(e) =>
                                       applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -2828,11 +2831,17 @@ export function ReviewView({
                                         setFocusedReadingChecked(null);
                                       })
                                     }
+                                    onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                                     onChange={(e) =>
-                                      applyLiveKanaChange(e, imeComposingRef, (val) => {
-                                        setFocusedReadingInput(val);
-                                        setFocusedReadingChecked(null);
-                                      })
+                                      applyLiveKanaChange(
+                                        e,
+                                        focusedReadingInput,
+                                        imeComposingRef,
+                                        (val) => {
+                                          setFocusedReadingInput(val);
+                                          setFocusedReadingChecked(null);
+                                        }
+                                      )
                                     }
                                   />
                                 </div>
@@ -2854,9 +2863,6 @@ export function ReviewView({
                               (!focusedReadingChecked || focusedReadingChecked.status === 'nudge') && (
                                 <div className="text-muted jp-sans text-xs">
                                   Romaji: <strong>{hiraganaToRomaji(focusedReadingInput)}</strong>
-                                  {hasPendingTrailingN(focusedReadingInput)
-                                    ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                                    : ''}
                                 </div>
                               )}
                             {focusedReadingChecked && focusedReadingChecked.status !== 'nudge' && (
@@ -3735,7 +3741,7 @@ export function ReviewView({
                                 spellCheck={false}
                                 value={topicDrillInput}
                                 onCompositionStart={() => {
-                                  imeComposingRef.current = true;
+                                  imeComposingRef.current.composing = true;
                                 }}
                                 onCompositionEnd={(e) =>
                                   applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -3745,8 +3751,9 @@ export function ReviewView({
                                     }
                                   })
                                 }
+                                onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                                 onChange={(e) =>
-                                  applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                  applyLiveKanaChange(e, topicDrillInput, imeComposingRef, (val) => {
                                     setTopicDrillInput(val);
                                     if (topicDrillOutcome?.status === 'nudge') {
                                       setTopicDrillOutcome(null);
@@ -3772,9 +3779,6 @@ export function ReviewView({
                         {hiraganaToRomaji(topicDrillInput) && !topicDrillRevealed && (
                           <div className="text-muted jp-sans text-xs">
                             Romaji: <strong>{hiraganaToRomaji(topicDrillInput)}</strong>
-                            {hasPendingTrailingN(topicDrillInput)
-                              ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                              : ''}
                           </div>
                         )}
                       </form>

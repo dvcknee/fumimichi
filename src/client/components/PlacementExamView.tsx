@@ -11,7 +11,6 @@ import {
 } from '../../domain/placement_engine';
 import {
   finalizeLiveKanaInput,
-  hasPendingTrailingN,
   hiraganaToRomaji,
 } from '../../domain/romaji';
 import type { LevelId, UserProgressState } from '../../domain/types';
@@ -24,7 +23,13 @@ import {
   speakDialogueTurns,
   stopJapaneseSpeech,
 } from '../storage';
-import { applyLiveKanaChange, applyLiveKanaCompositionEnd } from '../utils';
+import {
+  applyLiveKanaChange,
+  applyLiveKanaCompositionEnd,
+  createLiveKanaImeState,
+  guardLiveKanaKeyDown,
+  type LiveKanaImeState,
+} from '../utils';
 import { HankoSeal, IconVolume } from './Icons';
 
 const COOLDOWN_STORAGE_PREFIX = 'fumimichi_placement_cooldown_v1:';
@@ -402,7 +407,7 @@ export function PlacementExamView({
       : adaptiveQuestions[adaptiveCursor];
 
   const activeResp = activeQuestion ? responses[activeQuestion.id] : undefined;
-  const imeComposingRef = useRef(false);
+  const imeComposingRef = useRef<LiveKanaImeState>(createLiveKanaImeState());
   const activeClozeRomaji = useMemo(() => {
     return hiraganaToRomaji(activeResp?.clozeText ?? '');
   }, [activeResp?.clozeText]);
@@ -710,7 +715,7 @@ export function PlacementExamView({
                     spellCheck={false}
                     value={activeResp?.clozeText ?? ''}
                     onCompositionStart={() => {
-                      imeComposingRef.current = true;
+                      imeComposingRef.current.composing = true;
                     }}
                     onCompositionEnd={(e) =>
                       applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
@@ -723,7 +728,9 @@ export function PlacementExamView({
                         }));
                       })
                     }
+                    onKeyDown={(e) => guardLiveKanaKeyDown(e, imeComposingRef)}
                     onBlur={(e) => {
+                      imeComposingRef.current.nasal = 'none';
                       const finalized = finalizeLiveKanaInput(e.currentTarget.value);
                       if (finalized !== e.currentTarget.value) {
                         setResponses((prev) => ({
@@ -736,7 +743,7 @@ export function PlacementExamView({
                       }
                     }}
                     onChange={(e) =>
-                      applyLiveKanaChange(e, imeComposingRef, (val) => {
+                      applyLiveKanaChange(e, activeResp?.clozeText ?? '', imeComposingRef, (val) => {
                         setResponses((prev) => ({
                           ...prev,
                           [activeQuestion.id]: {
@@ -751,9 +758,6 @@ export function PlacementExamView({
                 {activeClozeRomaji && (
                   <div className="text-xs text-muted jp-sans">
                     Romaji: <strong>{activeClozeRomaji}</strong>
-                    {hasPendingTrailingN(activeResp?.clozeText ?? '')
-                      ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
-                      : ''}
                   </div>
                 )}
               </form>

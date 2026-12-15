@@ -149,6 +149,10 @@ export function buildUnitVocabSetQuiz(vset: UnitVocabSet): QuizQuestion[] {
         ? `Gõ âm đọc Hiragana (hoặc Romaji) của từ 【 ${card.headword} 】 (${card.meaningVi}) trong câu: 「${card.examplePlain}」`
         : `Gõ từ tiếng Nhật (bằng Hiragana hoặc Romaji) mang nghĩa "${card.meaningVi}" để điền vào câu: 「${maskedForKanaWord}」`;
 
+      const hintClue =
+        pureKana.length >= 3
+          ? `Bắt đầu bằng 「${pureKana[0]}…」 · ${pureKana.length} chữ Kana`
+          : `${pureKana.length} chữ Kana`;
       return {
         id: `${vset.id}-q${qIdx + 1}`,
         tier: 1,
@@ -157,8 +161,8 @@ export function buildUnitVocabSetQuiz(vset: UnitVocabSet): QuizQuestion[] {
         correctIndex,
         clozeAnswer: pureKana,
         clozeHint: hasKanjiInHeadword
-          ? `Âm đọc của ${card.headword}`
-          : `Từ tiếng Nhật có nghĩa: ${card.meaningVi}`,
+          ? `Âm đọc của ${card.headword} (${hintClue})`
+          : `Từ có nghĩa "${card.meaningVi}" (${hintClue})`,
         explanation,
       };
     }

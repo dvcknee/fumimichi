@@ -648,6 +648,10 @@ function buildOneCellQuestion(
       ? `Gõ âm đọc Hiragana (hoặc Romaji) của từ 【 ${chosen.card.headword} 】 (${chosen.card.meaningVi}) trong câu: 「${chosen.card.examplePlain}」`
       : `Gõ từ tiếng Nhật (Hiragana hoặc Romaji) mang nghĩa "${chosen.card.meaningVi}" để hoàn chỉnh câu: 「${masked}」`;
 
+    const hintClue =
+      pureKana.length >= 3
+        ? `Bắt đầu bằng 「${pureKana[0]}…」 · ${pureKana.length} chữ Kana`
+        : `${pureKana.length} chữ Kana`;
     return {
       sourceItemId: chosen.sourceId,
       testedLevel: pool.level,
@@ -659,8 +663,8 @@ function buildOneCellQuestion(
       distractorLabels: ['あい', 'うえ', 'おか'],
       clozeAnswer: pureKana,
       clozeHint: hasKanji
-        ? `Gõ cách đọc của ${chosen.card.headword}`
-        : `Từ tiếng Nhật có nghĩa: ${chosen.card.meaningVi}`,
+        ? `Âm đọc của ${chosen.card.headword} (${hintClue})`
+        : `Từ có nghĩa "${chosen.card.meaningVi}" (${hintClue})`,
       targetConceptKey: chosen.card.headword,
     };
   }

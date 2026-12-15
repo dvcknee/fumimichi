@@ -249,6 +249,83 @@ function peekNextRomajiChunk(input: string, idx: number): string {
   return '';
 }
 
+export type LiveNasalState = 'none' | 'softN' | 'doubleN';
+
+/**
+ * Advances the live Romaji-to-Hiragana input state machine one keystroke at a time.
+ * Emits `ん` immediately upon typing `n`, then splits `n + vowel/y` into `な..の` / `ny`
+ * unless confirmed as a standalone `ん` via `nn`, `'`, space, or consonant.
+ */
+export function stepLiveRomajiInput(
+  prevValue: string,
+  nextRaw: string,
+  prevState: LiveNasalState
+): { value: string; state: LiveNasalState } {
+  if (!nextRaw) {
+    return { value: '', state: 'none' };
+  }
+  if (KANJI_CHAR_REGEX.test(nextRaw) || VIETNAMESE_DIACRITIC_REGEX.test(nextRaw)) {
+    return { value: nextRaw, state: 'none' };
+  }
+  if (nextRaw.length < prevValue.length) {
+    return { value: nextRaw, state: 'none' };
+  }
+
+  if (nextRaw.length === prevValue.length + 1 && nextRaw.startsWith(prevValue)) {
+    const ch = nextRaw[nextRaw.length - 1];
+    const lower = ch.toLowerCase();
+
+    if (prevState === 'softN' && prevValue.endsWith('ん')) {
+      if (VOWELS.has(lower)) {
+        return { value: prevValue.slice(0, -1) + ROMAJI_TABLE[`n${lower}`], state: 'none' };
+      }
+      if (lower === 'y') {
+        return { value: prevValue.slice(0, -1) + 'ny', state: 'none' };
+      }
+      if (lower === 'n') {
+        return { value: prevValue, state: 'doubleN' };
+      }
+      if (ch === "'" || ch === '’' || ch === ' ') {
+        return { value: prevValue, state: 'none' };
+      }
+      return { value: prevValue + convertLiveRomajiToHiragana(ch), state: 'none' };
+    }
+
+    if (prevState === 'doubleN' && prevValue.endsWith('ん')) {
+      if (VOWELS.has(lower)) {
+        return { value: prevValue + ROMAJI_TABLE[`n${lower}`], state: 'none' };
+      }
+      if (lower === 'y') {
+        return { value: prevValue + 'y', state: 'none' };
+      }
+      if (lower === 'n') {
+        return { value: prevValue + 'n', state: 'none' };
+      }
+      if (ch === "'" || ch === '’' || ch === ' ') {
+        return { value: prevValue, state: 'none' };
+      }
+      return { value: prevValue + convertLiveRomajiToHiragana(ch), state: 'none' };
+    }
+
+    const converted = convertLiveRomajiToHiragana(nextRaw);
+    if (converted.endsWith('n') && !prevValue.endsWith('n')) {
+      return { value: converted.slice(0, -1) + 'ん', state: 'softN' };
+    }
+    return { value: converted, state: 'none' };
+  }
+
+  const core = nextRaw.trim();
+  if (!core) {
+    return { value: nextRaw, state: 'none' };
+  }
+  const leading = nextRaw.match(/^\s*/)?.[0] ?? '';
+  const trailing = nextRaw.match(/\s*$/)?.[0] ?? '';
+  return {
+    value: `${leading}${romajiToHiragana(core, { finalizeTrailingN: true })}${trailing}`,
+    state: 'none',
+  };
+}
+
 /**
  * Converts Romaji into Hiragana live while typing inside an input field.
  * Preserves trailing single `n`, surrounding spaces, Kanji, and Vietnamese text untouched.

@@ -2,6 +2,14 @@ import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { CURRICULUM_OUTLINES } from '../content/manifest';
 import {
+  changePasswordFormSchema,
+  deleteAccountFormSchema,
+  getFirstZodErrorMessage,
+  loginFormSchema,
+  normalizeSecretInput,
+  registerFormSchema,
+} from '../domain/auth_schema';
+import {
   buildAdminOverviewMetrics,
   computeProgressCompactSummary,
   parseSafeCompactSummary,
@@ -326,10 +334,6 @@ function assertSafeJsonNestingDepth(rawText: string, maxDepth: number): void {
   }
 }
 
-function normalizeSecretInput(raw: string): string {
-  return raw.normalize('NFKC');
-}
-
 export async function isAuthorizedSessionRequest(
   db: SqlDatabase,
   request: Request,
@@ -626,7 +630,8 @@ async function verifyTurnstileIfConfigured(
     }
 
     const hostname = typeof result.hostname === 'string' ? result.hostname.toLowerCase() : '';
-    if (!result.success || result.action !== expectedAction || !expectedHostnames.has(hostname)) {
+    const actionMatches = result.action === 'auth' || result.action === expectedAction;
+    if (!result.success || !actionMatches || !expectedHostnames.has(hostname)) {
       return {
         ok: false,
         error: 'Mã xác thực chống bot (Turnstile) không hợp lệ hoặc đã dùng. Vui lòng thử lại.',
@@ -673,53 +678,6 @@ async function verifyAdminSessionStepUp(
   }
 
   return { allowed: true };
-}
-
-const SAFE_EMAIL_REGEX = /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,24}$/;
-const WEAK_PASSWORD_DENYLIST = new Set([
-  '12345678',
-  '123456789',
-  '1234567890',
-  'qwerty123',
-  'abc12345',
-  'abcd1234',
-  'admin123',
-  'fumimichi123',
-  'password1',
-  '00000000',
-  '11111111',
-]);
-
-function validateNewPasswordStrength(password: string, email?: string): string | null {
-  if (password.length < 8 || password.length > 128) {
-    return 'Mật khẩu cần từ 8 đến 128 ký tự.';
-  }
-  if (/^(.)\1+$/u.test(password)) {
-    return 'Mật khẩu không được lặp cùng một ký tự.';
-  }
-  if (!/\p{L}/u.test(password) || !/[0-9\p{P}\p{S}]/u.test(password)) {
-    return 'Mật khẩu cần kết hợp cả chữ cái và chữ số hoặc ký tự đặc biệt.';
-  }
-  const lower = password.toLowerCase();
-  if (WEAK_PASSWORD_DENYLIST.has(lower)) {
-    return 'Mật khẩu quá phổ biến và dễ đoán. Vui lòng chọn mật khẩu an toàn hơn.';
-  }
-  if (email) {
-    const localPart = email.split('@')[0]?.trim().toLowerCase() ?? '';
-    if (localPart.length >= 4 && lower === localPart) {
-      return 'Mật khẩu không được trùng với tên tài khoản email.';
-    }
-  }
-  return null;
-}
-
-function isValidEmail(email: string): boolean {
-  return (
-    email.length >= 5 &&
-    email.length <= 160 &&
-    !email.includes('..') &&
-    SAFE_EMAIL_REGEX.test(email)
-  );
 }
 
 function escapeSqlLikeLiteral(raw: string): string {
@@ -1060,19 +1018,21 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         'cf-turnstile-response'?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
 
-      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password =
-        typeof body.password === 'string' ? normalizeSecretInput(body.password) : '';
-      const rawName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
-      const displayName = (rawName || email.split('@')[0] || 'Học viên').replace(/[<>]/g, '').slice(0, 60);
-
-      if (!isValidEmail(email)) {
-        return c.json({ error: 'Địa chỉ email không hợp lệ.' }, 400);
+      const parsedReg = registerFormSchema.safeParse({
+        email: body.email,
+        password: body.password,
+        displayName: body.displayName,
+      });
+      if (!parsedReg.success) {
+        return c.json(
+          { error: getFirstZodErrorMessage(parsedReg.error, 'Thông tin đăng ký chưa hợp lệ.') },
+          400
+        );
       }
-      const regPwdError = validateNewPasswordStrength(password, email);
-      if (regPwdError) {
-        return c.json({ error: regPwdError }, 400);
-      }
+      const { email, password } = parsedReg.data;
+      const displayName = (parsedReg.data.displayName || email.split('@')[0] || 'Học viên')
+        .replace(/[<>]/g, '')
+        .slice(0, 60);
 
       const tsCheck = await verifyTurnstileIfConfigured(
         c.env,
@@ -1181,13 +1141,22 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         return c.json({ error: tsCheck.error ?? 'Xác thực chống bot chưa thành công.' }, 403);
       }
 
-      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password =
-        typeof body.password === 'string' ? normalizeSecretInput(body.password) : '';
-
-      if (!email || !password || password.length > 128 || email.length > 160) {
-        return c.json({ error: 'Vui lòng nhập đầy đủ email và mật khẩu hợp lệ.' }, 400);
+      const parsedLogin = loginFormSchema.safeParse({
+        email: body.email,
+        password: body.password,
+      });
+      if (!parsedLogin.success) {
+        return c.json(
+          {
+            error: getFirstZodErrorMessage(
+              parsedLogin.error,
+              'Vui lòng nhập đầy đủ email và mật khẩu hợp lệ.'
+            ),
+          },
+          400
+        );
       }
+      const { email, password } = parsedLogin.data;
 
       const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
       const isConfiguredAdmin = adminAllowlist.has(email);
@@ -1338,23 +1307,18 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         newPassword?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
 
-      const currentPassword =
-        typeof body.currentPassword === 'string'
-          ? normalizeSecretInput(body.currentPassword)
-          : '';
-      const newPassword =
-        typeof body.newPassword === 'string' ? normalizeSecretInput(body.newPassword) : '';
-
-      if (!currentPassword || currentPassword.length > 128) {
-        return c.json({ error: 'Vui lòng nhập mật khẩu hiện tại.' }, 400);
+      const parsedChg = changePasswordFormSchema.safeParse({
+        currentPassword: body.currentPassword,
+        newPassword: body.newPassword,
+        email: user.email,
+      });
+      if (!parsedChg.success) {
+        return c.json(
+          { error: getFirstZodErrorMessage(parsedChg.error, 'Thông tin đổi mật khẩu chưa hợp lệ.') },
+          400
+        );
       }
-      const chgPwdError = validateNewPasswordStrength(newPassword, user.email);
-      if (chgPwdError) {
-        return c.json({ error: chgPwdError }, 400);
-      }
-      if (newPassword === currentPassword) {
-        return c.json({ error: 'Mật khẩu mới cần khác với mật khẩu đang dùng.' }, 400);
-      }
+      const { currentPassword, newPassword } = parsedChg.data;
 
       const row = await c.env.DB.queryFirst<UserRow>(
         'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',
@@ -1431,19 +1395,22 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         confirmPhrase?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
 
-      const currentPassword =
-        typeof body.currentPassword === 'string'
-          ? normalizeSecretInput(body.currentPassword)
-          : '';
-      const confirmPhrase =
-        typeof body.confirmPhrase === 'string' ? body.confirmPhrase.trim().toUpperCase() : '';
-
-      if (confirmPhrase !== 'XOA TAI KHOAN') {
-        return c.json({ error: 'Vui lòng nhập chính xác cụm XOA TAI KHOAN để xác nhận.' }, 400);
+      const parsedDel = deleteAccountFormSchema.safeParse({
+        currentPassword: body.currentPassword,
+        confirmPhrase: body.confirmPhrase,
+      });
+      if (!parsedDel.success) {
+        return c.json(
+          {
+            error: getFirstZodErrorMessage(
+              parsedDel.error,
+              'Vui lòng nhập đúng mật khẩu hiện tại và cụm XOA TAI KHOAN.'
+            ),
+          },
+          400
+        );
       }
-      if (!currentPassword || currentPassword.length > 128) {
-        return c.json({ error: 'Vui lòng nhập mật khẩu hiện tại để xác nhận xóa.' }, 400);
-      }
+      const { currentPassword } = parsedDel.data;
 
       const row = await c.env.DB.queryFirst<UserRow>(
         'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',

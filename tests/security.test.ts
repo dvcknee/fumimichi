@@ -275,6 +275,21 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
             hostname: 'fumimichi.fumimichi.workers.dev',
           };
         }
+        if (token.startsWith('valid-auth-')) {
+          redeemedTokens.add(token);
+          return {
+            success: true,
+            action: 'auth',
+            hostname: 'fumimichi.fumimichi.workers.dev',
+          };
+        }
+        if (token === 'unknown-action-token') {
+          return {
+            success: true,
+            action: 'other',
+            hostname: 'fumimichi.fumimichi.workers.dev',
+          };
+        }
         if (token.startsWith('valid-login-')) {
           redeemedTokens.add(token);
           return {
@@ -337,6 +352,52 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
       env
     );
     expect(wrongActionReg.status).toBe(403);
+
+    // 3b. Unknown action ('other') rejected -> 403, while unified 'auth' action passes register & login without tab-switch reload
+    const unknownActionReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'bot@example.com',
+          password: 'BotPassword123',
+          'cf-turnstile-response': 'unknown-action-token',
+        }),
+      },
+      env
+    );
+    expect(unknownActionReg.status).toBe(403);
+
+    const unifiedReg = await app.request(
+      'http://localhost/api/auth/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.51' },
+        body: JSON.stringify({
+          email: 'unified-learner@example.com',
+          password: 'UnifiedPassword99!',
+          'cf-turnstile-response': 'valid-auth-reg-1',
+        }),
+      },
+      env
+    );
+    expect(unifiedReg.status).toBe(201);
+
+    const unifiedLogin = await app.request(
+      'http://localhost/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.51' },
+        body: JSON.stringify({
+          email: 'unified-learner@example.com',
+          password: 'UnifiedPassword99!',
+          'cf-turnstile-response': 'valid-auth-login-1',
+        }),
+      },
+      env
+    );
+    expect(unifiedLogin.status).toBe(200);
 
     // 4. Valid Turnstile signup token creates Owner Admin account; replaying same token is rejected -> 403
     const ownerReg = await app.request(
@@ -441,7 +502,7 @@ describe('Security Hardening Suite (XSS, DoS, CSRF, Rate Limit, Session Cap)', (
     const globalBucket = await db.queryFirst<{ hit_count: number }>(
       "SELECT hit_count FROM rate_limits WHERE bucket_key = 'reg_global_hourly'"
     );
-    expect(globalBucket?.hit_count ?? 0).toBe(1);
+    expect(globalBucket?.hit_count ?? 0).toBe(2);
 
     // 7. HTTPS requests issue __Host- cookie prefix with 7-day Max-Age (604800s) for Admin
     const httpsAdminLogin = await app.request(

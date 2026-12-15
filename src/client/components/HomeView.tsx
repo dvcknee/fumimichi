@@ -175,6 +175,22 @@ export function HomeView({
       return 'idle';
     }
   });
+  const [quickstartDismissed, setQuickstartDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('fumimichi_quickstart_dismissed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  function handleDismissQuickstart() {
+    setQuickstartDismissed(true);
+    try {
+      window.localStorage.setItem('fumimichi_quickstart_dismissed_v1', '1');
+    } catch {
+      // Ignore storage restriction
+    }
+  }
 
   async function handleCacheOfflineBookcase() {
     if (offlineState === 'loading') return;
@@ -259,6 +275,73 @@ export function HomeView({
         </div>
       </header>
 
+      {/* Beginner 3-Step Quick-Start Strip */}
+      {stampedLessonsCount < 3 && !quickstartDismissed && (
+        <section className="paper-sheet home-quickstart-card stack-sm" aria-label="Lộ trình nhanh cho người mới">
+          <div className="row-between">
+            <div className="stack-xs">
+              <span className="kicker">BẮT ĐẦU NHANH (3 BƯỚC)</span>
+              <h2 className="title-item">Lộ trình nhanh cho người mới</h2>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={handleDismissQuickstart}>
+              Ẩn hướng dẫn
+            </button>
+          </div>
+
+          <div className="home-quickstart-steps">
+            <div className="home-quickstart-step">
+              <span className="kicker">BƯỚC 1 · CHỌN XUẤT PHÁT</span>
+              <strong>Học bài đầu hoặc Kiểm tra trình độ</strong>
+              <p className="text-xs text-muted">
+                Chưa biết gì hãy vào ngay bài đầu trên Đảo Kana. Nếu đã học trước đó, làm bài 16 câu để mở cấp độ tương ứng.
+              </p>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onOpenLesson(resumeLesson, 'learn')}
+                >
+                  Học bài đầu →
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={onOpenAdaptivePlacement}
+                >
+                  Định vị 16 câu
+                </button>
+              </div>
+            </div>
+
+            <div className="home-quickstart-step">
+              <span className="kicker">BƯỚC 2 · GHI NHỚ HẰNG NGÀY</span>
+              <strong>Lưu từ &amp; Lật thẻ vuốt 3 phút</strong>
+              <p className="text-xs text-muted">
+                Lưu từ khó vào Sổ ôn, sau đó lật và vuốt trái/phải nhanh trên điện thoại hoặc máy tính.
+              </p>
+              <div>
+                <button type="button" className="btn btn-soft btn-sm" onClick={onOpenReview}>
+                  Mở phòng Ôn thẻ →
+                </button>
+              </div>
+            </div>
+
+            <div className="home-quickstart-step">
+              <span className="kicker">BƯỚC 3 · THỰC CHIẾN</span>
+              <strong>Luyện chia thể &amp; Thi thử JLPT</strong>
+              <p className="text-xs text-muted">
+                Tăng tốc phản xạ chia động từ 17 thể hoặc kiểm tra năng lực với 50 đề chuẩn N5 đến N1.
+              </p>
+              <div>
+                <button type="button" className="btn btn-soft btn-sm" onClick={onOpenMockExam}>
+                  Xem phòng Thi thử →
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Asymmetric Bento Cockpit (7 Cols Current Adventure Island + 5 Cols SRS & Michi Daily Quests) */}
       <section className="bento-cockpit-grid" aria-label="Hành trình đang học và nhiệm vụ hằng ngày">
         {/* Left 7 Cols: Panoramic Active Adventure Island + 4 Color-Coded Stepping Tiles */}
@@ -296,7 +379,7 @@ export function HomeView({
 
             <div className="island-stepping-body stack-sm">
               <div className="row-between">
-                <span className="kicker">CÁC Ô BƯỚC CHÂN TRÊN ĐẢO HIỆN TẠI</span>
+                <span className="kicker">BÀI HỌC TIẾP THEO TRÊN LỘ TRÌNH</span>
                 <button
                   type="button"
                   className="link-action text-xs"
@@ -361,7 +444,7 @@ export function HomeView({
           <article className="double-bezel">
             <div className="double-bezel-core srs-launchpad-card">
               <div className="stack-xs">
-                <span className="eyebrow-pill">PHẢN XẠ SRS & RÈN CHUYÊN BIỆT</span>
+                <span className="eyebrow-pill">ÔN TẬP THẺ GHI NHỚ (SRS)</span>
                 <div className="srs-launchpad-count">
                   {dueCards.length > 0
                     ? `${dueCards.length} thẻ đến hạn`
@@ -369,8 +452,8 @@ export function HomeView({
                 </div>
                 <p className="text-xs text-muted">
                   {dueCards.length > 0
-                    ? 'Chia gọn 10 thẻ mỗi hiệp (~3 phút), vào thẳng phòng ôn toàn màn hình.'
-                    : 'Đã sạch thẻ đến hạn hôm nay! Có thể vào rèn Chữ Hán 3 tầng theo Chặng.'}
+                    ? 'Lật & vuốt thẻ nhanh (10 thẻ/hiệp, ~3 phút) hoặc gõ chuyên sâu.'
+                    : 'Đã ôn hết thẻ đến hạn hôm nay! Bạn có thể luyện thêm theo Chặng.'}
                 </p>
               </div>
 
@@ -450,8 +533,8 @@ export function HomeView({
           <span className="double-bezel-core tool-tile-core">
             <span className="skill-glyph-badge tone-emerald">活</span>
             <span className="tool-tile-copy">
-              <strong className="tool-tile-title">Võ đường 17 thể</strong>
-              <span className="text-xs text-muted">1.400 câu · Đấu Kata bấm giờ</span>
+              <strong className="tool-tile-title">Luyện chia 17 thể động từ</strong>
+              <span className="text-xs text-muted">1.400 câu · Luyện phản xạ bấm giờ</span>
             </span>
           </span>
         </button>
@@ -470,7 +553,7 @@ export function HomeView({
           <span className="double-bezel-core tool-tile-core">
             <span className="skill-glyph-badge tone-amber">特</span>
             <span className="tool-tile-copy">
-              <strong className="tool-tile-title">Rèn theo Chặng & Chủ đề</strong>
+              <strong className="tool-tile-title">Luyện tập theo Chặng & Chủ đề</strong>
               <span className="text-xs text-muted">Chữ Hán 3 tầng · 12 Chuyên đề</span>
             </span>
           </span>
@@ -478,11 +561,11 @@ export function HomeView({
       </section>
 
       {/* Living Bonsai Sanctuary & 7-Day Plum Blossom Branch */}
-      <section className="double-bezel" aria-label="Vườn Bonsai tích lũy và Nhánh mai 7 ngày">
+      <section className="double-bezel" aria-label="Cây Bonsai tiến độ học và Nhánh mai 7 ngày">
         <div className="double-bezel-core progress-band">
           <div className="stack-sm">
             <div className="row-between">
-              <span className="kicker">VƯỜN BONSAI TÍCH LŨY (墨絵盆栽)</span>
+              <span className="kicker">CÂY BONSAI TIẾN ĐỘ HỌC</span>
               <span className="mono-folio text-xs font-semibold">
                 {tree.currentXp}
                 {tree.nextStageXp ? ` / ${tree.nextStageXp}` : ''} XP

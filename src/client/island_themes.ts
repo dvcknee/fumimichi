@@ -121,19 +121,19 @@ export function computeDailyQuests(
     },
     {
       id: 'srs_or_lesson',
-      title: 'Ôn 1 hiệp thẻ SRS hoặc đóng ấn bài mới',
+      title: 'Ôn 1 hiệp thẻ hoặc hoàn thành bài mới',
       subtitle: quest2Done
         ? 'Đã hoàn thành rèn trí nhớ trong ngày.'
         : dueCardsCount > 0
           ? `Bạn có ${dueCardsCount} thẻ đang chờ ôn phản xạ (~3 phút).`
-          : 'Mở bài tiếp theo trên đảo hoặc rèn chuyên biệt theo Chặng.',
+          : 'Mở bài tiếp theo trên đảo hoặc luyện thêm theo Chặng.',
       xpBonusLabel: '+25 XP',
       completed: quest2Done,
       actionLabel: dueCardsCount > 0 ? 'Vào ôn' : 'Học bài',
     },
     {
       id: 'dojo_or_exam',
-      title: 'Thử sức Võ đường chia thể hoặc Đề JLPT',
+      title: 'Luyện chia 17 thể động từ hoặc Thi thử JLPT',
       subtitle: quest3Done
         ? 'Đã rèn phản xạ thực chiến hôm nay.'
         : 'Đấu 1 hiệp chia 17 thể động từ hoặc giải đề chuẩn JEES.',

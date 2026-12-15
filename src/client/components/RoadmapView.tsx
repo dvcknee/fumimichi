@@ -304,7 +304,7 @@ export function RoadmapView({
 
         <div className="station-pillar-actions">
           {!unlocked ? (
-            <span className="mono-folio text-xs text-muted">Đóng ấn mục trước</span>
+            <span className="mono-folio text-xs text-muted">Hoàn thành bài trước</span>
           ) : isCurrentNext ? (
             <>
               <button
@@ -312,7 +312,7 @@ export function RoadmapView({
                 className="pill-ghost-btn text-xs"
                 onClick={() => onOpenLesson(lesson, 'quiz', 1)}
               >
-                Khảo thí ấn
+                Kiểm tra bài
               </button>
               <button
                 type="button"
@@ -332,7 +332,7 @@ export function RoadmapView({
                 className="pill-ghost-btn text-xs"
                 onClick={() => onOpenLesson(lesson, 'quiz', 1)}
               >
-                {stars >= 1 ? 'Thi lại' : 'Khảo thí'}
+                {stars >= 1 ? 'Thi lại' : 'Kiểm tra'}
               </button>
               <button
                 type="button"
@@ -400,7 +400,7 @@ export function RoadmapView({
         </div>
 
         <div className="station-deck-footer">
-          <span className="text-xs text-muted">Thi đóng ấn 10 câu (≥80%)</span>
+          <span className="text-xs text-muted">Kiểm tra 10 câu (≥80%)</span>
 
           {!unlocked ? (
             <span className="mono-folio text-xs text-muted">Chờ mục trước</span>
@@ -464,7 +464,7 @@ export function RoadmapView({
             <div className="roadmap-hero-overlay">
               <div className="stack-xs">
                 <span className={`island-badge-floating ${islandMeta.toneClass}`}>
-                  {islandMeta.islandBadge} · ĐÃ ĐÓNG ẤN {stampedInVolume}/{lessons.length} HỌC PHẦN ({volumePercent}%)
+                  {islandMeta.islandBadge} · ĐÃ HOÀN THÀNH {stampedInVolume}/{lessons.length} HỌC PHẦN ({volumePercent}%)
                 </span>
                 <h1 className="island-cockpit-title">
                   {islandMeta.islandTitle} · {levelMeta.title}
@@ -509,10 +509,10 @@ export function RoadmapView({
                   >
                     <span>
                       {(prereqPlacementRecord?.score ?? 0) >= 80
-                        ? `Đã đỗ cổng ${gatePrereqLevel.toUpperCase()} (${prereqPlacementRecord!.score}%) · Sát hạch lại`
+                        ? `Đã đỗ cổng ${gatePrereqLevel.toUpperCase()} (${prereqPlacementRecord!.score}%) · Thi lại`
                         : levelUnlocked
-                          ? `Đề sát hạch cổng Đảo (24 câu ${gatePrereqLevel.toUpperCase()})`
-                          : `Thi mở cổng Đảo (24 câu ${gatePrereqLevel.toUpperCase()} · 18 phút)`}
+                          ? `Thi mở khóa Đảo (24 câu ${gatePrereqLevel.toUpperCase()})`
+                          : `Thi mở khóa Đảo (24 câu ${gatePrereqLevel.toUpperCase()} · 18 phút)`}
                     </span>
                     {!levelUnlocked && (
                       <span className="cta-arrow-orb" aria-hidden="true">
@@ -683,7 +683,7 @@ export function RoadmapView({
                     <span className="mono-folio text-xs text-muted">
                       {totalUnitWords > 0 ? `${totalUnitWords} từ · ` : ''}
                       <strong>
-                        {unitStamped}/{unitLessons.length} đã đóng ấn ({unitPercent}%)
+                        {unitStamped}/{unitLessons.length} đã hoàn thành ({unitPercent}%)
                       </strong>
                     </span>
                     <span className="unit-toggle-label">{isUnitOpen ? '▴' : '▾'}</span>
@@ -706,7 +706,7 @@ export function RoadmapView({
 
                     {!firstInUnitUnlocked && uIdx === 0 && selectedLevel === 'n5' && !levelUnlocked && (
                       <div className="ruled-callout text-xs">
-                        <strong>Cổng Đảo N5 đang khóa:</strong> Cần hoàn thành và đóng ấn đủ{' '}
+                        <strong>Cổng Đảo N5 đang khóa:</strong> Cần hoàn thành đủ{' '}
                         <strong>100% học phần của Đảo 0 · Kana</strong> hoặc làm bài{' '}
                         <strong>Định vị trình độ (16 câu)</strong> ở trên để mở Chặng 1 của Đảo này.
                       </div>
@@ -714,8 +714,8 @@ export function RoadmapView({
 
                     {!firstInUnitUnlocked && uIdx > 0 && (
                       <div className="ruled-callout text-xs">
-                        <strong>Chặng {unit.unitNumber} đang khóa:</strong> Cần hoàn thành và đóng
-                        ấn đủ <strong>100% học phần của Chặng {unit.unitNumber - 1}</strong> (bao gồm
+                        <strong>Chặng {unit.unitNumber} đang khóa:</strong> Cần hoàn thành{' '}
+                        <strong>100% học phần của Chặng {unit.unitNumber - 1}</strong> (bao gồm
                         cả Nhóm Bài Trụ Cột và toàn bộ các Bộ Từ Vựng Chủ Đề) để mở khóa Chặng này.
                       </div>
                     )}
@@ -730,7 +730,7 @@ export function RoadmapView({
                             : `(Hoàn tất ${unitLessons.length}/${unitLessons.length} mục để khép lại Đảo ${selectedLevel.toUpperCase()})`}
                         </strong>
                         <span className="mono-folio unit-progress-readout">
-                          {unitStamped}/{unitLessons.length} đã đóng ấn ({unitPercent}%)
+                          {unitStamped}/{unitLessons.length} đã hoàn thành ({unitPercent}%)
                         </span>
                       </div>
 
@@ -793,7 +793,7 @@ export function RoadmapView({
                             </h3>
                           </div>
                           <span className="mono-folio text-xs text-muted">
-                            {stampedSets}/{vocabSets.length} bộ đã đóng ấn
+                            {stampedSets}/{vocabSets.length} bộ đã hoàn thành
                           </span>
                         </div>
 

@@ -679,7 +679,7 @@ export function NotebookView({
                             className="notebook-save-pill is-saved"
                             onClick={() => onDeleteCard(item.id)}
                           >
-                            Đã kẹp (Bỏ)
+                            Đã lưu (Bỏ)
                           </button>
                         ) : (
                           <button
@@ -687,7 +687,7 @@ export function NotebookView({
                             className="notebook-save-pill"
                             onClick={() => onBookmarkCard(item.id)}
                           >
-                            + Kẹp Sổ ôn
+                            + Lưu Sổ ôn
                           </button>
                         )}
                       </div>
@@ -774,7 +774,7 @@ export function NotebookView({
                             className="btn btn-soft btn-sm"
                             onClick={() => onDeleteCard(grammarCardId)}
                           >
-                            Đã kẹp Sổ ôn (Bỏ kẹp)
+                            Đã lưu Sổ ôn (Bỏ)
                           </button>
                         ) : (
                           <button
@@ -792,7 +792,7 @@ export function NotebookView({
                               })
                             }
                           >
-                            + Kẹp Sổ ôn
+                            + Lưu Sổ ôn
                           </button>
                         )}
                         <button
@@ -1074,7 +1074,7 @@ export function NotebookView({
                 <div>
                   <span className="kicker">学習統計・カード保管庫 · HỒ SƠ KHO THẺ SRS & TIẾN ĐỘ 6 QUYỂN</span>
                   <h2 className="title-item mt-xs">
-                    Tổng hợp độ chín trí nhớ, tiến độ đóng ấn 6 quyển và xuất dữ liệu Anki / Excel
+                    Tổng hợp mức ghi nhớ, tiến độ hoàn thành 6 quyển và xuất dữ liệu Anki / Excel
                   </h2>
                 </div>
                 <button
@@ -1094,7 +1094,7 @@ export function NotebookView({
                     {analytics.srs.mature} nhớ sâu / {analytics.srs.totalCards} thẻ
                   </span>
                   <span className="text-muted text-xs">
-                    Mới kẹp (Hộp 0): {analytics.srs.newLearning} · Đang quen (Hộp 1-2): {analytics.srs.young} · Hay nhầm: {analytics.srs.leechCount}
+                    Mới lưu (Mức 0): {analytics.srs.newLearning} · Đang quen (Mức 1-2): {analytics.srs.young} · Hay nhầm: {analytics.srs.leechCount}
                   </span>
                 </div>
                 <div className="exam-score-cell">
@@ -1148,7 +1148,7 @@ export function NotebookView({
               <div className="row-between hairline-bottom">
                 <div>
                   <span className="kicker">
-                    総カード一覧 · TRA CỨU & DỌN KHO THẺ ĐANG KẸP ({filteredDeckItems.length}/{totalSrsCount} THẺ)
+                    総カード一覧 · TRA CỨU &amp; DỌN KHO THẺ ĐÃ LƯU ({filteredDeckItems.length}/{totalSrsCount} THẺ)
                   </span>
                   <h2 className="title-item mt-xs">
                     Kiểm tra lịch hẹn ôn, lọc theo bậc hộp nhớ Leitner và xóa thẻ không còn cần
@@ -1177,11 +1177,11 @@ export function NotebookView({
                     value={deckBoxFilter}
                     onChange={(e) => setDeckBoxFilter(e.target.value as DeckBoxFilter)}
                   >
-                    <option value="all">Tất cả thẻ đang kẹp ({totalSrsCount})</option>
+                    <option value="all">Tất cả thẻ đã lưu ({totalSrsCount})</option>
                     <option value="leech">Riêng thẻ Hay nhầm · Quên &gt;= 3 lần ({analytics.srs.leechCount})</option>
-                    <option value="box0">Hộp 0 · Mới kẹp / Chờ học ({analytics.srs.newLearning})</option>
-                    <option value="young">Hộp 1 - 2 · Đang làm quen ({analytics.srs.young})</option>
-                    <option value="mature">Hộp 3 - 5 · Đã nhớ sâu ({analytics.srs.mature})</option>
+                    <option value="box0">Mức 0 · Mới lưu / Chờ học ({analytics.srs.newLearning})</option>
+                    <option value="young">Mức 1 - 2 · Đang làm quen ({analytics.srs.young})</option>
+                    <option value="mature">Mức 3 - 5 · Đã nhớ sâu ({analytics.srs.mature})</option>
                   </select>
                 </div>
               </div>
@@ -1189,7 +1189,7 @@ export function NotebookView({
               {filteredDeckItems.length === 0 ? (
                 <p className="text-muted text-sm">
                   {totalSrsCount === 0
-                    ? 'Kho thẻ SRS hiện chưa có thẻ nào. Bạn có thể bấm "+ Kẹp Sổ ôn" ở bất kỳ bài học / từ điển nào hoặc tự viết thẻ mới ở biểu mẫu phía dưới.'
+                    ? 'Kho thẻ SRS hiện chưa có thẻ nào. Bạn có thể bấm "+ Lưu Sổ ôn" ở bất kỳ bài học / từ điển nào hoặc tự viết thẻ mới ở biểu mẫu phía dưới.'
                     : 'Không có thẻ nào khớp từ khóa hoặc bộ lọc hộp nhớ đang chọn.'}
                 </p>
               ) : (
@@ -1204,7 +1204,7 @@ export function NotebookView({
                         <span>· {item.meaningVi}</span>
                       </div>
                       <div className="row-wrap">
-                        <span className="rubric-tag">Hộp {item.box}</span>
+                        <span className="rubric-tag">Mức {item.box}/5</span>
                         {item.leech && <span className="leech-tag">Quên {item.lapses} lần</span>}
                         <span
                           className={`mono-folio text-xs ${item.isDueNow ? 'text-danger font-semibold' : 'text-muted'}`}
@@ -1224,7 +1224,7 @@ export function NotebookView({
                           className="link-action danger text-xs"
                           onClick={() => onDeleteCard(item.id)}
                         >
-                          Bỏ kẹp
+                          Bỏ lưu
                         </button>
                       </div>
                     </div>

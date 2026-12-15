@@ -553,7 +553,7 @@ export function LessonPlayer({
                 className={`pill-switch-btn ${mode === 'quiz' ? 'active' : ''}`}
                 onClick={() => startQuizDirectly(1)}
               >
-                Khảo thí đóng ấn
+                Kiểm tra hoàn thành bài
               </button>
             </div>
           )}
@@ -726,7 +726,7 @@ export function LessonPlayer({
                     className="btn btn-sm"
                     onClick={() => onBookmarkCardsBatch(cards.map((c) => c.id))}
                   >
-                    + Kẹp cả {cards.length} từ vào SRS
+                    + Lưu cả {cards.length} từ vào Sổ ôn
                   </button>
                 )}
                 <button
@@ -734,7 +734,7 @@ export function LessonPlayer({
                   className="btn btn-primary btn-sm"
                   onClick={() => startQuizDirectly(1)}
                 >
-                  Khảo thí đóng ấn ({questions.length} câu) →
+                  Kiểm tra bài ({questions.length} câu) →
                 </button>
               </div>
             </div>
@@ -811,7 +811,7 @@ export function LessonPlayer({
                             className={`btn btn-sm ${saved ? 'btn-soft' : ''}`}
                             onClick={() => onBookmarkCard(card.id)}
                           >
-                            {saved ? 'Đã kẹp' : '+ SRS'}
+                            {saved ? 'Đã lưu' : '+ Sổ ôn'}
                           </button>
                         </div>
                       </article>
@@ -821,7 +821,7 @@ export function LessonPlayer({
 
                 <div className="row-between ink-top">
                   <span className="text-xs text-muted">
-                    Cần đạt từ 80% ({Math.ceil(questions.length * 0.8)}/{questions.length} câu đúng) để đóng ấn 可 và mở khóa học phần tiếp theo trong Chặng.
+                    Cần đạt từ 80% ({Math.ceil(questions.length * 0.8)}/{questions.length} câu đúng) để hoàn thành bài và mở khóa học phần tiếp theo trong Chặng.
                   </span>
                   <div className="row-wrap">
                     <button
@@ -842,7 +842,7 @@ export function LessonPlayer({
                       className="cta-pill-btn"
                       onClick={() => startQuizDirectly(1)}
                     >
-                      <span>Vào khảo thí đóng ấn ({questions.length} câu)</span>
+                      <span>Vào kiểm tra hoàn thành ({questions.length} câu)</span>
                       <span className="cta-arrow-orb" aria-hidden="true">
                         ↗
                       </span>
@@ -884,7 +884,7 @@ export function LessonPlayer({
                   className={`btn btn-sm ${progress.srsDeck[currentCard.id] ? 'btn-soft' : ''}`}
                   onClick={() => onBookmarkCard(currentCard.id)}
                 >
-                  {progress.srsDeck[currentCard.id] ? 'Đã kẹp vào Sổ ôn' : '+ Kẹp vào Sổ ôn'}
+                  {progress.srsDeck[currentCard.id] ? 'Đã lưu vào Sổ ôn' : '+ Lưu vào Sổ ôn'}
                 </button>
               </div>
             </div>
@@ -1169,8 +1169,8 @@ export function LessonPlayer({
                   }
                 >
                   {progress.srsDeck[`grammar-${lesson.id}`]
-                    ? 'Đã kẹp ngữ pháp vào Sổ ôn'
-                    : '+ Kẹp chuyên đề vào Sổ ôn'}
+                    ? 'Đã lưu ngữ pháp vào Sổ ôn'
+                    : '+ Lưu chuyên đề vào Sổ ôn'}
                 </button>
               </div>
               <h1 className="title-lesson">{lesson.title}</h1>
@@ -1282,7 +1282,7 @@ export function LessonPlayer({
                                 })
                               }
                             >
-                              {patSaved ? 'Đã kẹp SRS' : '+ Kẹp SRS'}
+                              {patSaved ? 'Đã lưu Sổ ôn' : '+ Lưu Sổ ôn'}
                             </button>
                           </div>
                         </div>
@@ -1349,7 +1349,7 @@ export function LessonPlayer({
               </div>
               <div className="row-wrap">
                 <button type="button" className="btn btn-primary" onClick={() => startQuizDirectly(1)}>
-                  Vào khảo thí đóng ấn (可 · 良 · 極) →
+                  Vào kiểm tra hoàn thành bài →
                 </button>
               </div>
             </footer>
@@ -1420,8 +1420,8 @@ export function LessonPlayer({
                       }
                     >
                       {progress.srsDeck[`${lesson.id}-${activeGloss.term}`]
-                        ? 'Đã kẹp trong Sổ ôn'
-                        : '+ Kẹp vào Sổ ôn'}
+                        ? 'Đã lưu trong Sổ ôn'
+                        : '+ Lưu vào Sổ ôn'}
                     </button>
                   </div>
                 </div>
@@ -1486,7 +1486,7 @@ export function LessonPlayer({
                             })
                           }
                         >
-                          {saved ? 'Đã kẹp Sổ ôn' : '+ Kẹp Sổ ôn'}
+                          {saved ? 'Đã lưu Sổ ôn' : '+ Lưu Sổ ôn'}
                         </button>
                       </div>
                     </div>
@@ -1609,8 +1609,8 @@ export function LessonPlayer({
                     }
                   >
                     {progress.srsDeck[`${lesson.id}-${activeGloss.term}`]
-                      ? 'Đã kẹp Sổ ôn'
-                      : '+ Kẹp vào Sổ ôn'}
+                      ? 'Đã lưu Sổ ôn'
+                      : '+ Lưu vào Sổ ôn'}
                   </button>
                 </div>
               </aside>
@@ -1724,7 +1724,7 @@ export function LessonPlayer({
                             })
                           }
                         >
-                          {saved ? 'Đã kẹp Sổ ôn' : '+ Kẹp Sổ ôn'}
+                          {saved ? 'Đã lưu Sổ ôn' : '+ Lưu Sổ ôn'}
                         </button>
                       </div>
                     </div>
@@ -1761,7 +1761,7 @@ export function LessonPlayer({
                 <span className="rubric-tag">
                   {placementTest
                     ? `KHẢO THÍ NHẢY CÓC ${placementTest.level.toUpperCase()}`
-                    : 'KHẢO THÍ ĐÓNG ẤN CHƯƠNG (可 · 良 · 極)'}
+                    : 'KIỂM TRA HOÀN THÀNH BÀI (可 · 良 · 極)'}
                 </span>
                 {isClozeQuestion && (
                   <span className="sino-tag">ĐIỀN KHUYẾT GÕ CHỦ ĐỘNG</span>
@@ -1912,15 +1912,15 @@ export function LessonPlayer({
               return (
                 <div className="row-between">
                   <div className="stack-sm">
-                    <span className="kicker">PHIẾU ĐÓNG ẤN HOÀN THÀNH</span>
+                    <span className="kicker">KẾT QUẢ KIỂM TRA BÀI HỌC</span>
                     <h2 className="title-section">
-                      Đúng {correctCount} / {questions.length} câu ({evalRes.scorePercent}%) ·{' '}
+                      Đúng {correctCount} / {questions.length} câu ({scorePercent}%) ·{' '}
                       {SEAL_GRADE_SUMMARY[evalRes.earnedStars]}
                     </h2>
                     <p className="text-muted prose-narrow">
                       {evalRes.passed
-                        ? 'Bài học đã tự động ghi nhận bậc ấn cao nhất đạt được vào mục lục quyển và điểm danh ngày học hôm nay.'
-                        : 'Chưa đủ số câu đúng tối thiểu để đóng ấn mở khóa. Xem bảng chữa chi tiết bên dưới rồi khảo thí lại.'}
+                        ? 'Bài học đã tự động ghi nhận kết quả hoàn thành vào lộ trình và điểm danh ngày học hôm nay.'
+                        : 'Chưa đủ số câu đúng tối thiểu để mở khóa bài tiếp theo. Xem bảng chữa chi tiết bên dưới rồi làm lại.'}
                     </p>
                   </div>
                   <HankoSeal stars={evalRes.earnedStars} animate={evalRes.passed} />
@@ -1963,8 +1963,8 @@ export function LessonPlayer({
                             }}
                           >
                             {allSaved
-                              ? 'Đã kẹp câu sai vào Sổ ôn'
-                              : `+ Kẹp ${missed.length} câu làm sai vào Sổ ôn SRS`}
+                              ? 'Đã lưu câu sai vào Sổ ôn'
+                              : `+ Lưu ${missed.length} câu làm sai vào Sổ ôn`}
                           </button>
                         );
                       })()}

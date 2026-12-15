@@ -5242,6 +5242,267 @@ kbd {
   }
 }
 
+/* Inline Zod Field Validation */
+.input.is-invalid {
+  border-color: var(--danger);
+}
+
+.input.is-invalid:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--danger);
+}
+
+.field-error {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--danger);
+  margin-top: 0.25rem;
+  line-height: 1.4;
+}
+
+/* Beginner 3-Step Quick-Start Strip */
+.home-quickstart-card {
+  padding: 1.15rem 1.35rem;
+}
+
+.home-quickstart-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.home-quickstart-step {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+/* SRS Mode Switcher & Quizlet-Style Swipe Flashcards */
+.srs-mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  gap: 0.2rem;
+}
+
+.srs-mode-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.32rem 0.78rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 90ms ease;
+}
+
+.srs-mode-btn.active {
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.srs-mode-btn:active {
+  transform: scale(0.97);
+}
+
+.flashcard-swipe-hint {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.flashcard-swipe-card {
+  position: relative;
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    transform 170ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    opacity 160ms ease;
+}
+
+.flashcard-swipe-card.is-flipped {
+  border-color: var(--indigo);
+}
+
+.flashcard-swipe-card.is-swiping-left {
+  transform: translateX(-18px) rotate(-1.5deg);
+  border-color: var(--danger);
+}
+
+.flashcard-swipe-card.is-swiping-right {
+  transform: translateX(18px) rotate(1.5deg);
+  border-color: var(--emerald);
+}
+
+.flashcard-swipe-card.is-swipe-commit-left {
+  transform: translateX(-56px) rotate(-3deg);
+  border-color: var(--danger);
+  opacity: 0.35;
+}
+
+.flashcard-swipe-card.is-swipe-commit-right {
+  transform: translateX(56px) rotate(3deg);
+  border-color: var(--emerald);
+  opacity: 0.35;
+}
+
+.flashcard-swipe-stamp {
+  position: absolute;
+  top: 1rem;
+  padding: 0.28rem 0.78rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.flashcard-swipe-stamp.is-left {
+  left: 1rem;
+  background-color: var(--accent-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.flashcard-swipe-stamp.is-right {
+  right: 1rem;
+  background-color: var(--emerald-soft);
+  color: var(--emerald);
+  border: 1px solid var(--emerald);
+}
+
+.flashcard-swipe-card.is-swiping-left .flashcard-swipe-stamp.is-left,
+.flashcard-swipe-card.is-swipe-commit-left .flashcard-swipe-stamp.is-left {
+  opacity: 1;
+}
+
+.flashcard-swipe-card.is-swiping-right .flashcard-swipe-stamp.is-right,
+.flashcard-swipe-card.is-swipe-commit-right .flashcard-swipe-stamp.is-right {
+  opacity: 1;
+}
+
+.flashcard-face-front {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1rem 0.5rem;
+}
+
+.flashcard-headword-center {
+  text-align: center;
+  word-break: break-word;
+}
+
+.flashcard-flip-cue {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.35rem;
+}
+
+.flashcard-face-back {
+  flex: 1;
+}
+
+.flashcard-swipe-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr);
+  gap: 0.7rem;
+}
+
+.flashcard-action-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 110ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.flashcard-action-btn:hover {
+  background-color: var(--surface-muted);
+}
+
+.flashcard-action-btn:active {
+  transform: scale(0.97);
+}
+
+.flashcard-action-btn.is-again {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.flashcard-action-btn.is-good {
+  border-color: var(--emerald);
+  background-color: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.flashcard-action-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.flashcard-action-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.flashcard-extra-grades {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+@media (max-width: 860px) {
+  .home-quickstart-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .flashcard-swipe-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .flashcard-action-btn.is-flip {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

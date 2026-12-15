@@ -1,4 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  changePasswordFormSchema,
+  deleteAccountFormSchema,
+  extractZodFieldErrors,
+  loginFormSchema,
+  registerFormSchema,
+} from '../../domain/auth_schema';
 import { sanitizeProgressPayload } from '../../domain/schema';
 import type { UserProgressState } from '../../domain/types';
 import {
@@ -127,6 +134,10 @@ export function AuthModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submittedOnce, setSubmittedOnce] = useState(false);
+  const [pwdFieldErrors, setPwdFieldErrors] = useState<Record<string, string>>({});
+  const [delFieldErrors, setDelFieldErrors] = useState<Record<string, string>>({});
 
   const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -158,10 +169,9 @@ export function AuthModal({
           }
           widgetIdRef.current = null;
         }
-        const actionName = tab === 'register' ? 'signup' : 'login';
         widgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
           sitekey: turnstileSitekey,
-          action: actionName,
+          action: 'auth',
           theme: theme === 'dark' ? 'dark' : 'light',
           callback: (token: string) => {
             if (!cancelled) setTurnstileToken(token);
@@ -196,17 +206,54 @@ export function AuthModal({
         widgetIdRef.current = null;
       }
     };
-  }, [user, turnstileSitekey, tab, theme]);
+  }, [user, turnstileSitekey, theme]);
+
+  function validateAuthFields(
+    targetTab: 'login' | 'register',
+    values: { email: string; password: string; displayName: string }
+  ): Record<string, string> {
+    const parsed =
+      targetTab === 'register'
+        ? registerFormSchema.safeParse(values)
+        : loginFormSchema.safeParse({ email: values.email, password: values.password });
+    if (parsed.success) return {};
+    return extractZodFieldErrors(parsed.error);
+  }
+
+  function validateSingleAuthField(
+    field: 'displayName' | 'email' | 'password',
+    values: { email: string; password: string; displayName: string }
+  ) {
+    const allErrors = validateAuthFields(tab, values);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (allErrors[field]) {
+        next[field] = allErrors[field];
+      } else {
+        delete next[field];
+      }
+      return next;
+    });
+  }
 
   function switchAuthTab(nextTab: 'login' | 'register') {
     setTab(nextTab);
     setMergeLocalOnAuth(false);
     setError(null);
+    setFieldErrors({});
+    setSubmittedOnce(false);
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setSubmittedOnce(true);
+
+    const validationErrors = validateAuthFields(tab, { email, password, displayName });
+    setFieldErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
 
     if (turnstileSitekey && !turnstileToken) {
       setError('Vui lòng chờ khung kiểm chứng chống bot Turnstile hoàn tất.');
@@ -216,10 +263,12 @@ export function AuthModal({
     setBusy(true);
     try {
       const shouldSendGuest = localSummary.hasData && mergeLocalOnAuth;
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanDisplayName = displayName.trim();
       const result = await apiAuthSubmit(tab, {
-        email,
+        email: cleanEmail,
         password,
-        displayName: tab === 'register' ? displayName : undefined,
+        displayName: tab === 'register' ? cleanDisplayName : undefined,
         guestProgress: shouldSendGuest ? guestProgress : undefined,
         turnstileToken: turnstileSitekey ? turnstileToken : undefined,
       });
@@ -256,9 +305,19 @@ export function AuthModal({
     e.preventDefault();
     setError(null);
     setInfo(null);
+    const parsed = changePasswordFormSchema.safeParse({
+      currentPassword: currentOwnPwd,
+      newPassword: newOwnPwd,
+      email: user?.email,
+    });
+    if (!parsed.success) {
+      setPwdFieldErrors(extractZodFieldErrors(parsed.error));
+      return;
+    }
+    setPwdFieldErrors({});
     setBusy(true);
     try {
-      await apiChangeOwnPassword(currentOwnPwd, newOwnPwd);
+      await apiChangeOwnPassword(parsed.data.currentPassword, parsed.data.newPassword);
       setCurrentOwnPwd('');
       setNewOwnPwd('');
       setShowPwdForm(false);
@@ -274,9 +333,18 @@ export function AuthModal({
     e.preventDefault();
     setError(null);
     setInfo(null);
+    const parsed = deleteAccountFormSchema.safeParse({
+      currentPassword: deleteOwnPwd,
+      confirmPhrase: deleteConfirmPhrase,
+    });
+    if (!parsed.success) {
+      setDelFieldErrors(extractZodFieldErrors(parsed.error));
+      return;
+    }
+    setDelFieldErrors({});
     setBusy(true);
     try {
-      await apiDeleteOwnAccount(deleteOwnPwd, deleteConfirmPhrase);
+      await apiDeleteOwnAccount(parsed.data.currentPassword, parsed.data.confirmPhrase);
       setDeleteOwnPwd('');
       setDeleteConfirmPhrase('');
       onLoggedOut();
@@ -374,39 +442,77 @@ export function AuthModal({
               </div>
 
               {showPwdForm && (
-                <form className="ruled-callout stack-sm" onSubmit={handleChangeOwnPassword}>
+                <form className="ruled-callout stack-sm" noValidate onSubmit={handleChangeOwnPassword}>
                   <div className="kicker">ĐỔI MẬT KHẨU TÀI KHOẢN</div>
                   <div className="field">
                     <label htmlFor="auth-change-current-password">Mật khẩu hiện tại</label>
                     <input
                       id="auth-change-current-password"
-                      className="input"
+                      className={`input ${pwdFieldErrors.currentPassword ? 'is-invalid' : ''}`}
                       type="password"
                       required
                       autoComplete="current-password"
+                      aria-invalid={Boolean(pwdFieldErrors.currentPassword)}
+                      aria-describedby={
+                        pwdFieldErrors.currentPassword ? 'auth-change-current-error' : undefined
+                      }
                       value={currentOwnPwd}
-                      onChange={(e) => setCurrentOwnPwd(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCurrentOwnPwd(val);
+                        if (pwdFieldErrors.currentPassword) {
+                          const check = changePasswordFormSchema.safeParse({
+                            currentPassword: val,
+                            newPassword: newOwnPwd,
+                            email: user?.email,
+                          });
+                          setPwdFieldErrors(check.success ? {} : extractZodFieldErrors(check.error));
+                        }
+                      }}
                     />
+                    {pwdFieldErrors.currentPassword && (
+                      <div id="auth-change-current-error" className="field-error" role="alert">
+                        {pwdFieldErrors.currentPassword}
+                      </div>
+                    )}
                   </div>
                   <div className="field">
-                    <label htmlFor="auth-change-new-password">Mật khẩu mới (từ 8 ký tự)</label>
+                    <label htmlFor="auth-change-new-password">
+                      Mật khẩu mới (từ 8 ký tự, gồm chữ và số/ký tự)
+                    </label>
                     <input
                       id="auth-change-new-password"
-                      className="input"
+                      className={`input ${pwdFieldErrors.newPassword ? 'is-invalid' : ''}`}
                       type="password"
                       required
                       minLength={8}
                       maxLength={128}
                       autoComplete="new-password"
+                      aria-invalid={Boolean(pwdFieldErrors.newPassword)}
+                      aria-describedby={
+                        pwdFieldErrors.newPassword ? 'auth-change-new-error' : undefined
+                      }
                       value={newOwnPwd}
-                      onChange={(e) => setNewOwnPwd(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setNewOwnPwd(val);
+                        if (pwdFieldErrors.newPassword) {
+                          const check = changePasswordFormSchema.safeParse({
+                            currentPassword: currentOwnPwd,
+                            newPassword: val,
+                            email: user?.email,
+                          });
+                          setPwdFieldErrors(check.success ? {} : extractZodFieldErrors(check.error));
+                        }
+                      }}
                     />
+                    {pwdFieldErrors.newPassword && (
+                      <div id="auth-change-new-error" className="field-error" role="alert">
+                        {pwdFieldErrors.newPassword}
+                      </div>
+                    )}
                   </div>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={busy || newOwnPwd.length < 8}
-                  >
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
                     {busy ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
                   </button>
                 </form>
@@ -458,7 +564,7 @@ export function AuthModal({
                 </div>
 
                 {showDeleteForm && (
-                  <form className="ruled-callout stack-sm" onSubmit={handleDeleteOwnAccount}>
+                  <form className="ruled-callout stack-sm" noValidate onSubmit={handleDeleteOwnAccount}>
                     <p className="text-xs text-danger">
                       Thao tác này xóa vĩnh viễn tài khoản, phiên đăng nhập và toàn bộ tiến độ đám mây. Hãy xuất tệp JSON phía trên trước nếu muốn giữ bản lưu.
                     </p>
@@ -466,13 +572,34 @@ export function AuthModal({
                       <label htmlFor="auth-delete-current-password">Mật khẩu hiện tại</label>
                       <input
                         id="auth-delete-current-password"
-                        className="input"
+                        className={`input ${delFieldErrors.currentPassword ? 'is-invalid' : ''}`}
                         type="password"
                         required
                         autoComplete="current-password"
+                        aria-invalid={Boolean(delFieldErrors.currentPassword)}
+                        aria-describedby={
+                          delFieldErrors.currentPassword ? 'auth-delete-pwd-error' : undefined
+                        }
                         value={deleteOwnPwd}
-                        onChange={(e) => setDeleteOwnPwd(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDeleteOwnPwd(val);
+                          if (delFieldErrors.currentPassword) {
+                            const check = deleteAccountFormSchema.safeParse({
+                              currentPassword: val,
+                              confirmPhrase: deleteConfirmPhrase,
+                            });
+                            setDelFieldErrors(
+                              check.success ? {} : extractZodFieldErrors(check.error)
+                            );
+                          }
+                        }}
                       />
+                      {delFieldErrors.currentPassword && (
+                        <div id="auth-delete-pwd-error" className="field-error" role="alert">
+                          {delFieldErrors.currentPassword}
+                        </div>
+                      )}
                     </div>
                     <div className="field">
                       <label htmlFor="auth-delete-confirm-phrase">
@@ -480,22 +607,35 @@ export function AuthModal({
                       </label>
                       <input
                         id="auth-delete-confirm-phrase"
-                        className="input"
+                        className={`input ${delFieldErrors.confirmPhrase ? 'is-invalid' : ''}`}
                         type="text"
                         required
+                        aria-invalid={Boolean(delFieldErrors.confirmPhrase)}
+                        aria-describedby={
+                          delFieldErrors.confirmPhrase ? 'auth-delete-phrase-error' : undefined
+                        }
                         value={deleteConfirmPhrase}
-                        onChange={(e) => setDeleteConfirmPhrase(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDeleteConfirmPhrase(val);
+                          if (delFieldErrors.confirmPhrase) {
+                            const check = deleteAccountFormSchema.safeParse({
+                              currentPassword: deleteOwnPwd,
+                              confirmPhrase: val,
+                            });
+                            setDelFieldErrors(
+                              check.success ? {} : extractZodFieldErrors(check.error)
+                            );
+                          }
+                        }}
                       />
+                      {delFieldErrors.confirmPhrase && (
+                        <div id="auth-delete-phrase-error" className="field-error" role="alert">
+                          {delFieldErrors.confirmPhrase}
+                        </div>
+                      )}
                     </div>
-                    <button
-                      type="submit"
-                      className="btn btn-sm"
-                      disabled={
-                        busy ||
-                        deleteOwnPwd.length < 1 ||
-                        deleteConfirmPhrase.trim().toUpperCase() !== 'XOA TAI KHOAN'
-                      }
-                    >
+                    <button type="submit" className="btn btn-sm" disabled={busy}>
                       {busy ? 'Đang xóa...' : 'Xác nhận xóa vĩnh viễn'}
                     </button>
                   </form>
@@ -520,11 +660,11 @@ export function AuthModal({
               </div>
             </div>
 
-            <form className="auth-gateway-form stack-md" onSubmit={handleSubmit}>
+            <form className="auth-gateway-form stack-md" noValidate onSubmit={handleSubmit}>
               <div className="row-between">
                 <div>
                   <h2 id="auth-modal-title" className="title-section">
-                    {tab === 'login' ? 'Bước vào Home Khóa học' : 'Tạo hồ sơ Học viên mới'}
+                    {tab === 'login' ? 'Đăng nhập tài khoản' : 'Tạo hồ sơ Học viên mới'}
                   </h2>
                   <p className="text-xs text-muted">
                     Đồng bộ tiến độ tự động trên máy tính & điện thoại
@@ -557,12 +697,30 @@ export function AuthModal({
                   <label htmlFor="auth-display-name">Tên hiển thị trên bàn học</label>
                   <input
                     id="auth-display-name"
-                    className="input"
+                    className={`input ${fieldErrors.displayName ? 'is-invalid' : ''}`}
                     type="text"
+                    aria-invalid={Boolean(fieldErrors.displayName)}
+                    aria-describedby={fieldErrors.displayName ? 'auth-display-name-error' : undefined}
                     value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
+                    onBlur={() => validateSingleAuthField('displayName', { email, password, displayName })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDisplayName(val);
+                      if (submittedOnce || fieldErrors.displayName) {
+                        validateSingleAuthField('displayName', {
+                          email,
+                          password,
+                          displayName: val,
+                        });
+                      }
+                    }}
                     autoComplete="name"
                   />
+                  {fieldErrors.displayName && (
+                    <div id="auth-display-name-error" className="field-error" role="alert">
+                      {fieldErrors.displayName}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -570,27 +728,67 @@ export function AuthModal({
                 <label htmlFor="auth-email">Địa chỉ Email học viên</label>
                 <input
                   id="auth-email"
-                  className="input"
+                  className={`input ${fieldErrors.email ? 'is-invalid' : ''}`}
                   type="email"
                   required
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => validateSingleAuthField('email', { email, password, displayName })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEmail(val);
+                    if (submittedOnce || fieldErrors.email) {
+                      validateSingleAuthField('email', {
+                        email: val,
+                        password,
+                        displayName,
+                      });
+                    }
+                  }}
                   autoComplete="email"
                 />
+                {fieldErrors.email && (
+                  <div id="auth-email-error" className="field-error" role="alert">
+                    {fieldErrors.email}
+                  </div>
+                )}
               </div>
 
               <div className="field">
-                <label htmlFor="auth-password">Mật khẩu bảo mật (từ 8 ký tự)</label>
+                <label htmlFor="auth-password">
+                  {tab === 'register'
+                    ? 'Mật khẩu bảo mật (từ 8 ký tự, gồm chữ và số)'
+                    : 'Mật khẩu bảo mật (từ 8 ký tự)'}
+                </label>
                 <input
                   id="auth-password"
-                  className="input"
+                  className={`input ${fieldErrors.password ? 'is-invalid' : ''}`}
                   type="password"
                   required
                   minLength={8}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'auth-password-error' : undefined}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onBlur={() => validateSingleAuthField('password', { email, password, displayName })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPassword(val);
+                    if (submittedOnce || fieldErrors.password) {
+                      validateSingleAuthField('password', {
+                        email,
+                        password: val,
+                        displayName,
+                      });
+                    }
+                  }}
                   autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
                 />
+                {fieldErrors.password && (
+                  <div id="auth-password-error" className="field-error" role="alert">
+                    {fieldErrors.password}
+                  </div>
+                )}
               </div>
 
               {localSummary.hasData && (
@@ -624,7 +822,7 @@ export function AuthModal({
                   {busy
                     ? 'Đang mở cổng khóa học...'
                     : tab === 'login'
-                      ? 'Đăng nhập & Mở Home Khóa học'
+                      ? 'Đăng nhập & Vào học'
                       : 'Tạo hồ sơ & Bắt đầu hành trình'}
                 </span>
                 <span className="cta-arrow-orb" aria-hidden="true">

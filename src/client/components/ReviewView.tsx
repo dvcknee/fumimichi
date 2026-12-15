@@ -33,6 +33,11 @@ import {
 } from '../../domain/romaji';
 import { getDueSrsCards, isSrsLeech, scheduleSrsReview, type SrsReviewGrade } from '../../domain/srs';
 import {
+  classifySwipeMove,
+  classifySwipeRelease,
+  type SwipeGesturePhase,
+} from '../../domain/swipe';
+import {
   LEVEL_ORDER,
   type CustomSrsCard,
   type KanjiBreakdownItem,
@@ -199,6 +204,16 @@ export function ReviewView({
   const [srsCategoryScope, setSrsCategoryScope] = useState<SrsCategoryScope>('all');
   const [seedFeedback, setSeedFeedback] = useState<string | null>(null);
   const [showSrsFilters, setShowSrsFilters] = useState<boolean>(false);
+  const [srsStudyMode, setSrsStudyMode] = useState<'flashcard' | 'deep'>(() => {
+    try {
+      return window.localStorage.getItem('fumimichi_srs_mode_v1') === 'deep' ? 'deep' : 'flashcard';
+    } catch {
+      return 'flashcard';
+    }
+  });
+  const [swipePhase, setSwipePhase] = useState<SwipeGesturePhase>('idle');
+  const pointerStartRef = useRef<{ x: number; y: number; time: number; pointerId: number } | null>(null);
+  const swipeCommitTimerRef = useRef<number | null>(null);
 
   // Micro-session round state for SRS & Cram
   const [srsRoundQueue, setSrsRoundQueue] = useState<UnifiedReviewCard[] | null>(null);
@@ -600,6 +615,30 @@ export function ReviewView({
     setSelectedKanjiIdx(null);
     setActiveStrokeViewer(null);
     setSrsFuriganaOverride(null);
+    setSwipePhase('idle');
+    pointerStartRef.current = null;
+    if (swipeCommitTimerRef.current !== null) {
+      window.clearTimeout(swipeCommitTimerRef.current);
+      swipeCommitTimerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (swipeCommitTimerRef.current !== null) {
+        window.clearTimeout(swipeCommitTimerRef.current);
+        swipeCommitTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  function switchSrsStudyMode(nextMode: 'flashcard' | 'deep') {
+    setSrsStudyMode(nextMode);
+    try {
+      window.localStorage.setItem('fumimichi_srs_mode_v1', nextMode);
+    } catch {
+      // Ignore storage restriction
+    }
   }
 
   useEffect(() => {
@@ -740,7 +779,7 @@ export function ReviewView({
     setSrsRoundQueue(null);
     setSrsRoundCursor(0);
     setSeedFeedback(
-      `Đã nạp ${targetIds.length} thẻ ${kind === 'kanji' ? 'Chữ Hán' : 'Từ vựng'} từ các chương đã đóng ấn (mỗi hiệp tự chia gọn ${sessionSize} thẻ).`
+      `Đã nạp ${targetIds.length} thẻ ${kind === 'kanji' ? 'Chữ Hán' : 'Từ vựng'} từ các bài đã hoàn thành (mỗi hiệp chia gọn ${sessionSize} thẻ).`
     );
   }
 
@@ -872,6 +911,52 @@ export function ReviewView({
 
     setSrsRoundCursor((c) => c + 1);
   }
+
+  const triggerSwipeCommit = useCallback(
+    (direction: 'left' | 'right') => {
+      if (!activeCard || swipeCommitTimerRef.current !== null) return;
+      setSwipePhase(direction === 'right' ? 'commit-right' : 'commit-left');
+      const grade: SrsReviewGrade = direction === 'right' ? 'good' : 'again';
+      swipeCommitTimerRef.current = window.setTimeout(() => {
+        swipeCommitTimerRef.current = null;
+        setSwipePhase('idle');
+        handleSrsAdvanceCard(grade);
+      }, 160);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeCard, outcome, selectedMcIdx, selectedKanjiIdx, isCramRound, progress.srsDeck, srsRoundQueue, effectiveSrsQueue]
+  );
+
+  useEffect(() => {
+    if (
+      !inFocusTheatre ||
+      zone !== 'srs' ||
+      srsStudyMode !== 'flashcard' ||
+      !activeCard ||
+      isSrsRoundFinished
+    ) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') {
+        return;
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        setRevealed((r) => !r);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        triggerSwipeCommit('left');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        triggerSwipeCommit('right');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inFocusTheatre, zone, srsStudyMode, activeCard, isSrsRoundFinished, triggerSwipeCommit]);
 
   function handleReplaySrsMissed() {
     if (srsRoundMissed.length === 0) return;
@@ -1335,7 +1420,7 @@ export function ReviewView({
                   onBookmarkCardsBatch(activeRoadmapUnitSet.cards.map((c) => c.id))
                 }
               >
-                + Kẹp {activeRoadmapUnitSet.cards.length} từ vào Sổ ôn SRS
+                + Lưu {activeRoadmapUnitSet.cards.length} từ vào Sổ ôn
               </button>
             </div>
           </div>
@@ -1398,7 +1483,7 @@ export function ReviewView({
                           className="link-action danger text-xs"
                           onClick={() => onDeleteCard(card.id)}
                         >
-                          Đã kẹp (Bỏ)
+                          Đã lưu (Bỏ)
                         </button>
                       ) : (
                         <button
@@ -1406,7 +1491,7 @@ export function ReviewView({
                           className="link-action text-xs"
                           onClick={() => onBookmarkCardsBatch([card.id])}
                         >
-                          + Kẹp Sổ ôn
+                          + Lưu Sổ ôn
                         </button>
                       )}
                     </div>
@@ -1436,7 +1521,7 @@ export function ReviewView({
                         className="btn btn-soft btn-sm"
                         onClick={() => onBookmarkCardsBatch([activeTopicDrillCard.id])}
                       >
-                        + Kẹp từ này vào SRS
+                        + Lưu từ này vào Sổ ôn
                       </button>
                     )}
                   </div>
@@ -1588,7 +1673,7 @@ export function ReviewView({
             >
               <div>
                 <div className="review-rail-title">Ôn thẻ SRS</div>
-                <p className="review-rail-sub">Lịch nhắc lại SM-2</p>
+                <p className="review-rail-sub">Lật & vuốt thẻ thông minh</p>
               </div>
               {filteredDueQueue.length > 0 && (
                 <span className="review-rail-count">{filteredDueQueue.length}</span>
@@ -1602,8 +1687,8 @@ export function ReviewView({
               onClick={() => selectZone('focused')}
             >
               <div>
-                <div className="review-rail-title">Rèn theo Chặng</div>
-                <p className="review-rail-sub">Hán · Ngữ pháp · Câu ★</p>
+                <div className="review-rail-title">Luyện theo Chặng</div>
+                <p className="review-rail-sub">Từ vựng · Chữ Hán · Ngữ pháp</p>
               </div>
             </button>
             <button
@@ -1614,8 +1699,8 @@ export function ReviewView({
               onClick={() => selectZone('dojo')}
             >
               <div>
-                <div className="review-rail-title">Võ đường phản xạ</div>
-                <p className="review-rail-sub">17 thể động &amp; tính từ</p>
+                <div className="review-rail-title">Chia 17 thể</div>
+                <p className="review-rail-sub">Động từ &amp; tính từ tiếng Nhật</p>
               </div>
             </button>
             <button
@@ -1626,7 +1711,7 @@ export function ReviewView({
               onClick={() => selectZone('topics')}
             >
               <div>
-                <div className="review-rail-title">12 Chuyên đề</div>
+                <div className="review-rail-title">12 Chủ đề từ vựng</div>
                 <p className="review-rail-sub">
                   {thematicPacks.length * 20 || 240} từ theo chủ điểm
                 </p>
@@ -1646,15 +1731,33 @@ export function ReviewView({
                 >
                   <div className="review-pane-top">
                     <h2 className="title-item">Ôn thẻ SRS đến hạn</h2>
-                    <button
-                      type="button"
-                      className="review-filter-toggle"
-                      aria-expanded={showSrsFilters}
-                      aria-controls="srs-filter-drawer"
-                      onClick={() => setShowSrsFilters((prev) => !prev)}
-                    >
-                      {srsScopeLabel} · {sessionSize} thẻ/hiệp · Chỉnh lọc {showSrsFilters ? '▴' : '▾'}
-                    </button>
+                    <div className="row-wrap">
+                      <div className="srs-mode-switcher" role="group" aria-label="Chế độ ôn thẻ SRS">
+                        <button
+                          type="button"
+                          className={`srs-mode-btn ${srsStudyMode === 'flashcard' ? 'active' : ''}`}
+                          onClick={() => switchSrsStudyMode('flashcard')}
+                        >
+                          Lật &amp; Vuốt thẻ
+                        </button>
+                        <button
+                          type="button"
+                          className={`srs-mode-btn ${srsStudyMode === 'deep' ? 'active' : ''}`}
+                          onClick={() => switchSrsStudyMode('deep')}
+                        >
+                          Gõ &amp; Trắc nghiệm
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="review-filter-toggle"
+                        aria-expanded={showSrsFilters}
+                        aria-controls="srs-filter-drawer"
+                        onClick={() => setShowSrsFilters((prev) => !prev)}
+                      >
+                        {srsScopeLabel} · {sessionSize} thẻ/hiệp · Chỉnh lọc {showSrsFilters ? '▴' : '▾'}
+                      </button>
+                    </div>
                   </div>
 
                   {showSrsFilters && (
@@ -1791,7 +1894,7 @@ export function ReviewView({
                       <div className="review-seed-copy">
                         <span className="review-seed-dot" aria-hidden="true" />
                         <span>
-                          Chưa nạp từ chương mới đóng ấn:{' '}
+                          Từ mới từ các bài bạn đã học:{' '}
                           {seedableFromStamped.kanjiIds.length > 0 && (
                             <strong>{seedableFromStamped.kanjiIds.length} Chữ Hán</strong>
                           )}
@@ -1914,6 +2017,22 @@ export function ReviewView({
                 </div>
 
                 <div className="row-wrap">
+                  <div className="srs-mode-switcher" role="group" aria-label="Đổi kiểu ôn thẻ">
+                    <button
+                      type="button"
+                      className={`srs-mode-btn ${srsStudyMode === 'flashcard' ? 'active' : ''}`}
+                      onClick={() => switchSrsStudyMode('flashcard')}
+                    >
+                      Lật &amp; Vuốt
+                    </button>
+                    <button
+                      type="button"
+                      className={`srs-mode-btn ${srsStudyMode === 'deep' ? 'active' : ''}`}
+                      onClick={() => switchSrsStudyMode('deep')}
+                    >
+                      Gõ chuyên sâu
+                    </button>
+                  </div>
                   {comboStreak >= 2 && (
                     <span className="combo-fire-pill">Combo x{comboStreak}</span>
                   )}
@@ -1923,6 +2042,258 @@ export function ReviewView({
                 </div>
               </div>
 
+              {srsStudyMode === 'flashcard' ? (
+                <div className="stack-md">
+                  <div className="flashcard-swipe-hint">
+                    Chạm thẻ (hoặc Space) để lật · Vuốt trái (←) để ôn lại · Vuốt phải (→) nếu đã nhớ
+                  </div>
+
+                  <section
+                    className={[
+                      'paper-sheet',
+                      'theatre-card-sheet',
+                      'flashcard-swipe-card',
+                      revealed ? 'is-flipped' : '',
+                      swipePhase === 'left' ? 'is-swiping-left' : '',
+                      swipePhase === 'right' ? 'is-swiping-right' : '',
+                      swipePhase === 'commit-left' ? 'is-swipe-commit-left' : '',
+                      swipePhase === 'commit-right' ? 'is-swipe-commit-right' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    aria-label="Thẻ ghi nhớ có thể chạm để lật hoặc vuốt trái phải"
+                    onPointerDown={(e) => {
+                      const target = e.target as HTMLElement | null;
+                      if (target?.closest('button, input, select, textarea, a')) return;
+                      pointerStartRef.current = {
+                        x: e.clientX,
+                        y: e.clientY,
+                        time: Date.now(),
+                        pointerId: e.pointerId,
+                      };
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore capture restriction on synthetic events
+                      }
+                    }}
+                    onPointerMove={(e) => {
+                      const start = pointerStartRef.current;
+                      if (!start || start.pointerId !== e.pointerId) return;
+                      const dx = e.clientX - start.x;
+                      const dy = e.clientY - start.y;
+                      setSwipePhase(classifySwipeMove(dx, dy));
+                    }}
+                    onPointerUp={(e) => {
+                      const start = pointerStartRef.current;
+                      if (!start || start.pointerId !== e.pointerId) return;
+                      pointerStartRef.current = null;
+                      try {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore release restriction
+                      }
+                      const dx = e.clientX - start.x;
+                      const dy = e.clientY - start.y;
+                      const durationMs = Date.now() - start.time;
+                      const verdict = classifySwipeRelease(dx, dy, durationMs);
+                      if (verdict === 'tap') {
+                        setSwipePhase('idle');
+                        setRevealed((r) => !r);
+                      } else if (verdict === 'commit-right') {
+                        triggerSwipeCommit('right');
+                      } else if (verdict === 'commit-left') {
+                        triggerSwipeCommit('left');
+                      } else {
+                        setSwipePhase('idle');
+                      }
+                    }}
+                    onPointerCancel={() => {
+                      pointerStartRef.current = null;
+                      setSwipePhase('idle');
+                    }}
+                  >
+                    <span className="flashcard-swipe-stamp is-left" aria-hidden="true">
+                      ← Ôn lại
+                    </span>
+                    <span className="flashcard-swipe-stamp is-right" aria-hidden="true">
+                      Đã nhớ ✓
+                    </span>
+
+                    <div className="row-between">
+                      <div className="row-wrap">
+                        <span className="rubric-tag">
+                          {activeCard.level === 'custom' ? 'CÁ NHÂN' : activeCard.level.toUpperCase()}
+                        </span>
+                        <span className="rubric-tag">{CATEGORY_LABELS[activeCard.category]}</span>
+                        <span className="kicker">MỨC NHỚ {activeCard.box}/5</span>
+                        {activeCard.leech && (
+                          <span className="leech-tag">Hay nhầm · Quên {activeCard.lapses} lần</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playAudio(activeCard.headword);
+                        }}
+                      >
+                        <IconVolume size={14} /> Phát âm
+                      </button>
+                    </div>
+
+                    {!revealed ? (
+                      <div className="flashcard-face-front stack-md">
+                        <div className="text-xs text-muted">Nguồn: {activeCard.sourceTitle}</div>
+                        <div
+                          className={
+                            activeCard.headword.length > 10 || !isPureKanaReading
+                              ? 'title-section jp-sans flashcard-headword-center'
+                              : 'tango-headword flashcard-headword-center'
+                          }
+                        >
+                          {activeCard.headword}
+                        </div>
+                        <div className="flashcard-flip-cue">
+                          Chạm vào thẻ để lật xem nghĩa &amp; cách đọc
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flashcard-face-back stack-md" aria-live="polite">
+                        <div className="stack-xs">
+                          <div className="row-wrap">
+                            <strong className="jp-serif dict-headword">{activeCard.headword}</strong>
+                            {activeCard.sinoViet && (
+                              <span className="sino-tag">[{activeCard.sinoViet}]</span>
+                            )}
+                            <span className="title-item">· {activeCard.meaningVi}</span>
+                          </div>
+                          {isPureKanaReading ? (
+                            <PitchDiagram
+                              reading={activeCard.reading}
+                              downstep={activeCard.pitchAccent}
+                              variant="tier"
+                            />
+                          ) : (
+                            <div className="jp-sans font-semibold text-success">
+                              Đáp án / Quy tắc chuẩn: {activeCard.reading}
+                            </div>
+                          )}
+                        </div>
+
+                        {activeSrsKanjiQuestion && (
+                          <div className="ruled-callout stack-xs">
+                            <div className="row-between">
+                              <span className="text-sm">
+                                <strong>Chữ Hán {activeSrsKanjiQuestion.target.kanji}:</strong> [
+                                {activeSrsKanjiQuestion.target.sinoViet}] ·{' '}
+                                {activeSrsKanjiQuestion.target.strokes} nét ·{' '}
+                                {activeSrsKanjiQuestion.target.components}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveStrokeViewer((prev) =>
+                                    prev?.kanji === activeSrsKanjiQuestion.target.kanji
+                                      ? null
+                                      : {
+                                          kanji: activeSrsKanjiQuestion.target.kanji,
+                                          sinoViet: activeSrsKanjiQuestion.target.sinoViet,
+                                          strokes: activeSrsKanjiQuestion.target.strokes,
+                                          components: activeSrsKanjiQuestion.target.components,
+                                        }
+                                  );
+                                }}
+                              >
+                                {activeStrokeViewer?.kanji === activeSrsKanjiQuestion.target.kanji
+                                  ? 'Ẩn nét viết'
+                                  : '筆順 · Nét viết'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {activeStrokeViewer && (
+                          <KanjiStrokeViewer
+                            item={activeStrokeViewer}
+                            onClose={() => setActiveStrokeViewer(null)}
+                          />
+                        )}
+
+                        {activeCard.examplePlain && (
+                          <div className="ruled-callout stack-xs">
+                            <div className="jp-serif jp-ruby">
+                              {activeCard.exampleRubyHtml ? (
+                                <RubyText markup={activeCard.exampleRubyHtml} />
+                              ) : (
+                                activeCard.examplePlain
+                              )}
+                            </div>
+                            {activeCard.exampleVi && (
+                              <div className="text-xs text-muted">{activeCard.exampleVi}</div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+
+                  <div className="flashcard-swipe-actions">
+                    <button
+                      type="button"
+                      className="flashcard-action-btn is-again"
+                      onClick={() => triggerSwipeCommit('left')}
+                    >
+                      <span className="flashcard-action-title">← Chưa nhớ</span>
+                      <span className="flashcard-action-sub">Ôn lại sau 10 phút</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="flashcard-action-btn is-flip"
+                      onClick={() => setRevealed((r) => !r)}
+                    >
+                      <span className="flashcard-action-title">
+                        {revealed ? 'Xem mặt trước' : 'Lật đáp án'}
+                      </span>
+                      <span className="flashcard-action-sub">Phím Space</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="flashcard-action-btn is-good"
+                      onClick={() => triggerSwipeCommit('right')}
+                    >
+                      <span className="flashcard-action-title">Đã nhớ →</span>
+                      <span className="flashcard-action-sub">
+                        +{nextPassPreview?.intervalDays ?? 3} ngày
+                      </span>
+                    </button>
+                  </div>
+
+                  {revealed && (
+                    <div className="flashcard-extra-grades">
+                      <button
+                        type="button"
+                        className="btn btn-soft btn-sm"
+                        onClick={() => handleSrsAdvanceCard('hard')}
+                      >
+                        Nhớ mang máng (+{hardPassPreview?.intervalDays ?? 1} ngày)
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-soft btn-sm"
+                        onClick={() => handleSrsAdvanceCard('easy')}
+                      >
+                        Rất dễ (+{easyPassPreview?.intervalDays ?? 12} ngày)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
               <section className="paper-sheet theatre-card-sheet stack-lg">
 
                 <div className="row-between">
@@ -1931,7 +2302,7 @@ export function ReviewView({
                       {activeCard.level === 'custom' ? 'CÁ NHÂN' : activeCard.level.toUpperCase()}
                     </span>
                     <span className="rubric-tag">{CATEGORY_LABELS[activeCard.category]}</span>
-                    <span className="kicker">HỘP {activeCard.box}</span>
+                    <span className="kicker">MỨC NHỚ {activeCard.box}/5</span>
                     {activeCard.leech && (
                       <span className="leech-tag">Hay nhầm · Quên {activeCard.lapses} lần</span>
                     )}
@@ -2124,7 +2495,7 @@ export function ReviewView({
                         <div className="ruled-callout stack-xs">
                           <div className="row-between">
                             <span className="kicker">
-                              TỪ VỰNG CHIỀU 2 (HỘP {activeCard.box}) · ĐIỀN TỪ VÀO NGỮ CẢNH CÂU
+                              TỪ VỰNG CHIỀU 2 (MỨC {activeCard.box}/5) · ĐIỀN TỪ VÀO NGỮ CẢNH CÂU
                             </span>
                             <button
                               type="button"
@@ -2359,36 +2730,34 @@ export function ReviewView({
                         className="btn"
                         onClick={() => handleSrsAdvanceCard('again')}
                       >
-                        Chưa thuộc (Về Hộp 0 · 10 phút)
+                        Chưa nhớ (Ôn lại sau 10 phút)
                       </button>
                       <button
                         type="button"
                         className="btn btn-soft"
                         onClick={() => handleSrsAdvanceCard('hard')}
                       >
-                        Nhớ mang máng (Hộp {hardPassPreview?.box ?? 1} · +
-                        {hardPassPreview?.intervalDays ?? 1} ngày)
+                        Nhớ mang máng (+{hardPassPreview?.intervalDays ?? 1} ngày)
                       </button>
                       <button
                         type="button"
                         className="btn btn-primary"
                         onClick={() => handleSrsAdvanceCard('good')}
                       >
-                        Nhớ chắc (Lên Hộp {nextPassPreview?.box ?? 2} · +
-                        {nextPassPreview?.intervalDays ?? 3} ngày)
+                        Nhớ chắc (+{nextPassPreview?.intervalDays ?? 3} ngày)
                       </button>
                       <button
                         type="button"
                         className="btn btn-soft"
                         onClick={() => handleSrsAdvanceCard('easy')}
                       >
-                        Rất dễ (Lên Hộp {easyPassPreview?.box ?? 2} · +
-                        {easyPassPreview?.intervalDays ?? 12} ngày)
+                        Rất dễ (+{easyPassPreview?.intervalDays ?? 12} ngày)
                       </button>
                     </div>
                   </div>
                 )}
               </section>
+              )}
             </div>
           ) : effectiveSrsQueue.length === 0 ? (
             /* WHEN 0 DUE CARDS REMAIN: BITE-SIZED CRAM PACKS */
@@ -3175,7 +3544,7 @@ export function ReviewView({
                                   ])
                                 }
                               >
-                                {isPinned ? 'Đã kẹp trong SRS' : '+ Kẹp mẫu này vào SRS'}
+                                {isPinned ? 'Đã lưu trong Sổ ôn' : '+ Lưu mẫu này vào Sổ ôn'}
                               </button>
                               <button
                                 type="button"
@@ -3297,7 +3666,7 @@ export function ReviewView({
                                   ])
                                 }
                               >
-                                {isPinned ? 'Đã kẹp trong SRS' : '+ Kẹp mẫu này vào SRS'}
+                                {isPinned ? 'Đã lưu trong Sổ ôn' : '+ Lưu mẫu này vào Sổ ôn'}
                               </button>
                               <button
                                 type="button"
@@ -3418,7 +3787,7 @@ export function ReviewView({
                                 disabled={isPinned}
                                 onClick={() => onBookmarkCardsBatch([vTarget.id])}
                               >
-                                {isPinned ? 'Đã kẹp trong SRS' : '+ Kẹp từ này vào SRS'}
+                                {isPinned ? 'Đã lưu trong Sổ ôn' : '+ Lưu từ này vào Sổ ôn'}
                               </button>
                               <button
                                 type="button"
@@ -3472,11 +3841,11 @@ export function ReviewView({
                   <span className="sino-tag">活用道場 · 17 THỂ & 24 CẶP TỰ/THA</span>
                 </div>
                 <button type="button" className="btn btn-primary" onClick={onOpenConjugation}>
-                  Bước vào Võ đường chia thể →
+                  Vào luyện chia 17 thể →
                 </button>
               </div>
               <h2 className="title-item">
-                Võ đường Chia 17 thể Động từ / Tính từ, Sát hạch Tam Đẳng & Phân biệt Tự / Tha động từ
+                Luyện Chia 17 thể Động từ / Tính từ, Cấp độ 3 bậc &amp; Phân biệt Tự / Tha động từ
               </h2>
 
               <div className="toc-list">
@@ -3588,7 +3957,7 @@ export function ReviewView({
                             <span className="rubric-tag">{pack.levelBadge}</span>
                             <span className="sino-tag">{pack.titleJp}</span>
                             <span className="mono-folio text-xs text-muted">
-                              {pack.cards.length} từ · Đã kẹp SRS: {savedInPack}/{pack.cards.length}
+                              {pack.cards.length} từ · Đã lưu Sổ ôn: {savedInPack}/{pack.cards.length}
                             </span>
                             {!levelReady && (
                               <span className="inline-icon-note text-xs text-muted">
@@ -3686,7 +4055,7 @@ export function ReviewView({
                         onBookmarkCardsBatch(activeThematicPack.cards.map((c) => c.id))
                       }
                     >
-                      + Kẹp {activeThematicPack.cards.length} từ vào Sổ ôn SRS
+                      + Lưu {activeThematicPack.cards.length} từ vào Sổ ôn
                     </button>
                   </div>
                 </div>
@@ -3752,7 +4121,7 @@ export function ReviewView({
                                 className="link-action danger text-xs"
                                 onClick={() => onDeleteCard(card.id)}
                               >
-                                Đã kẹp (Bỏ)
+                                Đã lưu (Bỏ)
                               </button>
                             ) : (
                               <button
@@ -3760,7 +4129,7 @@ export function ReviewView({
                                 className="link-action text-xs"
                                 onClick={() => onBookmarkCardsBatch([card.id])}
                               >
-                                + Kẹp Sổ ôn
+                                + Lưu Sổ ôn
                               </button>
                             )}
                           </div>
@@ -3790,7 +4159,7 @@ export function ReviewView({
                               className="btn btn-soft btn-sm"
                               onClick={() => onBookmarkCardsBatch([activeTopicDrillCard.id])}
                             >
-                              + Kẹp từ này vào SRS
+                              + Lưu từ này vào Sổ ôn
                             </button>
                           )}
                         </div>

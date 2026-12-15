@@ -26,7 +26,7 @@ import type {
   UserProgressState,
 } from '../../domain/types';
 import { getTodayYmd } from '../storage';
-import { useJapaneseVoice } from '../utils';
+import { scrollPageToTop, useJapaneseVoice } from '../utils';
 import { IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
@@ -89,6 +89,19 @@ export function NotebookView({
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const { voiceMissing, playAudio } = useJapaneseVoice();
+
+  function handlePageChange(nextPage: number) {
+    setPage(nextPage);
+    scrollPageToTop();
+  }
+
+  function handleTabChange(nextTab: NotebookTab) {
+    if (nextTab === 'grammar' || nextTab === 'kanji') {
+      setLevelFilter((prev) => (prev === 'KANA' ? 'ALL' : prev));
+    }
+    setTab(nextTab);
+    scrollPageToTop();
+  }
   const [generalNote, setGeneralNote] = useState(progress.notes['general']?.text ?? '');
 
   const [allVocab, setAllVocab] = useState<DictionaryEntry[]>([]);
@@ -484,7 +497,7 @@ export function NotebookView({
               role="tab"
               aria-selected={tab === 'vocab'}
               className={`notebook-rail-btn ${tab === 'vocab' ? 'active' : ''}`}
-              onClick={() => setTab('vocab')}
+              onClick={() => handleTabChange('vocab')}
             >
               Từ vựng
             </button>
@@ -493,10 +506,7 @@ export function NotebookView({
               role="tab"
               aria-selected={tab === 'grammar'}
               className={`notebook-rail-btn ${tab === 'grammar' ? 'active' : ''}`}
-              onClick={() => {
-                if (levelFilter === 'KANA') setLevelFilter('ALL');
-                setTab('grammar');
-              }}
+              onClick={() => handleTabChange('grammar')}
             >
               Ngữ pháp N5-N1
             </button>
@@ -505,10 +515,7 @@ export function NotebookView({
               role="tab"
               aria-selected={tab === 'kanji'}
               className={`notebook-rail-btn ${tab === 'kanji' ? 'active' : ''}`}
-              onClick={() => {
-                if (levelFilter === 'KANA') setLevelFilter('ALL');
-                setTab('kanji');
-              }}
+              onClick={() => handleTabChange('kanji')}
             >
               Chữ Hán nét bút
             </button>
@@ -521,7 +528,7 @@ export function NotebookView({
               role="tab"
               aria-selected={tab === 'srs_deck'}
               className={`notebook-rail-btn ${tab === 'srs_deck' ? 'active' : ''}`}
-              onClick={() => setTab('srs_deck')}
+              onClick={() => handleTabChange('srs_deck')}
             >
               Kho thẻ SRS &amp; Anki
             </button>
@@ -530,7 +537,7 @@ export function NotebookView({
               role="tab"
               aria-selected={tab === 'notes'}
               className={`notebook-rail-btn ${tab === 'notes' ? 'active' : ''}`}
-              onClick={() => setTab('notes')}
+              onClick={() => handleTabChange('notes')}
             >
               Ghi chú bài học
             </button>
@@ -696,7 +703,7 @@ export function NotebookView({
                   type="button"
                   className="btn btn-sm"
                   disabled={safeVocabPage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => handlePageChange(Math.max(1, safeVocabPage - 1))}
                 >
                   ← Trang trước
                 </button>
@@ -707,7 +714,7 @@ export function NotebookView({
                   type="button"
                   className="btn btn-sm"
                   disabled={safeVocabPage >= vocabTotalPages}
-                  onClick={() => setPage((p) => Math.min(vocabTotalPages, p + 1))}
+                  onClick={() => handlePageChange(Math.min(vocabTotalPages, safeVocabPage + 1))}
                 >
                   Trang sau →
                 </button>
@@ -1039,7 +1046,7 @@ export function NotebookView({
                   type="button"
                   className="btn btn-sm"
                   disabled={safeKanjiPage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => handlePageChange(Math.max(1, safeKanjiPage - 1))}
                 >
                   ← Trang trước
                 </button>
@@ -1050,7 +1057,7 @@ export function NotebookView({
                   type="button"
                   className="btn btn-sm"
                   disabled={safeKanjiPage >= kanjiTotalPages}
-                  onClick={() => setPage((p) => Math.min(kanjiTotalPages, p + 1))}
+                  onClick={() => handlePageChange(Math.min(kanjiTotalPages, safeKanjiPage + 1))}
                 >
                   Trang sau →
                 </button>

@@ -17,6 +17,7 @@ import {
   type AdminCloudHealthReport,
   type AuthUser,
 } from '../storage';
+import { scrollPageToTop } from '../utils';
 
 interface AdminViewProps {
   user: AuthUser | null;
@@ -945,7 +946,10 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                       type="button"
                       className="btn btn-sm"
                       disabled={loading || report.pagination.page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      onClick={() => {
+                        setPage((p) => Math.max(1, p - 1));
+                        scrollPageToTop();
+                      }}
                     >
                       Trang trước
                     </button>
@@ -953,9 +957,10 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
                       type="button"
                       className="btn btn-sm"
                       disabled={loading || report.pagination.page >= report.pagination.totalPages}
-                      onClick={() =>
-                        setPage((p) => Math.min(report.pagination.totalPages, p + 1))
-                      }
+                      onClick={() => {
+                        setPage((p) => Math.min(report.pagination.totalPages, p + 1));
+                        scrollPageToTop();
+                      }}
                     >
                       Trang sau
                     </button>

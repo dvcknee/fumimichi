@@ -87,6 +87,15 @@ export function formatClock(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/** Scroll viewport back to top on pagination or tab changes, respecting reduced-motion settings. */
+export function scrollPageToTop(): void {
+  if (typeof window === 'undefined' || typeof window.scrollTo !== 'function') return;
+  const reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+}
+
 /** Play Japanese text via speech helper and track missing-voice state for UI notice. */
 export function useJapaneseVoice() {
   const [voiceMissing, setVoiceMissing] = useState(false);

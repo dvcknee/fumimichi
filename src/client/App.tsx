@@ -874,16 +874,16 @@ export function App() {
               <button
                 type="button"
                 className="pill-ghost-btn"
-                aria-label="Chuyển chế độ Nền sáng hoặc Nền tối"
+                aria-label="Đổi chế độ màu giao diện"
                 onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
               >
                 {theme === 'light' ? (
                   <>
-                    <IconMoon size={13} /> <span>Đêm</span>
+                    <IconMoon size={14} /> <span>Đêm Tinh Vân</span>
                   </>
                 ) : (
                   <>
-                    <IconSun size={13} /> <span>Sáng</span>
+                    <IconSun size={14} /> <span>Sáng Ngọc Sứ</span>
                   </>
                 )}
               </button>

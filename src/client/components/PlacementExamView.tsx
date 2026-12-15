@@ -9,7 +9,11 @@ import {
   type PlacementUserResponse,
   type StratifiedPlacementQuestion,
 } from '../../domain/placement_engine';
-import { romajiToHiragana } from '../../domain/romaji';
+import {
+  finalizeLiveKanaInput,
+  hasPendingTrailingN,
+  hiraganaToRomaji,
+} from '../../domain/romaji';
 import type { LevelId, UserProgressState } from '../../domain/types';
 import { ISLAND_THEMES } from '../island_themes';
 import {
@@ -20,6 +24,7 @@ import {
   speakDialogueTurns,
   stopJapaneseSpeech,
 } from '../storage';
+import { applyLiveKanaChange, applyLiveKanaCompositionEnd } from '../utils';
 import { HankoSeal, IconVolume } from './Icons';
 
 const COOLDOWN_STORAGE_PREFIX = 'fumimichi_placement_cooldown_v1:';
@@ -221,17 +226,32 @@ export function PlacementExamView({
     }
   }
 
+  function finalizePlacementResponses(
+    rawResponses: Record<string, PlacementUserResponse>
+  ): Record<string, PlacementUserResponse> {
+    const out: Record<string, PlacementUserResponse> = {};
+    for (const [qId, resp] of Object.entries(rawResponses)) {
+      out[qId] =
+        typeof resp.clozeText === 'string'
+          ? { ...resp, clozeText: finalizeLiveKanaInput(resp.clozeText) }
+          : resp;
+    }
+    return out;
+  }
+
   async function finalizeGatePaper(
     activeAttemptId: string,
     finalResponses: Record<string, PlacementUserResponse>
   ) {
     if (submitting || !gatePaper) return;
+    const finalizedMap = finalizePlacementResponses(finalResponses);
+    setResponses(finalizedMap);
     setSubmitting(true);
     setLoadError(null);
     stopJapaneseSpeech();
     setPlayingAudioQId(null);
     try {
-      const res = await apiGradePlacementGate(activeAttemptId, finalResponses);
+      const res = await apiGradePlacementGate(activeAttemptId, finalizedMap);
       recordCooldownRun(cooldownScope, res.sourceItemIds);
       setGateVerdict(res.verdict);
       if (res.verdict.passed) {
@@ -260,12 +280,14 @@ export function PlacementExamView({
     finalResponses: Record<string, PlacementUserResponse>
   ) {
     if (submitting) return;
+    const finalizedMap = finalizePlacementResponses(finalResponses);
+    setResponses(finalizedMap);
     setSubmitting(true);
     setLoadError(null);
     stopJapaneseSpeech();
     setPlayingAudioQId(null);
     try {
-      const res = await apiAdvancePlacementAdaptive(activeAttemptId, finalResponses, true);
+      const res = await apiAdvancePlacementAdaptive(activeAttemptId, finalizedMap, true);
       if (!res.done) {
         throw new Error('Máy chủ chưa chốt được kết quả định vị.');
       }
@@ -332,20 +354,22 @@ export function PlacementExamView({
 
   async function handleAdvanceAdaptive() {
     if (!attemptId || submitting) return;
+    const finalizedMap = finalizePlacementResponses(responses);
+    setResponses(finalizedMap);
     if (adaptiveCursor + 1 < adaptiveQuestions.length) {
       setAdaptiveCursor((c) => c + 1);
       return;
     }
 
     if (adaptiveStageNum >= 4) {
-      await finalizeAdaptiveRun(attemptId, responses);
+      await finalizeAdaptiveRun(attemptId, finalizedMap);
       return;
     }
 
     setSubmitting(true);
     setLoadError(null);
     try {
-      const next = await apiAdvancePlacementAdaptive(attemptId, responses, false);
+      const next = await apiAdvancePlacementAdaptive(attemptId, finalizedMap, false);
       if (next.done) {
         recordCooldownRun(cooldownScope, next.sourceItemIds);
         setAdaptiveResult(next.outcome);
@@ -378,9 +402,9 @@ export function PlacementExamView({
       : adaptiveQuestions[adaptiveCursor];
 
   const activeResp = activeQuestion ? responses[activeQuestion.id] : undefined;
-  const activeClozePreview = useMemo(() => {
-    const raw = activeResp?.clozeText?.trim() ?? '';
-    return raw ? romajiToHiragana(raw, { finalizeTrailingN: true }) : '';
+  const imeComposingRef = useRef(false);
+  const activeClozeRomaji = useMemo(() => {
+    return hiraganaToRomaji(activeResp?.clozeText ?? '');
   }, [activeResp?.clozeText]);
 
   const answeredGateCount = useMemo(() => {
@@ -682,22 +706,54 @@ export function PlacementExamView({
                     className="ink-input jp-sans"
                     type="text"
                     autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={activeResp?.clozeText ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setResponses((prev) => ({
-                        ...prev,
-                        [activeQuestion.id]: {
-                          ...prev[activeQuestion.id],
-                          clozeText: val,
-                        },
-                      }));
+                    onCompositionStart={() => {
+                      imeComposingRef.current = true;
                     }}
+                    onCompositionEnd={(e) =>
+                      applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                        setResponses((prev) => ({
+                          ...prev,
+                          [activeQuestion.id]: {
+                            ...prev[activeQuestion.id],
+                            clozeText: val,
+                          },
+                        }));
+                      })
+                    }
+                    onBlur={(e) => {
+                      const finalized = finalizeLiveKanaInput(e.currentTarget.value);
+                      if (finalized !== e.currentTarget.value) {
+                        setResponses((prev) => ({
+                          ...prev,
+                          [activeQuestion.id]: {
+                            ...prev[activeQuestion.id],
+                            clozeText: finalized,
+                          },
+                        }));
+                      }
+                    }}
+                    onChange={(e) =>
+                      applyLiveKanaChange(e, imeComposingRef, (val) => {
+                        setResponses((prev) => ({
+                          ...prev,
+                          [activeQuestion.id]: {
+                            ...prev[activeQuestion.id],
+                            clozeText: val,
+                          },
+                        }));
+                      })
+                    }
                   />
                 </div>
-                {activeClozePreview && (
+                {activeClozeRomaji && (
                   <div className="text-xs text-muted jp-sans">
-                    Hiragana nhận diện: <strong>{activeClozePreview}</strong>
+                    Romaji: <strong>{activeClozeRomaji}</strong>
+                    {hasPendingTrailingN(activeResp?.clozeText ?? '')
+                      ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                      : ''}
                   </div>
                 )}
               </form>

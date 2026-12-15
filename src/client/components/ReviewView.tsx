@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   getUnitsForLevel,
   LESSON_OUTLINES,
@@ -27,7 +27,9 @@ import {
 import { isLevelUnlockedForViewer } from '../../domain/progress';
 import {
   evaluateActiveRecallAttempt,
-  romajiToHiragana,
+  finalizeLiveKanaInput,
+  hasPendingTrailingN,
+  hiraganaToRomaji,
   type RecallAttemptOutcome,
 } from '../../domain/romaji';
 import { getDueSrsCards, isSrsLeech, scheduleSrsReview, type SrsReviewGrade } from '../../domain/srs';
@@ -40,7 +42,7 @@ import {
   type UnitVocabSet,
   type UserProgressState,
 } from '../../domain/types';
-import { useJapaneseVoice } from '../utils';
+import { applyLiveKanaChange, applyLiveKanaCompositionEnd, useJapaneseVoice } from '../utils';
 import { HankoSeal, IconLock, IconVolume } from './Icons';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
 import { PitchDiagram } from './PitchDiagram';
@@ -240,6 +242,7 @@ export function ReviewView({
   const [topicDrillInput, setTopicDrillInput] = useState<string>('');
   const [topicDrillOutcome, setTopicDrillOutcome] = useState<RecallAttemptOutcome | null>(null);
   const [topicDrillRevealed, setTopicDrillRevealed] = useState<boolean>(false);
+  const imeComposingRef = useRef(false);
 
   useEffect(() => {
     const active = inFocusTheatre && (zone === 'srs' || zone === 'focused') && !selectedTopicId;
@@ -798,7 +801,11 @@ export function ReviewView({
   function handleSrsCheckReading(e: FormEvent) {
     e.preventDefault();
     if (!activeCard) return;
-    const res = evaluateActiveRecallAttempt(recallInput, activeCard.reading);
+    const finalized = finalizeLiveKanaInput(recallInput);
+    const res = evaluateActiveRecallAttempt(finalized, activeCard.reading);
+    if (res.status !== 'nudge') {
+      setRecallInput(finalized);
+    }
     setOutcome(res);
     if (res.status !== 'nudge') {
       setRevealed(true);
@@ -1114,7 +1121,11 @@ export function ReviewView({
     if (!activeFocusedExercise || activeFocusedExercise.kind !== 'kanji') return;
     const expectedReading = activeFocusedExercise.q.primaryCompound.reading;
     if (!expectedReading) return;
-    const res = evaluateActiveRecallAttempt(focusedReadingInput, expectedReading);
+    const finalized = finalizeLiveKanaInput(focusedReadingInput);
+    const res = evaluateActiveRecallAttempt(finalized, expectedReading);
+    if (res.status !== 'nudge') {
+      setFocusedReadingInput(finalized);
+    }
     setFocusedReadingChecked(res);
   }
 
@@ -1224,7 +1235,11 @@ export function ReviewView({
       setTopicDrillRevealed(false);
       return;
     }
-    const res = evaluateActiveRecallAttempt(topicDrillInput, activeTopicDrillCard.reading);
+    const finalized = finalizeLiveKanaInput(topicDrillInput);
+    const res = evaluateActiveRecallAttempt(finalized, activeTopicDrillCard.reading);
+    if (res.status !== 'nudge') {
+      setTopicDrillInput(finalized);
+    }
     setTopicDrillOutcome(res);
     if (res.status !== 'nudge') {
       setTopicDrillRevealed(true);
@@ -1417,13 +1432,29 @@ export function ReviewView({
                           id="unitset-drill-input"
                           className="ink-input jp-sans"
                           type="text"
+                          autoComplete="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
                           value={topicDrillInput}
-                          onChange={(e) => {
-                            setTopicDrillInput(e.target.value);
-                            if (topicDrillOutcome?.status === 'nudge') {
-                              setTopicDrillOutcome(null);
-                            }
+                          onCompositionStart={() => {
+                            imeComposingRef.current = true;
                           }}
+                          onCompositionEnd={(e) =>
+                            applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                              setTopicDrillInput(val);
+                              if (topicDrillOutcome?.status === 'nudge') {
+                                setTopicDrillOutcome(null);
+                              }
+                            })
+                          }
+                          onChange={(e) =>
+                            applyLiveKanaChange(e, imeComposingRef, (val) => {
+                              setTopicDrillInput(val);
+                              if (topicDrillOutcome?.status === 'nudge') {
+                                setTopicDrillOutcome(null);
+                              }
+                            })
+                          }
                         />
                       </div>
                       <button type="submit" className="btn btn-primary">
@@ -1440,6 +1471,14 @@ export function ReviewView({
                       )}
                     </div>
                   </div>
+                  {hiraganaToRomaji(topicDrillInput) && !topicDrillRevealed && (
+                    <div className="text-muted jp-sans text-xs">
+                      Romaji: <strong>{hiraganaToRomaji(topicDrillInput)}</strong>
+                      {hasPendingTrailingN(topicDrillInput)
+                        ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                        : ''}
+                    </div>
+                  )}
                 </form>
 
                 {topicDrillOutcome?.status === 'nudge' && (
@@ -1903,11 +1942,25 @@ export function ReviewView({
                               id="srs-recall-input"
                               className="ink-input jp-sans"
                               type="text"
+                              autoComplete="off"
+                              autoCapitalize="off"
+                              spellCheck={false}
                               value={recallInput}
-                              onChange={(e) => {
-                                setRecallInput(e.target.value);
-                                if (outcome?.status === 'nudge') setOutcome(null);
+                              onCompositionStart={() => {
+                                imeComposingRef.current = true;
                               }}
+                              onCompositionEnd={(e) =>
+                                applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                                  setRecallInput(val);
+                                  if (outcome?.status === 'nudge') setOutcome(null);
+                                })
+                              }
+                              onChange={(e) =>
+                                applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                  setRecallInput(val);
+                                  if (outcome?.status === 'nudge') setOutcome(null);
+                                })
+                              }
                             />
                           </div>
                           <button type="submit" className="btn btn-soft">
@@ -1924,6 +1977,14 @@ export function ReviewView({
                           )}
                         </div>
                       </div>
+                      {hiraganaToRomaji(recallInput) && !revealed && (
+                        <div className="text-muted jp-sans text-xs">
+                          Romaji: <strong>{hiraganaToRomaji(recallInput)}</strong>
+                          {hasPendingTrailingN(recallInput)
+                            ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                            : ''}
+                        </div>
+                      )}
                     </form>
                   </div>
                 ) : activeSrsGrammarQuestion ? (
@@ -2074,11 +2135,25 @@ export function ReviewView({
                                 id="srs-recall-input"
                                 className="ink-input jp-sans"
                                 type="text"
+                                autoComplete="off"
+                                autoCapitalize="off"
+                                spellCheck={false}
                                 value={recallInput}
-                                onChange={(e) => {
-                                  setRecallInput(e.target.value);
-                                  if (outcome?.status === 'nudge') setOutcome(null);
+                                onCompositionStart={() => {
+                                  imeComposingRef.current = true;
                                 }}
+                                onCompositionEnd={(e) =>
+                                  applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                                    setRecallInput(val);
+                                    if (outcome?.status === 'nudge') setOutcome(null);
+                                  })
+                                }
+                                onChange={(e) =>
+                                  applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                    setRecallInput(val);
+                                    if (outcome?.status === 'nudge') setOutcome(null);
+                                  })
+                                }
                               />
                             </div>
                             <button type="submit" className="btn btn-soft">
@@ -2095,12 +2170,12 @@ export function ReviewView({
                             )}
                           </div>
                         </div>
-                        {recallInput.trim() && (
+                        {hiraganaToRomaji(recallInput) && !revealed && (
                           <div className="text-muted jp-sans text-xs">
-                            Hiragana nhận diện:{' '}
-                            <strong>
-                              {romajiToHiragana(recallInput, { finalizeTrailingN: true })}
-                            </strong>
+                            Romaji: <strong>{hiraganaToRomaji(recallInput)}</strong>
+                            {hasPendingTrailingN(recallInput)
+                              ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                              : ''}
                           </div>
                         )}
                       </form>
@@ -2740,8 +2815,25 @@ export function ReviewView({
                                     id="focused-kanji-reading"
                                     className="ink-input jp-sans"
                                     type="text"
+                                    autoComplete="off"
+                                    autoCapitalize="off"
+                                    spellCheck={false}
                                     value={focusedReadingInput}
-                                    onChange={(e) => setFocusedReadingInput(e.target.value)}
+                                    onCompositionStart={() => {
+                                      imeComposingRef.current = true;
+                                    }}
+                                    onCompositionEnd={(e) =>
+                                      applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                                        setFocusedReadingInput(val);
+                                        setFocusedReadingChecked(null);
+                                      })
+                                    }
+                                    onChange={(e) =>
+                                      applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                        setFocusedReadingInput(val);
+                                        setFocusedReadingChecked(null);
+                                      })
+                                    }
                                   />
                                 </div>
                                 <button type="submit" className="btn btn-soft btn-sm">
@@ -2758,6 +2850,15 @@ export function ReviewView({
                                 </button>
                               </div>
                             </div>
+                            {hiraganaToRomaji(focusedReadingInput) &&
+                              (!focusedReadingChecked || focusedReadingChecked.status === 'nudge') && (
+                                <div className="text-muted jp-sans text-xs">
+                                  Romaji: <strong>{hiraganaToRomaji(focusedReadingInput)}</strong>
+                                  {hasPendingTrailingN(focusedReadingInput)
+                                    ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                                    : ''}
+                                </div>
+                              )}
                             {focusedReadingChecked && focusedReadingChecked.status !== 'nudge' && (
                               <div
                                 className={`text-xs font-semibold ${focusedReadingChecked.correct ? 'text-success' : 'text-danger'}`}
@@ -3629,13 +3730,29 @@ export function ReviewView({
                                 id="topic-drill-input"
                                 className="ink-input jp-sans"
                                 type="text"
+                                autoComplete="off"
+                                autoCapitalize="off"
+                                spellCheck={false}
                                 value={topicDrillInput}
-                                onChange={(e) => {
-                                  setTopicDrillInput(e.target.value);
-                                  if (topicDrillOutcome?.status === 'nudge') {
-                                    setTopicDrillOutcome(null);
-                                  }
+                                onCompositionStart={() => {
+                                  imeComposingRef.current = true;
                                 }}
+                                onCompositionEnd={(e) =>
+                                  applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                                    setTopicDrillInput(val);
+                                    if (topicDrillOutcome?.status === 'nudge') {
+                                      setTopicDrillOutcome(null);
+                                    }
+                                  })
+                                }
+                                onChange={(e) =>
+                                  applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                    setTopicDrillInput(val);
+                                    if (topicDrillOutcome?.status === 'nudge') {
+                                      setTopicDrillOutcome(null);
+                                    }
+                                  })
+                                }
                               />
                             </div>
                             <button type="submit" className="btn btn-primary">
@@ -3652,6 +3769,14 @@ export function ReviewView({
                             )}
                           </div>
                         </div>
+                        {hiraganaToRomaji(topicDrillInput) && !topicDrillRevealed && (
+                          <div className="text-muted jp-sans text-xs">
+                            Romaji: <strong>{hiraganaToRomaji(topicDrillInput)}</strong>
+                            {hasPendingTrailingN(topicDrillInput)
+                              ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                              : ''}
+                          </div>
+                        )}
                       </form>
 
                       {topicDrillOutcome?.status === 'nudge' && (

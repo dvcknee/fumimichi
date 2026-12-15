@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CURRICULUM_OUTLINES, LESSON_OUTLINES } from '../src/content/index';
 import {
   checkActiveRecallAnswer,
+  convertLiveRomajiToHiragana,
+  finalizeLiveKanaInput,
+  hasPendingTrailingN,
+  hiraganaToRomaji,
   katakanaToHiragana,
   romajiToHiragana,
 } from '../src/domain/romaji';
@@ -61,6 +65,42 @@ describe('Romaji & Active Recall Engine', () => {
     expect(checkActiveRecallAnswer('tsumikasa', 'つみかさね').correct).toBe(false);
     expect(checkActiveRecallAnswer('tsumikasane', 'つみかさね').correct).toBe(true);
     expect(checkActiveRecallAnswer('つみかさね', 'つみかさね').correct).toBe(true);
+  });
+
+  it('converts live Romaji typing keystroke-by-keystroke into Hiragana and back-converts cleanly to Romaji', () => {
+    expect(romajiToHiragana('ny', { finalizeTrailingN: false })).toBe('ny');
+    expect(convertLiveRomajiToHiragana('nya')).toBe('にゃ');
+
+    let kaishainLive = '';
+    for (const ch of 'kaishain') {
+      kaishainLive = convertLiveRomajiToHiragana(kaishainLive + ch);
+    }
+    expect(kaishainLive).toBe('かいしゃいn');
+    expect(hasPendingTrailingN(kaishainLive)).toBe(true);
+    expect(convertLiveRomajiToHiragana(kaishainLive + 'n')).toBe('かいしゃいん');
+    expect(hasPendingTrailingN('かいしゃいん')).toBe(false);
+    expect(finalizeLiveKanaInput(kaishainLive)).toBe('かいしゃいん');
+
+    let nyaLive = '';
+    for (const ch of 'nya') {
+      nyaLive = convertLiveRomajiToHiragana(nyaLive + ch);
+    }
+    expect(nyaLive).toBe('にゃ');
+
+    expect(convertLiveRomajiToHiragana('gakkou')).toBe('がっこう');
+    expect(convertLiveRomajiToHiragana('matcha')).toBe('まっちゃ');
+    expect(convertLiveRomajiToHiragana('会社員')).toBe('会社員');
+    expect(convertLiveRomajiToHiragana('nhân viên')).toBe('nhân viên');
+
+    expect(hiraganaToRomaji('かいしゃいん')).toBe('kaishain');
+    expect(hiraganaToRomaji('かいしゃいn')).toBe('kaishain');
+    expect(hiraganaToRomaji('がっこう')).toBe('gakkou');
+    expect(hiraganaToRomaji('まっちゃ')).toBe('matcha');
+    expect(hiraganaToRomaji('たんい')).toBe("tan'i");
+    expect(hiraganaToRomaji('しんぶん')).toBe('shinbun');
+    expect(hiraganaToRomaji('コーヒー')).toBe('ko-hi-');
+    expect(hiraganaToRomaji('会社員')).toBe('');
+    expect(hiraganaToRomaji('nhân viên')).toBe('');
   });
 });
 

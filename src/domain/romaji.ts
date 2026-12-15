@@ -139,6 +139,11 @@ export function romajiToHiragana(rawInput: string, options?: { finalizeTrailingN
         i += 1;
         continue;
       }
+      if (!finalizeN && next === 'y' && input[i + 2] === undefined) {
+        out += 'n';
+        i += 1;
+        continue;
+      }
       if (next === 'n') {
         const afterNext = input[i + 2];
         // Explicit IME double-n ("nihonn", "shinbunn", "konnnichiwa", "honnto") emits a single ん
@@ -181,6 +186,158 @@ export function romajiToHiragana(rawInput: string, options?: { finalizeTrailingN
       out += ch;
       i += 1;
     }
+  }
+
+  return out;
+}
+
+const HIRAGANA_DIGRAPH_TO_ROMAJI: Record<string, string> = {
+  きゃ: 'kya', きゅ: 'kyu', きょ: 'kyo',
+  ぎゃ: 'gya', ぎゅ: 'gyu', ぎょ: 'gyo',
+  しゃ: 'sha', しゅ: 'shu', しょ: 'sho', しぇ: 'she',
+  じゃ: 'ja', じゅ: 'ju', じょ: 'jo', じぇ: 'je',
+  ちゃ: 'cha', ちゅ: 'chu', ちょ: 'cho', ちぇ: 'che',
+  てぃ: 'thi', てゅ: 'thu',
+  つぁ: 'tsa', つぃ: 'tsi', つぇ: 'tse', つぉ: 'tso',
+  でぃ: 'dhi', でゅ: 'dhu',
+  ぢゃ: 'dya', ぢゅ: 'dyu', ぢょ: 'dyo',
+  にゃ: 'nya', にゅ: 'nyu', にょ: 'nyo',
+  ひゃ: 'hya', ひゅ: 'hyu', ひょ: 'hyo',
+  ふぁ: 'fa', ふぃ: 'fi', ふぇ: 'fe', ふぉ: 'fo',
+  びゃ: 'bya', びゅ: 'byu', びょ: 'byo',
+  ぴゃ: 'pya', ぴゅ: 'pyu', ぴょ: 'pyo',
+  みゃ: 'mya', みゅ: 'myu', みょ: 'myo',
+  りゃ: 'rya', りゅ: 'ryu', りょ: 'ryo',
+  うぁ: 'wha', うぃ: 'wi', うぇ: 'we', うぉ: 'who',
+  ゔぁ: 'va', ゔぃ: 'vi', ゔぇ: 've', ゔぉ: 'vo',
+};
+
+const HIRAGANA_SINGLE_TO_ROMAJI: Record<string, string> = {
+  あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o',
+  か: 'ka', き: 'ki', く: 'ku', け: 'ke', こ: 'ko',
+  が: 'ga', ぎ: 'gi', ぐ: 'gu', げ: 'ge', ご: 'go',
+  さ: 'sa', し: 'shi', す: 'su', せ: 'se', そ: 'so',
+  ざ: 'za', じ: 'ji', ず: 'zu', ぜ: 'ze', ぞ: 'zo',
+  た: 'ta', ち: 'chi', つ: 'tsu', て: 'te', と: 'to',
+  だ: 'da', ぢ: 'di', づ: 'du', で: 'de', ど: 'do',
+  な: 'na', に: 'ni', ぬ: 'nu', ね: 'ne', の: 'no',
+  は: 'ha', ひ: 'hi', ふ: 'fu', へ: 'he', ほ: 'ho',
+  ば: 'ba', び: 'bi', ぶ: 'bu', べ: 'be', ぼ: 'bo',
+  ぱ: 'pa', ぴ: 'pi', ぷ: 'pu', ぺ: 'pe', ぽ: 'po',
+  ま: 'ma', み: 'mi', む: 'mu', め: 'me', も: 'mo',
+  や: 'ya', ゆ: 'yu', よ: 'yo',
+  ら: 'ra', り: 'ri', る: 'ru', れ: 're', ろ: 'ro',
+  わ: 'wa', を: 'wo', ゔ: 'vu',
+  ぁ: 'la', ぃ: 'li', ぅ: 'lu', ぇ: 'le', ぉ: 'lo',
+  ゃ: 'lya', ゅ: 'lyu', ょ: 'lyo',
+  'ー': '-',
+};
+
+function peekNextRomajiChunk(input: string, idx: number): string {
+  const two = input.slice(idx, idx + 2);
+  if (two.length === 2 && HIRAGANA_DIGRAPH_TO_ROMAJI[two]) {
+    return HIRAGANA_DIGRAPH_TO_ROMAJI[two];
+  }
+  const one = input[idx];
+  if (!one) return '';
+  if (HIRAGANA_SINGLE_TO_ROMAJI[one]) {
+    return HIRAGANA_SINGLE_TO_ROMAJI[one];
+  }
+  if (/^[a-z]$/i.test(one)) {
+    return one.toLowerCase();
+  }
+  return '';
+}
+
+/**
+ * Converts Romaji into Hiragana live while typing inside an input field.
+ * Preserves trailing single `n`, surrounding spaces, Kanji, and Vietnamese text untouched.
+ */
+export function convertLiveRomajiToHiragana(rawInput: string): string {
+  if (!rawInput) return '';
+  if (KANJI_CHAR_REGEX.test(rawInput) || VIETNAMESE_DIACRITIC_REGEX.test(rawInput)) {
+    return rawInput;
+  }
+  const core = rawInput.trim();
+  if (!core) return rawInput;
+  const leading = rawInput.match(/^\s*/)?.[0] ?? '';
+  const trailing = rawInput.match(/\s*$/)?.[0] ?? '';
+  return `${leading}${romajiToHiragana(core, { finalizeTrailingN: false })}${trailing}`;
+}
+
+/**
+ * Finalizes a live Kana/Romaji input on submit (converting trailing `n` into `ん`).
+ */
+export function finalizeLiveKanaInput(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return '';
+  if (KANJI_CHAR_REGEX.test(trimmed) || VIETNAMESE_DIACRITIC_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  return romajiToHiragana(trimmed, { finalizeTrailingN: true });
+}
+
+/**
+ * Returns true when the input currently ends with a pending ASCII `n` waiting for a vowel, `n`, or submit.
+ */
+export function hasPendingTrailingN(rawInput: string): boolean {
+  if (KANJI_CHAR_REGEX.test(rawInput) || VIETNAMESE_DIACRITIC_REGEX.test(rawInput)) {
+    return false;
+  }
+  return rawInput.trimEnd().toLowerCase().endsWith('n');
+}
+
+/**
+ * Converts Hiragana/Katakana (plus any in-flight trailing ASCII Romaji) to readable Romaji.
+ * Returns empty string for blank, Kanji, or Vietnamese inputs.
+ */
+export function hiraganaToRomaji(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  if (!trimmed || KANJI_CHAR_REGEX.test(trimmed) || VIETNAMESE_DIACRITIC_REGEX.test(trimmed)) {
+    return '';
+  }
+  const input = katakanaToHiragana(trimmed);
+  let out = '';
+  let i = 0;
+
+  while (i < input.length) {
+    const ch = input[i];
+
+    if (ch === 'っ') {
+      const nextRomaji = peekNextRomajiChunk(input, i + 1);
+      if (nextRomaji.startsWith('ch')) {
+        out += 't';
+      } else if (/^[b-df-hj-np-tv-z]/.test(nextRomaji)) {
+        out += nextRomaji[0];
+      } else {
+        out += ch;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === 'ん') {
+      const nextRomaji = peekNextRomajiChunk(input, i + 1);
+      out += /^[aeiouy]/.test(nextRomaji) ? "n'" : 'n';
+      i += 1;
+      continue;
+    }
+
+    const two = input.slice(i, i + 2);
+    if (two.length === 2 && HIRAGANA_DIGRAPH_TO_ROMAJI[two]) {
+      out += HIRAGANA_DIGRAPH_TO_ROMAJI[two];
+      i += 2;
+      continue;
+    }
+
+    if (HIRAGANA_SINGLE_TO_ROMAJI[ch]) {
+      out += HIRAGANA_SINGLE_TO_ROMAJI[ch];
+      i += 1;
+      continue;
+    }
+
+    out += ch.toLowerCase();
+    i += 1;
   }
 
   return out;

@@ -18,14 +18,24 @@ import {
   type PairTrapCategory,
   type VerbPairTrapChallenge,
 } from '../../domain/conjugation';
-import { romajiToHiragana } from '../../domain/romaji';
+import {
+  finalizeLiveKanaInput,
+  hasPendingTrailingN,
+  hiraganaToRomaji,
+  romajiToHiragana,
+} from '../../domain/romaji';
 import type {
   CustomSrsCard,
   DojoKataRecord,
   DojoKataTierId,
   UserProgressState,
 } from '../../domain/types';
-import { formatClock, useJapaneseVoice } from '../utils';
+import {
+  applyLiveKanaChange,
+  applyLiveKanaCompositionEnd,
+  formatClock,
+  useJapaneseVoice,
+} from '../utils';
 import { IconVolume } from './Icons';
 
 interface ConjugationViewProps {
@@ -199,6 +209,7 @@ export function ConjugationView({
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pairInputRef = useRef<HTMLInputElement | null>(null);
+  const imeComposingRef = useRef(false);
   const focusTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -382,16 +393,12 @@ export function ConjugationView({
         ? promptPool[promptIdx % promptPool.length]
         : null;
 
-  const liveHiraganaPreview = useMemo(() => {
-    const trimmed = answerInput.trim();
-    if (!trimmed) return '';
-    return romajiToHiragana(trimmed, { finalizeTrailingN: true });
+  const liveRomajiPreview = useMemo(() => {
+    return hiraganaToRomaji(answerInput);
   }, [answerInput]);
 
-  const livePairHiraganaPreview = useMemo(() => {
-    const trimmed = pairInput.trim();
-    if (!trimmed) return '';
-    return romajiToHiragana(trimmed, { finalizeTrailingN: true });
+  const livePairRomajiPreview = useMemo(() => {
+    return hiraganaToRomaji(pairInput);
   }, [pairInput]);
 
   const filteredInspectWords = useMemo(() => {
@@ -491,15 +498,17 @@ export function ConjugationView({
       return;
     }
 
-    const check = checkConjugationAnswer(answerInput, activePrompt.expected);
+    const finalized = finalizeLiveKanaInput(answerInput);
+    const check = checkConjugationAnswer(finalized, activePrompt.expected);
     if (check.status === 'nudge') {
       setNudgeText(check.messageVi);
       return;
     }
 
+    setAnswerInput(finalized);
     setNudgeText(null);
     const isCorrect = check.status === 'correct';
-    const typedEcho = answerInput.trim() || '(trống)';
+    const typedEcho = finalized || '(trống)';
     setResultState({
       correct: isCorrect,
       messageVi: isCorrect ? check.messageVi : `Bạn vừa gõ: "${typedEcho}" · ${check.messageVi}`,
@@ -521,7 +530,7 @@ export function ConjugationView({
         ...prev,
         {
           prompt: activePrompt,
-          userTyped: answerInput.trim(),
+          userTyped: finalized,
           correct: isCorrect,
         },
       ]);
@@ -545,15 +554,17 @@ export function ConjugationView({
       return;
     }
 
-    const evalRes = evaluatePairTrapAttempt(pairInput, currentPairChallenge, wordMap);
+    const finalized = finalizeLiveKanaInput(pairInput);
+    const evalRes = evaluatePairTrapAttempt(finalized, currentPairChallenge, wordMap);
     if (evalRes.status === 'nudge') {
       setPairNudge(evalRes.messageVi);
       return;
     }
 
+    setPairInput(finalized);
     setPairNudge(null);
     const isCorrect = evalRes.status === 'correct';
-    const typedPairEcho = pairInput.trim() || '(trống)';
+    const typedPairEcho = finalized || '(trống)';
     setPairResult({
       correct: isCorrect,
       messageVi: isCorrect
@@ -1003,10 +1014,21 @@ export function ConjugationView({
                         spellCheck={false}
                         value={pairInput}
                         readOnly={pairResult !== null}
-                        onChange={(e) => {
-                          setPairInput(e.target.value);
-                          if (pairNudge) setPairNudge(null);
+                        onCompositionStart={() => {
+                          imeComposingRef.current = true;
                         }}
+                        onCompositionEnd={(e) =>
+                          applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                            setPairInput(val);
+                            if (pairNudge) setPairNudge(null);
+                          })
+                        }
+                        onChange={(e) =>
+                          applyLiveKanaChange(e, imeComposingRef, (val) => {
+                            setPairInput(val);
+                            if (pairNudge) setPairNudge(null);
+                          })
+                        }
                       />
                     </div>
                     <button type="submit" className="btn btn-primary">
@@ -1019,10 +1041,12 @@ export function ConjugationView({
                     )}
                   </div>
 
-                  {livePairHiraganaPreview && !pairResult && (
-                    <div className="text-muted text-xs">
-                      Chuyển âm Hiragana trực tiếp:{' '}
-                      <span className="jp-sans font-semibold">{livePairHiraganaPreview}</span>
+                  {livePairRomajiPreview && !pairResult && (
+                    <div className="text-muted text-xs jp-sans">
+                      Romaji: <strong>{livePairRomajiPreview}</strong>
+                      {hasPendingTrailingN(pairInput)
+                        ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                        : ''}
                     </div>
                   )}
 
@@ -1297,10 +1321,21 @@ export function ConjugationView({
                     spellCheck={false}
                     value={answerInput}
                     readOnly={resultState !== null}
-                    onChange={(e) => {
-                      setAnswerInput(e.target.value);
-                      if (nudgeText) setNudgeText(null);
+                    onCompositionStart={() => {
+                      imeComposingRef.current = true;
                     }}
+                    onCompositionEnd={(e) =>
+                      applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                        setAnswerInput(val);
+                        if (nudgeText) setNudgeText(null);
+                      })
+                    }
+                    onChange={(e) =>
+                      applyLiveKanaChange(e, imeComposingRef, (val) => {
+                        setAnswerInput(val);
+                        if (nudgeText) setNudgeText(null);
+                      })
+                    }
                   />
                 </div>
                 <button type="submit" className="btn btn-primary">
@@ -1321,10 +1356,12 @@ export function ConjugationView({
                 )}
               </div>
 
-              {liveHiraganaPreview && !resultState && (
-                <div className="text-muted text-xs">
-                  Chuyển âm Hiragana trực tiếp:{' '}
-                  <span className="jp-sans font-semibold">{liveHiraganaPreview}</span>
+              {liveRomajiPreview && !resultState && (
+                <div className="text-muted text-xs jp-sans">
+                  Romaji: <strong>{liveRomajiPreview}</strong>
+                  {hasPendingTrailingN(answerInput)
+                    ? ' · Gõ thêm n hoặc nhấn Enter để thành ん'
+                    : ''}
                 </div>
               )}
 

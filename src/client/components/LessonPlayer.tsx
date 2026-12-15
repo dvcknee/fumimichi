@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   extractListeningContextSentence,
   extractReadingContextSentence,
@@ -9,7 +9,14 @@ import {
 } from '../../content/index';
 import { evaluateQuizStars } from '../../domain/progress';
 import { shuffleQuizOptions } from '../../domain/quiz';
-import { evaluateActiveRecallAttempt, romajiToHiragana, type RecallAttemptOutcome } from '../../domain/romaji';
+import {
+  evaluateActiveRecallAttempt,
+  finalizeLiveKanaInput,
+  hasPendingTrailingN,
+  hiraganaToRomaji,
+  romajiToHiragana,
+  type RecallAttemptOutcome,
+} from '../../domain/romaji';
 import { isSrsLeech } from '../../domain/srs';
 import type {
   CustomSrsCard,
@@ -22,7 +29,7 @@ import type {
   UserProgressState,
 } from '../../domain/types';
 import { speakDialogueTurns, stopJapaneseSpeech } from '../storage';
-import { useJapaneseVoice } from '../utils';
+import { applyLiveKanaChange, applyLiveKanaCompositionEnd, useJapaneseVoice } from '../utils';
 import { HankoSeal, IconBook, IconVolume } from './Icons';
 import { PitchDiagram } from './PitchDiagram';
 import { KanjiStrokeViewer } from './KanjiStrokeViewer';
@@ -144,6 +151,7 @@ export function LessonPlayer({
   const [flipped, setFlipped] = useState<boolean>(false);
   const [recallInput, setRecallInput] = useState<string>('');
   const [recallOutcome, setRecallOutcome] = useState<RecallAttemptOutcome | null>(null);
+  const imeComposingRef = useRef(false);
 
   const [quizTier, setQuizTier] = useState<1 | 2 | 3>(initialTier);
   const [attemptSeed, setAttemptSeed] = useState<number>(1);
@@ -393,7 +401,11 @@ export function LessonPlayer({
   function handleCheckRecall(e: FormEvent) {
     e.preventDefault();
     if (!currentCard) return;
-    const outcome = evaluateActiveRecallAttempt(recallInput, currentCard.reading, currentCard.romaji);
+    const finalized = finalizeLiveKanaInput(recallInput);
+    const outcome = evaluateActiveRecallAttempt(finalized, currentCard.reading, currentCard.romaji);
+    if (outcome.status !== 'nudge') {
+      setRecallInput(finalized);
+    }
     setRecallOutcome(outcome);
   }
 
@@ -439,7 +451,11 @@ export function LessonPlayer({
     if (!currentQuestion?.clozeAnswer) return;
     if (clozeOutcome && clozeOutcome.status !== 'nudge') return;
 
-    const outcome = evaluateActiveRecallAttempt(clozeInput, currentQuestion.clozeAnswer);
+    const finalized = finalizeLiveKanaInput(clozeInput);
+    const outcome = evaluateActiveRecallAttempt(finalized, currentQuestion.clozeAnswer);
+    if (outcome.status !== 'nudge') {
+      setClozeInput(finalized);
+    }
     setClozeOutcome(outcome);
     if (outcome.status === 'nudge') {
       return;
@@ -449,7 +465,7 @@ export function LessonPlayer({
       ...prev,
       {
         question: currentQuestion,
-        userAnswerLabel: clozeInput.trim() || '(Chưa nhập)',
+        userAnswerLabel: finalized || '(Chưa nhập)',
         correctAnswerLabel: expectedAnswer,
         correct: outcome.correct,
       },
@@ -493,13 +509,8 @@ export function LessonPlayer({
         .slice(0, 6)
     : [];
 
-  const liveHiraganaPreview = recallInput.trim()
-    ? romajiToHiragana(recallInput, { finalizeTrailingN: true })
-    : '';
-
-  const liveClozePreview = clozeInput.trim()
-    ? romajiToHiragana(clozeInput, { finalizeTrailingN: true })
-    : '';
+  const liveRecallRomaji = hiraganaToRomaji(recallInput);
+  const liveClozeRomaji = hiraganaToRomaji(clozeInput);
 
   const quizQuestionAnswered = isClozeQuestion
     ? Boolean(clozeOutcome && clozeOutcome.status !== 'nudge')
@@ -979,12 +990,26 @@ export function LessonPlayer({
                               id="lesson-recall-input"
                               className="ink-input jp-sans"
                               type="text"
+                              autoComplete="off"
+                              autoCapitalize="off"
+                              spellCheck={false}
                               autoFocus
                               value={recallInput}
-                              onChange={(e) => {
-                                setRecallInput(e.target.value);
-                                setRecallOutcome(null);
+                              onCompositionStart={() => {
+                                imeComposingRef.current = true;
                               }}
+                              onCompositionEnd={(e) =>
+                                applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                                  setRecallInput(val);
+                                  setRecallOutcome(null);
+                                })
+                              }
+                              onChange={(e) =>
+                                applyLiveKanaChange(e, imeComposingRef, (val) => {
+                                  setRecallInput(val);
+                                  setRecallOutcome(null);
+                                })
+                              }
                             />
                           </div>
                           <button type="submit" className="btn btn-soft">
@@ -992,9 +1017,10 @@ export function LessonPlayer({
                           </button>
                         </div>
                       </div>
-                      {liveHiraganaPreview && (
+                      {liveRecallRomaji && (
                         <div className="text-muted jp-sans text-xs">
-                          Hiragana nhận diện: <strong>{liveHiraganaPreview}</strong>
+                          Romaji: <strong>{liveRecallRomaji}</strong>
+                          {hasPendingTrailingN(recallInput) ? ' · Gõ thêm n hoặc nhấn Enter để thành ん' : ''}
                         </div>
                       )}
                     </form>
@@ -1739,15 +1765,31 @@ export function LessonPlayer({
                         id="quiz-cloze-input"
                         className="ink-input jp-sans"
                         type="text"
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
                         autoFocus
                         disabled={quizQuestionAnswered}
                         value={clozeInput}
-                        onChange={(e) => {
-                          setClozeInput(e.target.value);
-                          if (clozeOutcome?.status === 'nudge') {
-                            setClozeOutcome(null);
-                          }
+                        onCompositionStart={() => {
+                          imeComposingRef.current = true;
                         }}
+                        onCompositionEnd={(e) =>
+                          applyLiveKanaCompositionEnd(e, imeComposingRef, (val) => {
+                            setClozeInput(val);
+                            if (clozeOutcome?.status === 'nudge') {
+                              setClozeOutcome(null);
+                            }
+                          })
+                        }
+                        onChange={(e) =>
+                          applyLiveKanaChange(e, imeComposingRef, (val) => {
+                            setClozeInput(val);
+                            if (clozeOutcome?.status === 'nudge') {
+                              setClozeOutcome(null);
+                            }
+                          })
+                        }
                       />
                     </div>
                     <button
@@ -1759,9 +1801,10 @@ export function LessonPlayer({
                     </button>
                   </div>
                 </div>
-                {liveClozePreview && !quizQuestionAnswered && (
+                {liveClozeRomaji && !quizQuestionAnswered && (
                   <div className="text-muted jp-sans text-xs">
-                    Hiragana nhận diện: <strong>{liveClozePreview}</strong>
+                    Romaji: <strong>{liveClozeRomaji}</strong>
+                    {hasPendingTrailingN(clozeInput) ? ' · Gõ thêm n hoặc nhấn Enter để thành ん' : ''}
                   </div>
                 )}
               </form>

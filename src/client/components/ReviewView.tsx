@@ -218,8 +218,15 @@ export function ReviewView({
   const { voiceMissing, playAudio } = useJapaneseVoice();
 
   // Zone 2: Focused Pillar Practice (Vocab Context / Kanji 3-Tier / Grammar Cloze)
-  const [focusedPillar, setFocusedPillar] = useState<FocusedPillar>('kanji');
-  const [focusedLevel, setFocusedLevel] = useState<LevelId>('n5');
+  const initialKanaOnly =
+    !adminUnlockAll &&
+    !LEVEL_ORDER.slice(1).some((lvl) => isLevelUnlockedForViewer(lvl, progress));
+  const [focusedPillar, setFocusedPillar] = useState<FocusedPillar>(() =>
+    initialKanaOnly ? 'vocab' : 'kanji'
+  );
+  const [focusedLevel, setFocusedLevel] = useState<LevelId>(() =>
+    initialKanaOnly ? 'kana' : 'n5'
+  );
   const [focusedUnitId, setFocusedUnitId] = useState<string>('ALL');
   const [focusedRoundIdx, setFocusedRoundIdx] = useState<number>(0);
   const [focusedCursor, setFocusedCursor] = useState<number>(0);
@@ -271,7 +278,7 @@ export function ReviewView({
   }, [initialZone, initialTopicId]);
 
   const highestUnlockedLevel = useMemo<LevelId>(() => {
-    let highest: LevelId = 'n5';
+    let highest: LevelId = 'kana';
     for (const lvl of LEVEL_ORDER) {
       if (isLevelUnlockedForViewer(lvl, progress, { adminUnlockAll })) {
         highest = lvl;
@@ -328,16 +335,23 @@ export function ReviewView({
 
   // Keep focusedLevel aligned within learner's unlocked ceiling on initial load
   useEffect(() => {
-    const defaultLvl: LevelId = highestUnlockedLevel === 'kana' ? 'n5' : highestUnlockedLevel;
-    if (PRACTICE_LEVEL_RANK[focusedLevel] > PRACTICE_LEVEL_RANK[defaultLvl]) {
-      setFocusedLevel(defaultLvl);
+    if (adminUnlockAll) return;
+    if (highestUnlockedLevel === 'kana') {
+      if (focusedLevel !== 'kana') {
+        setFocusedLevel('kana');
+        setFocusedUnitId('ALL');
+      }
+      return;
+    }
+    if (PRACTICE_LEVEL_RANK[focusedLevel] > PRACTICE_LEVEL_RANK[highestUnlockedLevel]) {
+      setFocusedLevel(highestUnlockedLevel);
       setFocusedUnitId('ALL');
     }
     if (focusedPillar !== 'vocab' && focusedLevel === 'kana') {
-      setFocusedLevel('n5');
+      setFocusedLevel(highestUnlockedLevel);
       setFocusedUnitId('ALL');
     }
-  }, [highestUnlockedLevel, focusedLevel, focusedPillar]);
+  }, [adminUnlockAll, highestUnlockedLevel, focusedLevel, focusedPillar]);
 
   const outlineMap = useMemo(() => {
     const m = new Map<string, { level: LevelId; order: number; title: string; unitId?: string }>();
@@ -597,7 +611,7 @@ export function ReviewView({
       return srsLevelScope;
     }
     if (srsLevelScope === 'all') return 'n1';
-    return highestUnlockedLevel === 'kana' ? 'n5' : highestUnlockedLevel;
+    return highestUnlockedLevel;
   }, [srsLevelScope, highestUnlockedLevel]);
 
   // Precompute specialized interactive exercise for the current SRS card!
@@ -953,7 +967,7 @@ export function ReviewView({
   );
 
   const focusedRoundBundle = useMemo(() => {
-    const ceiling = adminUnlockAll ? 'n1' : highestUnlockedLevel === 'kana' ? 'n5' : highestUnlockedLevel;
+    const ceiling = adminUnlockAll ? 'n1' : highestUnlockedLevel;
     if (focusedPillar === 'vocab') {
       const rankables = vocabPool.map((v, idx) => ({
         ...v,
@@ -1657,14 +1671,56 @@ export function ReviewView({
                           }}
                         >
                           <option value="unlocked">
-                            Đúng bậc đã mở (Kana → {highestUnlockedLevel.toUpperCase()})
+                            {highestUnlockedLevel === 'kana'
+                              ? 'Đúng bậc đã mở (Chỉ Đảo 0 · Kana)'
+                              : `Đúng bậc đã mở (Kana → ${highestUnlockedLevel.toUpperCase()})`}
                           </option>
                           <option value="kana">Chỉ Đảo 0 · Kana</option>
-                          <option value="n5">Chỉ Đảo 1 · JLPT N5</option>
-                          <option value="n4">Chỉ Đảo 2 · JLPT N4</option>
-                          <option value="n3">Chỉ Đảo 3 · JLPT N3</option>
-                          <option value="n2">Chỉ Đảo 4 · JLPT N2</option>
-                          <option value="n1">Chỉ Đảo 5 · JLPT N1</option>
+                          <option
+                            value="n5"
+                            disabled={!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n5}
+                          >
+                            Chỉ Đảo 1 · JLPT N5{' '}
+                            {!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n5
+                              ? '(Khóa)'
+                              : ''}
+                          </option>
+                          <option
+                            value="n4"
+                            disabled={!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n4}
+                          >
+                            Chỉ Đảo 2 · JLPT N4{' '}
+                            {!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n4
+                              ? '(Khóa)'
+                              : ''}
+                          </option>
+                          <option
+                            value="n3"
+                            disabled={!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n3}
+                          >
+                            Chỉ Đảo 3 · JLPT N3{' '}
+                            {!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n3
+                              ? '(Khóa)'
+                              : ''}
+                          </option>
+                          <option
+                            value="n2"
+                            disabled={!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n2}
+                          >
+                            Chỉ Đảo 4 · JLPT N2{' '}
+                            {!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n2
+                              ? '(Khóa)'
+                              : ''}
+                          </option>
+                          <option
+                            value="n1"
+                            disabled={!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n1}
+                          >
+                            Chỉ Đảo 5 · JLPT N1{' '}
+                            {!adminUnlockAll && highestUnlockedRank < PRACTICE_LEVEL_RANK.n1
+                              ? '(Khóa)'
+                              : ''}
+                          </option>
                           {adminUnlockAll && <option value="all">Toàn bộ mọi bậc (Admin)</option>}
                         </select>
                       </div>
@@ -2489,8 +2545,7 @@ export function ReviewView({
                         {LEVEL_ORDER.filter((lvl) => {
                           if (focusedPillar !== 'vocab' && lvl === 'kana') return false;
                           if (adminUnlockAll) return true;
-                          const minUnlock = highestUnlockedRank >= 1 ? highestUnlockedRank : 1;
-                          return PRACTICE_LEVEL_RANK[lvl] <= minUnlock;
+                          return PRACTICE_LEVEL_RANK[lvl] <= highestUnlockedRank;
                         }).map((lvl) => (
                           <option key={lvl} value={lvl}>
                             {lvl === 'kana' ? 'Đảo 0 · Kana' : `Đảo JLPT ${lvl.toUpperCase()}`}
@@ -2619,7 +2674,20 @@ export function ReviewView({
                   </div>
                 )}
 
-                {focusedRoundBundle.items.length > 0 && (
+                {!adminUnlockAll && highestUnlockedLevel === 'kana' && focusedPillar !== 'vocab' && (
+                  <div className="ruled-callout stack-xs" role="status">
+                    <span className="kicker">MỞ KHÓA TỪ ĐẢO 1 · JLPT N5</span>
+                    <p className="text-sm">
+                      Các trụ cột <strong>Chữ Hán Chiết Tự</strong>, <strong>Ngữ pháp đục lỗ</strong> và{' '}
+                      <strong>Lắp ghép câu</strong> bắt đầu từ cấp độ JLPT N5. Bạn hiện đang ở{' '}
+                      <strong>Đảo 0 · Kana</strong> (có thể luyện ngay trụ cột Từ vựng ngữ cảnh). Hãy
+                      hoàn thành Đảo 0 · Kana hoặc làm bài Định vị trình độ (16 câu) để mở khóa N5.
+                    </p>
+                  </div>
+                )}
+
+                {focusedRoundBundle.items.length > 0 &&
+                  (adminUnlockAll || highestUnlockedLevel !== 'kana' || focusedPillar === 'vocab') && (
                   <div className="lobby-launch-row">
                     <div className="stack-xs">
                       <strong className="title-item">

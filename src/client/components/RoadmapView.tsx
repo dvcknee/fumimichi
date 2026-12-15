@@ -485,10 +485,19 @@ export function RoadmapView({
                 {selectedLevel === 'n5' && (
                   <button
                     type="button"
-                    className="cta-pill-secondary is-on-banner"
+                    className={levelUnlocked ? 'cta-pill-secondary is-on-banner' : 'cta-pill-btn'}
                     onClick={onOpenAdaptivePlacement}
                   >
-                    <span>Đã có nền tiếng Nhật? Định vị trình độ (16 câu)</span>
+                    <span>
+                      {levelUnlocked
+                        ? 'Đã có nền tiếng Nhật? Định vị trình độ (16 câu)'
+                        : 'Đã biết Kana? Thi định vị để mở khóa N5 (16 câu)'}
+                    </span>
+                    {!levelUnlocked && (
+                      <span className="cta-arrow-orb" aria-hidden="true">
+                        ↗
+                      </span>
+                    )}
                   </button>
                 )}
 
@@ -692,6 +701,14 @@ export function RoadmapView({
                           từ 80%)
                         </strong>{' '}
                         để mở Chặng 1 của Đảo này.
+                      </div>
+                    )}
+
+                    {!firstInUnitUnlocked && uIdx === 0 && selectedLevel === 'n5' && !levelUnlocked && (
+                      <div className="ruled-callout text-xs">
+                        <strong>Cổng Đảo N5 đang khóa:</strong> Cần hoàn thành và đóng ấn đủ{' '}
+                        <strong>100% học phần của Đảo 0 · Kana</strong> hoặc làm bài{' '}
+                        <strong>Định vị trình độ (16 câu)</strong> ở trên để mở Chặng 1 của Đảo này.
                       </div>
                     )}
 

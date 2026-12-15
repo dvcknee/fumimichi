@@ -855,6 +855,7 @@ async function loadUserProgressWithRevision(
     const parsed: unknown = JSON.parse(row.payload_json);
     const clean = sanitizeProgressPayload(parsed, safeNowMs);
     if (clean) {
+      clean.unlockedLevels = recomputeLevelUnlocks(clean, CURRICULUM_OUTLINES);
       return { progress: clean, revision: rev, existed: true };
     }
   } catch {

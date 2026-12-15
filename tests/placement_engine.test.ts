@@ -180,6 +180,34 @@ describe('4-Constraint Stratified Gate Exam & Adaptive CAT Placement Engine', ()
       (a, b) => a.order - b.order
     );
 
+    // 0. Adaptive placement starting at Kana keeps N5 locked; placing into N5 unlocks N5 Chặng 1 · Mục 01 without opening N4
+    const afterKana = applyCalibratedPlacementUnlock(
+      empty,
+      'kana',
+      0,
+      15,
+      CURRICULUM_OUTLINES,
+      '2026-12-14T15:02:00.000Z'
+    );
+    expect(isLevelUnlockedForViewer('kana', afterKana)).toBe(true);
+    expect(isLevelUnlockedForViewer('n5', afterKana)).toBe(false);
+
+    const afterN5 = applyCalibratedPlacementUnlock(
+      empty,
+      'n5',
+      0,
+      45,
+      CURRICULUM_OUTLINES,
+      '2026-12-14T15:03:00.000Z'
+    );
+    const n5Modules = CURRICULUM_OUTLINES.filter((l) => l.level === 'n5').sort(
+      (a, b) => a.order - b.order
+    );
+    expect(isLevelUnlockedForViewer('n5', afterN5)).toBe(true);
+    expect(isLevelUnlockedForViewer('n4', afterN5)).toBe(false);
+    expect(isLessonUnlocked(n5Modules[0], n5Modules, afterN5)).toBe(true);
+    expect(isLessonUnlocked(n5Modules[1], n5Modules, afterN5)).toBe(false);
+
     // 1. Passing N3 Gate Exam (clearedUnitsInTarget = 0):
     // Unlocks N5 & N4 foundation islands, opens N3 Chặng 1 · Mục 01,
     // keeps N3 Chặng 1 · Mục 02, N3 Chặng 2..6, N2, and N1 STRICTLY LOCKED!

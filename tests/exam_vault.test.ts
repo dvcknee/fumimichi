@@ -425,6 +425,7 @@ describe('Server-Gated Exam Vault & Server-Side Grading API (v7.0)', () => {
     const syncBody = (await syncRes.json()) as { progress: UserProgressState };
     expect(syncBody.progress.mockExams?.n1).toBeUndefined();
     expect(syncBody.progress.mockExamPapers?.['n1:set_a']).toBeUndefined();
+    expect(syncBody.progress.unlockedLevels.n5).toBe(false);
     expect(syncBody.progress.unlockedLevels.n1).toBe(false);
     expect(syncBody.progress.unlockedUpToUnit?.n1).toBeUndefined();
     expect(syncBody.progress.placementPassed.n2).toBeUndefined();

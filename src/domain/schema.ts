@@ -295,7 +295,7 @@ export function sanitizeProgressPayload(
   const rawUnlocks = obj.unlockedLevels as Record<string, unknown>;
   const unlockedLevels: Record<LevelId, boolean> = {
     kana: true,
-    n5: true,
+    n5: Boolean(rawUnlocks.n5),
     n4: Boolean(rawUnlocks.n4),
     n3: Boolean(rawUnlocks.n3),
     n2: Boolean(rawUnlocks.n2),
@@ -329,7 +329,7 @@ export function sanitizeProgressPayload(
   }
 
   // 3. Reconstruct placementPassed
-  const allowedPlacements = new Set(['n5', 'n4', 'n3', 'n2', 'n1']);
+  const allowedPlacements = new Set(['kana', 'n5', 'n4', 'n3', 'n2', 'n1']);
   const placementPassed: Record<string, PlacementPassRecord> = {};
   for (const [key, rawVal] of placementEntries) {
     if (!allowedPlacements.has(key)) return null;

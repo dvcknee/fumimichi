@@ -28,7 +28,7 @@ export function createEmptyProgress(nowIso: string): UserProgressState {
     lessonStars: {},
     unlockedLevels: {
       kana: true,
-      n5: true,
+      n5: false,
       n4: false,
       n3: false,
       n2: false,
@@ -274,14 +274,13 @@ export function applyCalibratedPlacementUnlock(
   const nextUnlockedLevels: Record<LevelId, boolean> = {
     ...prev.unlockedLevels,
     kana: true,
-    n5: true,
   };
 
   for (let i = 0; i <= targetIdx; i++) {
     const lvl = LEVEL_ORDER[i];
     nextUnlockedLevels[lvl] = true;
-    // Mark strictly lower JLPT levels (n5 .. targetIdx - 1) as cleared prerequisites
-    if (i < targetIdx && lvl !== 'kana') {
+    // Mark strictly lower levels (kana .. targetIdx - 1) as cleared prerequisites
+    if (i < targetIdx) {
       const existingScore = nextPlacementPassed[lvl]?.score ?? 0;
       nextPlacementPassed[lvl] = {
         score: Math.max(80, existingScore, scorePercent),
@@ -317,10 +316,25 @@ export function recomputeLevelUnlocks(
   progress: UserProgressState,
   allLessons: ReadonlyArray<Pick<Lesson, 'id' | 'level'>>
 ): Record<LevelId, boolean> {
+  const hasHigherUnlock = Boolean(
+    progress.unlockedLevels.n4 ||
+      progress.unlockedLevels.n3 ||
+      progress.unlockedLevels.n2 ||
+      progress.unlockedLevels.n1
+  );
+  const hasAnyN5Stars = allLessons.some(
+    (l) => l.level === 'n5' && (progress.lessonStars[l.id]?.stars ?? 0) >= 1
+  );
   const nextUnlocks: Record<LevelId, boolean> = {
     ...progress.unlockedLevels,
     kana: true,
-    n5: true,
+    n5: Boolean(
+      hasAnyN5Stars ||
+        hasHigherUnlock ||
+        (progress.unlockedUpToUnit?.n5 ?? 0) > 0 ||
+        (progress.placementPassed.kana?.score ?? 0) >= 80 ||
+        (progress.placementPassed.n5?.score ?? 0) >= 80
+    ),
   };
 
   for (let i = 1; i < LEVEL_ORDER.length; i++) {
@@ -330,7 +344,7 @@ export function recomputeLevelUnlocks(
       nextUnlocks[lvl] = true;
       continue;
     }
-    if (prevLvl !== 'kana' && (progress.placementPassed[prevLvl]?.score ?? 0) >= 80) {
+    if ((progress.placementPassed[prevLvl]?.score ?? 0) >= 80) {
       nextUnlocks[lvl] = true;
       continue;
     }
@@ -378,7 +392,7 @@ export function mergeProgressStates(
 
   const unlockedLevels: Record<LevelId, boolean> = {
     kana: true,
-    n5: true,
+    n5: Boolean(local.unlockedLevels.n5 || remote.unlockedLevels.n5),
     n4: Boolean(local.unlockedLevels.n4 || remote.unlockedLevels.n4),
     n3: Boolean(local.unlockedLevels.n3 || remote.unlockedLevels.n3),
     n2: Boolean(local.unlockedLevels.n2 || remote.unlockedLevels.n2),

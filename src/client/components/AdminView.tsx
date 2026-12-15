@@ -439,7 +439,7 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
               </button>
 
               <button type="button" className="admin-gate-back" onClick={onReturnHome}>
-                ← Về Home khóa học
+                ← Về Home
               </button>
             </form>
           </div>
@@ -504,7 +504,7 @@ export function AdminView({ user, onOpenAuth, onReturnHome }: AdminViewProps) {
               </button>
 
               <button type="button" className="admin-gate-back" onClick={onReturnHome}>
-                ← Về Home khóa học
+                ← Về Home
               </button>
             </form>
           </div>

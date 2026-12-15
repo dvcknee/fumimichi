@@ -822,7 +822,7 @@ export function App() {
                 onClick={() => navigate({ view: 'home' })}
               >
                 <IconHome size={15} />
-                <span>Home khóa học</span>
+                <span>Home</span>
               </button>
               <button
                 type="button"

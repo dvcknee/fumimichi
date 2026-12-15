@@ -634,10 +634,10 @@ export function NotebookView({
                         <div className="row-wrap">
                           <span className="notebook-lvl-tag">{item.level}</span>
                           <strong className="jp-serif dict-headword">{item.headword}</strong>
-                          <PitchDiagram reading={item.reading} downstep={item.pitchAccent} />
                           {item.sinoViet && <span className="sino-tag">[{item.sinoViet}]</span>}
                           <strong>· {item.meaningVi}</strong>
                         </div>
+                        <PitchDiagram reading={item.reading} downstep={item.pitchAccent} variant="tier" />
                         <div className="text-muted jp-serif text-sm">
                           {item.examplePlain}{' '}
                           {onOpenLessonById ? (

@@ -760,10 +760,10 @@ export function LessonPlayer({
                         <div className="stack-xs">
                           <div className="row-wrap">
                             <strong className="jp-serif dict-headword">{card.headword}</strong>
-                            <PitchDiagram reading={card.reading} downstep={card.pitchAccent} />
                             {card.sinoViet && <span className="sino-tag">[{card.sinoViet}]</span>}
                             {card.pos && <span className="kicker">{card.pos}</span>}
                           </div>
+                          <PitchDiagram reading={card.reading} downstep={card.pitchAccent} variant="tier" />
                           <div className="font-semibold text-sm">{card.meaningVi}</div>
                           {card.kanjiBreakdown && card.kanjiBreakdown.length > 0 && (
                             <div className="row-wrap">
@@ -1369,13 +1369,19 @@ export function LessonPlayer({
             {activeGloss && (
               <aside className="ruled-callout stack-sm" aria-label="Chú giải từ tại dòng đang chọn">
                 <div className="row-between">
-                  <div className="row-wrap">
-                    <span className="kicker">傍注 · CHÚ GIẢI TẠI DÒNG</span>
-                    <strong className="jp-serif dict-headword">{activeGloss.term}</strong>
-                    <PitchDiagram reading={activeGloss.reading} downstep={activeGloss.pitchAccent} />
-                    {activeGloss.sinoViet && (
-                      <span className="sino-tag">[{activeGloss.sinoViet}]</span>
-                    )}
+                  <div className="stack-xs">
+                    <div className="row-wrap">
+                      <span className="kicker">傍注 · CHÚ GIẢI TẠI DÒNG</span>
+                      <strong className="jp-serif dict-headword">{activeGloss.term}</strong>
+                      {activeGloss.sinoViet && (
+                        <span className="sino-tag">[{activeGloss.sinoViet}]</span>
+                      )}
+                    </div>
+                    <PitchDiagram
+                      reading={activeGloss.reading}
+                      downstep={activeGloss.pitchAccent}
+                      variant="tier"
+                    />
                   </div>
                   <button
                     type="button"
@@ -1446,11 +1452,13 @@ export function LessonPlayer({
                   const saved = Boolean(progress.srsDeck[customId]);
                   return (
                     <div key={kt.term} className="row-between ruled-list-row">
-                      <div className="row-wrap">
-                        <strong className="jp-serif dict-headword">{kt.term}</strong>
-                        <PitchDiagram reading={kt.reading} downstep={kt.pitchAccent} />
-                        {kt.sinoViet && <span className="sino-tag">[{kt.sinoViet}]</span>}
-                        <span>· {kt.meaningVi}</span>
+                      <div className="stack-xs">
+                        <div className="row-wrap">
+                          <strong className="jp-serif dict-headword">{kt.term}</strong>
+                          {kt.sinoViet && <span className="sino-tag">[{kt.sinoViet}]</span>}
+                          <span>· {kt.meaningVi}</span>
+                        </div>
+                        <PitchDiagram reading={kt.reading} downstep={kt.pitchAccent} variant="tier" />
                       </div>
                       <div className="row-wrap">
                         <button
@@ -1562,13 +1570,19 @@ export function LessonPlayer({
             {activeGloss && (
               <aside className="ruled-callout stack-sm" aria-label="Chú giải từ vựng hội thoại">
                 <div className="row-between">
-                  <div className="row-wrap">
-                    <span className="kicker">傍注 · CHÚ GIẢI TẠI DÒNG</span>
-                    <strong className="jp-serif dict-headword">{activeGloss.term}</strong>
-                    <PitchDiagram reading={activeGloss.reading} downstep={activeGloss.pitchAccent} />
-                    {activeGloss.sinoViet && (
-                      <span className="sino-tag">[{activeGloss.sinoViet}]</span>
-                    )}
+                  <div className="stack-xs">
+                    <div className="row-wrap">
+                      <span className="kicker">傍注 · CHÚ GIẢI TẠI DÒNG</span>
+                      <strong className="jp-serif dict-headword">{activeGloss.term}</strong>
+                      {activeGloss.sinoViet && (
+                        <span className="sino-tag">[{activeGloss.sinoViet}]</span>
+                      )}
+                    </div>
+                    <PitchDiagram
+                      reading={activeGloss.reading}
+                      downstep={activeGloss.pitchAccent}
+                      variant="tier"
+                    />
                   </div>
                   <button type="button" className="link-action" onClick={() => setActiveGloss(null)}>
                     Đóng
@@ -1676,11 +1690,13 @@ export function LessonPlayer({
                   const saved = Boolean(progress.srsDeck[customId]);
                   return (
                     <div key={kt.term} className="row-between ruled-list-row">
-                      <div className="row-wrap">
-                        <strong className="jp-serif dict-headword">{kt.term}</strong>
-                        <PitchDiagram reading={kt.reading} downstep={kt.pitchAccent} />
-                        {kt.sinoViet && <span className="sino-tag">[{kt.sinoViet}]</span>}
-                        <span>· {kt.meaningVi}</span>
+                      <div className="stack-xs">
+                        <div className="row-wrap">
+                          <strong className="jp-serif dict-headword">{kt.term}</strong>
+                          {kt.sinoViet && <span className="sino-tag">[{kt.sinoViet}]</span>}
+                          <span>· {kt.meaningVi}</span>
+                        </div>
+                        <PitchDiagram reading={kt.reading} downstep={kt.pitchAccent} variant="tier" />
                       </div>
                       <div className="row-wrap">
                         <button

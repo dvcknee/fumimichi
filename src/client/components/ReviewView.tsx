@@ -1345,10 +1345,10 @@ export function ReviewView({
                     <div className="stack-xs">
                       <div className="row-wrap">
                         <strong className="jp-serif dict-headword">{card.headword}</strong>
-                        <PitchDiagram reading={card.reading} downstep={card.pitchAccent} />
                         {card.sinoViet && <span className="sino-tag">[{card.sinoViet}]</span>}
                         {card.pos && <span className="kicker">{card.pos}</span>}
                       </div>
+                      <PitchDiagram reading={card.reading} downstep={card.pitchAccent} variant="tier" />
                       <div className="font-semibold text-sm">{card.meaningVi}</div>
                       {card.kanjiBreakdown && card.kanjiBreakdown.length > 0 && (
                         <div className="row-wrap">
@@ -1509,11 +1509,12 @@ export function ReviewView({
                           : `Chưa khớp · Bạn vừa gõ: "${topicDrillOutcome.normalizedUser}" · Cách đọc đúng: ${activeTopicDrillCard.reading}`}
                       </div>
                     )}
-                    <div className="row-between">
+                    <div className="stack-xs">
                       <div className="title-item">{activeTopicDrillCard.meaningVi}</div>
                       <PitchDiagram
                         reading={activeTopicDrillCard.reading}
                         downstep={activeTopicDrillCard.pitchAccent}
+                        variant="tier"
                       />
                     </div>
                     <div className="ruled-callout stack-xs">
@@ -2220,7 +2221,7 @@ export function ReviewView({
                       </div>
                     )}
 
-                    <div className="row-between">
+                    <div className="stack-xs">
                       <div className="row-wrap">
                         <strong className="jp-serif dict-headword">{activeCard.headword}</strong>
                         {activeCard.sinoViet && (
@@ -2232,6 +2233,7 @@ export function ReviewView({
                         <PitchDiagram
                           reading={activeCard.reading}
                           downstep={activeCard.pitchAccent}
+                          variant="tier"
                         />
                       )}
                     </div>
@@ -3310,24 +3312,22 @@ export function ReviewView({
 
                         {focusedChoiceIdx !== null && (
                           <div className="stack-sm hairline-top" role="status" aria-live="polite">
-                            <div className="row-between">
-                              <div className="row-wrap">
-                                <strong
-                                  className={
-                                    focusedChoiceIdx === activeFocusedExercise.q.correctIndex
-                                      ? 'text-success'
-                                      : 'text-danger'
-                                  }
-                                >
-                                  {focusedChoiceIdx === activeFocusedExercise.q.correctIndex
-                                    ? 'Chính xác:'
-                                    : 'Đáp án chuẩn:'}
-                                </strong>
-                                <strong className="jp-serif dict-headword">{vTarget.headword}</strong>
-                                <PitchDiagram
-                                  reading={vTarget.reading}
-                                  downstep={vTarget.pitchAccent}
-                                />
+                            <div className="stack-xs">
+                              <div className="row-between">
+                                <div className="row-wrap">
+                                  <strong
+                                    className={
+                                      focusedChoiceIdx === activeFocusedExercise.q.correctIndex
+                                        ? 'text-success'
+                                        : 'text-danger'
+                                    }
+                                  >
+                                    {focusedChoiceIdx === activeFocusedExercise.q.correctIndex
+                                      ? 'Chính xác:'
+                                      : 'Đáp án chuẩn:'}
+                                  </strong>
+                                  <strong className="jp-serif dict-headword">{vTarget.headword}</strong>
+                                </div>
                                 <button
                                   type="button"
                                   className="btn btn-sm"
@@ -3336,6 +3336,11 @@ export function ReviewView({
                                   <IconVolume size={13} />
                                 </button>
                               </div>
+                              <PitchDiagram
+                                reading={vTarget.reading}
+                                downstep={vTarget.pitchAccent}
+                                variant="tier"
+                              />
                             </div>
                             <div className="ruled-callout jp-serif">{vTarget.examplePlain}</div>
                             <div className="row-between">
@@ -3637,10 +3642,10 @@ export function ReviewView({
                           <div className="stack-xs">
                             <div className="row-wrap">
                               <strong className="jp-serif dict-headword">{card.headword}</strong>
-                              <PitchDiagram reading={card.reading} downstep={card.pitchAccent} />
                               {card.sinoViet && <span className="sino-tag">[{card.sinoViet}]</span>}
                               {card.pos && <span className="kicker">{card.pos}</span>}
                             </div>
+                            <PitchDiagram reading={card.reading} downstep={card.pitchAccent} variant="tier" />
                             <div className="font-semibold text-sm">{card.meaningVi}</div>
                             {card.note && (
                               <div className="text-xs text-muted">Ghi chú: {card.note}</div>
@@ -3804,11 +3809,12 @@ export function ReviewView({
                                 : `Chưa khớp · Bạn vừa gõ: "${topicDrillOutcome.normalizedUser}" · Cách đọc đúng: ${activeTopicDrillCard.reading}`}
                             </div>
                           )}
-                          <div className="row-between">
+                          <div className="stack-xs">
                             <div className="title-item">{activeTopicDrillCard.meaningVi}</div>
                             <PitchDiagram
                               reading={activeTopicDrillCard.reading}
                               downstep={activeTopicDrillCard.pitchAccent}
+                              variant="tier"
                             />
                           </div>
                           <div className="ruled-callout stack-xs">

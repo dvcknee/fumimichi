@@ -112,6 +112,8 @@ export function App() {
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
   const [pendingAuthLevel, setPendingAuthLevel] = useState<LevelId | null>(null);
+  const [googleAuthEnabled, setGoogleAuthEnabled] = useState<boolean>(false);
+  const [authBannerError, setAuthBannerError] = useState<string | null>(null);
   const [reviewTheatreActive, setReviewTheatreActive] = useState<boolean>(false);
   const [examRunningActive, setExamRunningActive] = useState<boolean>(false);
   const [adminPreviewAsReader, setAdminPreviewAsReader] = useState<boolean>(false);
@@ -134,6 +136,28 @@ export function App() {
   useEffect(() => {
     saveStoredTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const errCode = params.get('auth_error');
+    if (!errCode) return;
+    const errorMap: Record<string, string> = {
+      google_cancelled: 'Bạn đã hủy đăng nhập bằng Google.',
+      google_state_invalid: 'Phiên xác thực Google đã hết hạn hoặc không hợp lệ. Vui lòng thử lại.',
+      google_email_unverified: 'Tài khoản Google này chưa xác minh địa chỉ email.',
+      google_exchange_failed: 'Không thể kết nối máy chủ Google lúc này. Vui lòng thử lại.',
+      google_conflict: 'Email này đã được liên kết với một tài khoản Google khác.',
+      google_rate_limited: 'Hệ thống đang tạm giới hạn tạo tài khoản mới. Vui lòng thử lại sau ít phút.',
+      google_not_configured: 'Đăng nhập bằng Google chưa được kích hoạt trên máy chủ.',
+    };
+    setAuthBannerError(errorMap[errCode] ?? 'Đăng nhập bằng Google chưa thành công. Vui lòng thử lại.');
+    setAuthModalOpen(true);
+    params.delete('auth_error');
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', cleanUrl);
+  }, []);
 
   // Listen to browser Back / Forward navigation
   useEffect(() => {
@@ -201,6 +225,9 @@ export function App() {
         if (cancelled) return;
         if (session.turnstileSitekey !== undefined) {
           setTurnstileSitekey(session.turnstileSitekey);
+        }
+        if (typeof session.googleAuthEnabled === 'boolean') {
+          setGoogleAuthEnabled(session.googleAuthEnabled);
         }
         if (!session.user) {
           saveActiveStorageOwner('guest');
@@ -753,8 +780,15 @@ export function App() {
             syncStatus={syncStatus}
             theme={theme}
             turnstileSitekey={turnstileSitekey}
-            onClose={() => setAuthModalOpen(false)}
+            googleAuthEnabled={googleAuthEnabled}
+            initialError={authBannerError}
+            oauthReturnPath={pendingAuthLevel ? `/roadmap/${pendingAuthLevel}` : '/'}
+            onClose={() => {
+              setAuthModalOpen(false);
+              setAuthBannerError(null);
+            }}
             onAuthSuccess={(authedUser, mergedProgress, consumedGuestProgress) => {
+              setAuthBannerError(null);
               if (syncTimerRef.current !== null) {
                 window.clearTimeout(syncTimerRef.current);
                 syncTimerRef.current = null;
@@ -1226,8 +1260,15 @@ export function App() {
           syncStatus={syncStatus}
           theme={theme}
           turnstileSitekey={turnstileSitekey}
-          onClose={() => setAuthModalOpen(false)}
+          googleAuthEnabled={googleAuthEnabled}
+          initialError={authBannerError}
+          oauthReturnPath="/"
+          onClose={() => {
+            setAuthModalOpen(false);
+            setAuthBannerError(null);
+          }}
           onAuthSuccess={(authedUser, mergedProgress, consumedGuestProgress) => {
+            setAuthBannerError(null);
             if (syncTimerRef.current !== null) {
               window.clearTimeout(syncTimerRef.current);
               syncTimerRef.current = null;

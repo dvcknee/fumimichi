@@ -38,6 +38,8 @@ export interface AuthUser {
   email: string;
   displayName: string;
   role?: UserRole;
+  hasPassword?: boolean;
+  authProvider?: 'password' | 'google' | 'both';
 }
 
 export type SpeechOutcome = 'played' | 'missing_voice' | 'unsupported';
@@ -242,6 +244,7 @@ export async function apiFetchSession(): Promise<{
   user: AuthUser | null;
   progress?: UserProgressState;
   turnstileSitekey?: string | null;
+  googleAuthEnabled?: boolean;
 }> {
   const res = await fetch('/api/auth/me', { credentials: 'include' });
   if (!res.ok) {
@@ -251,6 +254,7 @@ export async function apiFetchSession(): Promise<{
     user: AuthUser | null;
     progress?: UserProgressState;
     turnstileSitekey?: string | null;
+    googleAuthEnabled?: boolean;
   };
 }
 
@@ -317,14 +321,18 @@ export async function apiChangeOwnPassword(
 }
 
 export async function apiDeleteOwnAccount(
-  currentPassword: string,
+  currentPassword: string | undefined,
   confirmPhrase: string
 ): Promise<void> {
+  const body: Record<string, string> = { confirmPhrase };
+  if (currentPassword !== undefined) {
+    body.currentPassword = currentPassword;
+  }
   const res = await fetch('/api/auth/delete-account', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ currentPassword, confirmPhrase }),
+    body: JSON.stringify(body),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
   if (!res.ok || !data.ok) {

@@ -158,6 +158,22 @@ export const deleteAccountFormSchema = z
     }
   });
 
+export const deleteOAuthAccountFormSchema = z
+  .object({
+    confirmPhrase: z
+      .string({ error: 'Vui lòng nhập chính xác cụm XOA TAI KHOAN để xác nhận.' })
+      .transform((val) => val.trim().toUpperCase()),
+  })
+  .superRefine((data, ctx) => {
+    if (data.confirmPhrase !== 'XOA TAI KHOAN') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPhrase'],
+        message: 'Vui lòng gõ chính xác cụm XOA TAI KHOAN để xác nhận.',
+      });
+    }
+  });
+
 export function extractZodFieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
   for (const issue of error.issues) {

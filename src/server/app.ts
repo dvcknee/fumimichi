@@ -4,7 +4,9 @@ import { CURRICULUM_OUTLINES } from '../content/manifest';
 import {
   changePasswordFormSchema,
   deleteAccountFormSchema,
+  deleteOAuthAccountFormSchema,
   getFirstZodErrorMessage,
+  isValidEmail,
   loginFormSchema,
   normalizeSecretInput,
   registerFormSchema,
@@ -53,9 +55,12 @@ import {
   type UserProgressState,
 } from '../domain/types';
 import {
+  constantTimeEqualStrings,
+  generatePkceVerifier,
   generateSaltHex,
   generateSessionToken,
   hashPasswordPbkdf2,
+  sha256Base64Url,
   sha256Hex,
   verifyPasswordPbkdf2,
 } from './crypto';
@@ -77,12 +82,28 @@ export interface TurnstileVerifyResult {
   hostname?: string;
 }
 
+export interface GoogleOAuthUserInfo {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
+  name?: string;
+}
+
 export interface ApiBindings {
   DB: SqlDatabase;
   ADMIN_EMAILS?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_HOSTNAMES?: string;
   TURNSTILE_SITEKEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_OAUTH_EXCHANGE_FN?: (args: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+    clientId: string;
+    clientSecret: string;
+  }) => Promise<GoogleOAuthUserInfo>;
   TURNSTILE_VERIFY_FN?: (args: {
     secret: string;
     token: string;
@@ -90,11 +111,15 @@ export interface ApiBindings {
   }) => Promise<TurnstileVerifyResult>;
 }
 
+export type AuthProviderKind = 'password' | 'google' | 'both';
+
 export interface PublicUser {
   id: string;
   email: string;
   displayName: string;
   role: UserRole;
+  hasPassword: boolean;
+  authProvider: AuthProviderKind;
 }
 
 interface UserRow {
@@ -104,6 +129,8 @@ interface UserRow {
   role: string;
   password_hash: string;
   password_salt: string;
+  google_sub?: string | null;
+  auth_provider?: string | null;
 }
 
 interface SessionJoinRow {
@@ -111,8 +138,16 @@ interface SessionJoinRow {
   email: string;
   display_name: string;
   role: string;
+  auth_provider?: string | null;
   expires_at: string;
   admin_stepup_until: string | null;
+}
+
+interface OAuthStateRow {
+  state_hash: string;
+  code_verifier: string;
+  return_to: string;
+  expires_at: string;
 }
 
 interface AuthenticatedSession {
@@ -174,6 +209,9 @@ interface AdminAuditLogRow {
 
 const SESSION_COOKIE_HTTP = 'fumimichi_session';
 const SESSION_COOKIE_HTTPS_HOST = '__Host-fumimichi_session';
+const OAUTH_STATE_COOKIE_HTTP = 'fumimichi_oauth_state';
+const OAUTH_STATE_COOKIE_HTTPS_HOST = '__Host-fumimichi_oauth_state';
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const ADMIN_STEPUP_TTL_MS = 30 * 60 * 1000;
 const READER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -369,6 +407,7 @@ export async function cleanupExpiredD1State(db: SqlDatabase, nowIso: string): Pr
   await db.execute('DELETE FROM sessions WHERE expires_at <= ?', [nowIso]);
   await db.execute('DELETE FROM exam_attempts WHERE expires_at <= ?', [nowIso]);
   await db.execute('DELETE FROM rate_limits WHERE reset_at <= ?', [nowIso]);
+  await db.execute('DELETE FROM oauth_states WHERE expires_at <= ?', [nowIso]);
 }
 
 function applyServerMockExamRecordToProgress(
@@ -434,6 +473,108 @@ function clearSessionCookies(c: Context): void {
   if (isSecure) {
     deleteCookie(c, SESSION_COOKIE_HTTPS_HOST, { path: '/', secure: true });
   }
+}
+
+function readOAuthStateCookie(c: Context): string | undefined {
+  return getCookie(c, OAUTH_STATE_COOKIE_HTTPS_HOST) ?? getCookie(c, OAUTH_STATE_COOKIE_HTTP);
+}
+
+function writeOAuthStateCookie(c: Context, rawState: string): void {
+  const isSecure = new URL(c.req.url).protocol === 'https:';
+  const cookieName = isSecure ? OAUTH_STATE_COOKIE_HTTPS_HOST : OAUTH_STATE_COOKIE_HTTP;
+  setCookie(c, cookieName, rawState, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: isSecure,
+    path: '/',
+    maxAge: Math.floor(OAUTH_STATE_TTL_MS / 1000),
+  });
+}
+
+function clearOAuthStateCookies(c: Context): void {
+  const isSecure = new URL(c.req.url).protocol === 'https:';
+  deleteCookie(c, OAUTH_STATE_COOKIE_HTTP, { path: '/' });
+  if (isSecure) {
+    deleteCookie(c, OAUTH_STATE_COOKIE_HTTPS_HOST, { path: '/', secure: true });
+  }
+}
+
+function sanitizeOAuthReturnTo(raw: string | undefined): string {
+  if (!raw) return '/';
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.includes('\r') ||
+    trimmed.includes('\n') ||
+    trimmed.length > 120
+  ) {
+    return '/';
+  }
+  return trimmed;
+}
+
+function isGoogleOAuthConfigured(env: ApiBindings): boolean {
+  const clientId = typeof env.GOOGLE_CLIENT_ID === 'string' ? env.GOOGLE_CLIENT_ID.trim() : '';
+  const clientSecret =
+    typeof env.GOOGLE_CLIENT_SECRET === 'string' ? env.GOOGLE_CLIENT_SECRET.trim() : '';
+  return clientId.length > 0 && clientSecret.length > 0;
+}
+
+function normalizeAuthProvider(raw: string | null | undefined): AuthProviderKind {
+  if (raw === 'google' || raw === 'both') return raw;
+  return 'password';
+}
+
+async function exchangeGoogleAuthorizationCode(args: {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+  clientId: string;
+  clientSecret: string;
+}): Promise<GoogleOAuthUserInfo> {
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    signal: AbortSignal.timeout(10_000),
+    body: new URLSearchParams({
+      code: args.code,
+      client_id: args.clientId,
+      client_secret: args.clientSecret,
+      redirect_uri: args.redirectUri,
+      grant_type: 'authorization_code',
+      code_verifier: args.codeVerifier,
+    }),
+  });
+  if (!tokenRes.ok) {
+    throw new Error('Google token exchange failed');
+  }
+  const tokenJson = (await tokenRes.json()) as { access_token?: unknown };
+  const accessToken =
+    typeof tokenJson.access_token === 'string' ? tokenJson.access_token.trim() : '';
+  if (!accessToken) {
+    throw new Error('Missing Google access_token');
+  }
+
+  const userRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!userRes.ok) {
+    throw new Error('Google userinfo fetch failed');
+  }
+  const profile = (await userRes.json()) as {
+    sub?: unknown;
+    email?: unknown;
+    email_verified?: unknown;
+    name?: unknown;
+  };
+  return {
+    sub: typeof profile.sub === 'string' ? profile.sub : '',
+    email: typeof profile.email === 'string' ? profile.email : '',
+    emailVerified: profile.email_verified === true,
+    name: typeof profile.name === 'string' ? profile.name : undefined,
+  };
 }
 
 async function recordAdminAuditLog(
@@ -711,7 +852,7 @@ async function resolveAuthenticatedSession(
   if (!rawToken || rawToken.length > 128) return null;
   const tokenHash = await sha256Hex(rawToken);
   const row = await db.queryFirst<SessionJoinRow>(
-    `SELECT s.user_id, s.expires_at, s.admin_stepup_until, u.email, u.display_name, u.role
+    `SELECT s.user_id, s.expires_at, s.admin_stepup_until, u.email, u.display_name, u.role, u.auth_provider
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?`,
@@ -727,12 +868,15 @@ async function resolveAuthenticatedSession(
     await db.execute("UPDATE users SET role = 'admin' WHERE id = ?", [row.user_id]);
     role = 'admin';
   }
+  const authProvider = normalizeAuthProvider(row.auth_provider);
   return {
     user: {
       id: row.user_id,
       email: row.email,
       displayName: row.display_name,
       role,
+      hasPassword: authProvider !== 'google',
+      authProvider,
     },
     tokenHash,
     adminStepupUntil: row.admin_stepup_until ?? null,
@@ -1098,7 +1242,14 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
 
       return c.json(
         {
-          user: { id: userId, email, displayName, role },
+          user: {
+            id: userId,
+            email,
+            displayName,
+            role,
+            hasPassword: true,
+            authProvider: 'password' as AuthProviderKind,
+          },
           progress: initialProgress,
         },
         201
@@ -1211,12 +1362,18 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       }
 
       const row = await c.env.DB.queryFirst<UserRow>(
-        'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE email = ?',
+        'SELECT id, email, display_name, role, password_hash, password_salt, auth_provider FROM users WHERE email = ?',
         [email]
       );
 
       if (!row) {
         // Equalize PBKDF2 work against timing-based account enumeration
+        await verifyPasswordPbkdf2(password, DUMMY_SALT_HEX, DUMMY_HASH_HEX);
+        return c.json({ error: 'Email hoặc mật khẩu chưa chính xác.' }, 401);
+      }
+
+      const authProvider = normalizeAuthProvider(row.auth_provider);
+      if (authProvider === 'google') {
         await verifyPasswordPbkdf2(password, DUMMY_SALT_HEX, DUMMY_HASH_HEX);
         return c.json({ error: 'Email hoặc mật khẩu chưa chính xác.' }, 401);
       }
@@ -1255,7 +1412,14 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       writeSessionCookie(c, rawToken, role);
 
       return c.json({
-        user: { id: row.id, email: row.email, displayName: row.display_name, role },
+        user: {
+          id: row.id,
+          email: row.email,
+          displayName: row.display_name,
+          role,
+          hasPassword: true,
+          authProvider,
+        },
         progress,
       });
     } catch (err) {
@@ -1321,11 +1485,14 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       const { currentPassword, newPassword } = parsedChg.data;
 
       const row = await c.env.DB.queryFirst<UserRow>(
-        'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',
+        'SELECT id, email, display_name, role, password_hash, password_salt, auth_provider FROM users WHERE id = ?',
         [user.id]
       );
       if (!row) {
         return c.json({ error: 'Không tìm thấy tài khoản.' }, 404);
+      }
+      if (normalizeAuthProvider(row.auth_provider) === 'google') {
+        return c.json({ error: 'Tài khoản đăng nhập bằng Google không dùng mật khẩu cục bộ.' }, 400);
       }
 
       const ok = await verifyPasswordPbkdf2(currentPassword, row.password_salt, row.password_hash);
@@ -1395,34 +1562,53 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
         confirmPhrase?: unknown;
       }>(c.req.raw, AUTH_BODY_MAX_BYTES);
 
-      const parsedDel = deleteAccountFormSchema.safeParse({
-        currentPassword: body.currentPassword,
-        confirmPhrase: body.confirmPhrase,
-      });
-      if (!parsedDel.success) {
-        return c.json(
-          {
-            error: getFirstZodErrorMessage(
-              parsedDel.error,
-              'Vui lòng nhập đúng mật khẩu hiện tại và cụm XOA TAI KHOAN.'
-            ),
-          },
-          400
-        );
-      }
-      const { currentPassword } = parsedDel.data;
-
       const row = await c.env.DB.queryFirst<UserRow>(
-        'SELECT id, email, display_name, role, password_hash, password_salt FROM users WHERE id = ?',
+        'SELECT id, email, display_name, role, password_hash, password_salt, auth_provider FROM users WHERE id = ?',
         [user.id]
       );
       if (!row) {
         return c.json({ error: 'Không tìm thấy tài khoản.' }, 404);
       }
 
-      const ok = await verifyPasswordPbkdf2(currentPassword, row.password_salt, row.password_hash);
-      if (!ok) {
-        return c.json({ error: 'Mật khẩu hiện tại chưa chính xác.' }, 401);
+      if (normalizeAuthProvider(row.auth_provider) === 'google') {
+        const parsedOAuthDel = deleteOAuthAccountFormSchema.safeParse({
+          confirmPhrase: body.confirmPhrase,
+        });
+        if (!parsedOAuthDel.success) {
+          return c.json(
+            {
+              error: getFirstZodErrorMessage(
+                parsedOAuthDel.error,
+                'Vui lòng nhập chính xác cụm XOA TAI KHOAN.'
+              ),
+            },
+            400
+          );
+        }
+      } else {
+        const parsedDel = deleteAccountFormSchema.safeParse({
+          currentPassword: body.currentPassword,
+          confirmPhrase: body.confirmPhrase,
+        });
+        if (!parsedDel.success) {
+          return c.json(
+            {
+              error: getFirstZodErrorMessage(
+                parsedDel.error,
+                'Vui lòng nhập đúng mật khẩu hiện tại và cụm XOA TAI KHOAN.'
+              ),
+            },
+            400
+          );
+        }
+        const ok = await verifyPasswordPbkdf2(
+          parsedDel.data.currentPassword,
+          row.password_salt,
+          row.password_hash
+        );
+        if (!ok) {
+          return c.json({ error: 'Mật khẩu hiện tại chưa chính xác.' }, 401);
+        }
       }
 
       await c.env.DB.execute('DELETE FROM sessions WHERE user_id = ?', [user.id]);
@@ -1453,12 +1639,215 @@ export function createApiApp(): Hono<{ Bindings: ApiBindings }> {
       typeof c.env.TURNSTILE_SITEKEY === 'string' && c.env.TURNSTILE_SITEKEY.trim()
         ? c.env.TURNSTILE_SITEKEY.trim()
         : null;
+    const googleAuthEnabled = isGoogleOAuthConfigured(c.env);
     const user = await resolveAuthenticatedUser(c.env.DB, rawToken, nowIso, adminAllowlist);
     if (!user) {
-      return c.json({ user: null, turnstileSitekey });
+      return c.json({ user: null, turnstileSitekey, googleAuthEnabled });
     }
     const progress = await loadOrInitUserProgress(c.env.DB, user.id, nowIso);
-    return c.json({ user, progress, turnstileSitekey });
+    return c.json({ user, progress, turnstileSitekey, googleAuthEnabled });
+  });
+
+  app.get('/api/auth/google', async (c) => {
+    const nowMs = Date.now();
+    const clientIp = getClientIp(c.req.raw);
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `oauth_start_ip:${clientIp}`,
+      15,
+      10 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.redirect('/?auth_error=google_rate_limited', 302);
+    }
+
+    if (!isGoogleOAuthConfigured(c.env)) {
+      return c.redirect('/?auth_error=google_not_configured', 302);
+    }
+
+    const clientId = c.env.GOOGLE_CLIENT_ID!.trim();
+    const returnTo = sanitizeOAuthReturnTo(c.req.query('next'));
+    const rawState = generateSessionToken();
+    const stateHash = await sha256Hex(rawState);
+    const codeVerifier = generatePkceVerifier();
+    const codeChallenge = await sha256Base64Url(codeVerifier);
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + OAUTH_STATE_TTL_MS).toISOString();
+
+    await c.env.DB.execute('DELETE FROM oauth_states WHERE expires_at <= ?', [nowIso]);
+    await c.env.DB.execute(
+      `INSERT INTO oauth_states (state_hash, code_verifier, return_to, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [stateHash, codeVerifier, returnTo, expiresIso, nowIso]
+    );
+
+    writeOAuthStateCookie(c, rawState);
+    const redirectUri = `${new URL(c.req.url).origin}/api/auth/google/callback`;
+    const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    authUrl.searchParams.set('client_id', clientId);
+    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('scope', 'openid email profile');
+    authUrl.searchParams.set('state', rawState);
+    authUrl.searchParams.set('code_challenge', codeChallenge);
+    authUrl.searchParams.set('code_challenge_method', 'S256');
+    authUrl.searchParams.set('prompt', 'select_account');
+
+    return c.redirect(authUrl.toString(), 302);
+  });
+
+  app.get('/api/auth/google/callback', async (c) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const clientIp = getClientIp(c.req.raw);
+    clearOAuthStateCookies(c);
+
+    const rl = await checkAndConsumeRateLimit(
+      c.env.DB,
+      `oauth_cb_ip:${clientIp}`,
+      15,
+      10 * 60 * 1000,
+      nowMs
+    );
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.redirect('/?auth_error=google_rate_limited', 302);
+    }
+
+    if (!isGoogleOAuthConfigured(c.env)) {
+      return c.redirect('/?auth_error=google_not_configured', 302);
+    }
+
+    if (c.req.query('error')) {
+      return c.redirect('/?auth_error=google_cancelled', 302);
+    }
+
+    const code = c.req.query('code') ?? '';
+    const state = c.req.query('state') ?? '';
+    const cookieState = readOAuthStateCookie(c) ?? '';
+
+    if (
+      !code ||
+      code.length > 2048 ||
+      !state ||
+      state.length > 256 ||
+      !cookieState ||
+      !constantTimeEqualStrings(state, cookieState)
+    ) {
+      return c.redirect('/?auth_error=google_state_invalid', 302);
+    }
+
+    const stateHash = await sha256Hex(state);
+    const stateRow = await c.env.DB.queryFirst<OAuthStateRow>(
+      'SELECT state_hash, code_verifier, return_to, expires_at FROM oauth_states WHERE state_hash = ?',
+      [stateHash]
+    );
+    await c.env.DB.execute('DELETE FROM oauth_states WHERE state_hash = ?', [stateHash]);
+
+    if (!stateRow || !Number.isFinite(Date.parse(stateRow.expires_at)) || Date.parse(stateRow.expires_at) <= nowMs) {
+      return c.redirect('/?auth_error=google_state_invalid', 302);
+    }
+
+    const clientId = c.env.GOOGLE_CLIENT_ID!.trim();
+    const clientSecret = c.env.GOOGLE_CLIENT_SECRET!.trim();
+    const redirectUri = `${new URL(c.req.url).origin}/api/auth/google/callback`;
+
+    let profile: GoogleOAuthUserInfo;
+    try {
+      const exchangeFn = c.env.GOOGLE_OAUTH_EXCHANGE_FN ?? exchangeGoogleAuthorizationCode;
+      profile = await exchangeFn({
+        code,
+        codeVerifier: stateRow.code_verifier,
+        redirectUri,
+        clientId,
+        clientSecret,
+      });
+    } catch {
+      return c.redirect('/?auth_error=google_exchange_failed', 302);
+    }
+
+    const googleSub = typeof profile.sub === 'string' ? profile.sub.trim() : '';
+    const email = typeof profile.email === 'string' ? profile.email.trim().toLowerCase() : '';
+    if (!googleSub || googleSub.length > 128 || !isValidEmail(email)) {
+      return c.redirect('/?auth_error=google_exchange_failed', 302);
+    }
+    if (!profile.emailVerified) {
+      return c.redirect('/?auth_error=google_email_unverified', 302);
+    }
+
+    const adminAllowlist = parseAdminEmailAllowlist(c.env.ADMIN_EMAILS);
+    let userRow = await c.env.DB.queryFirst<UserRow>(
+      'SELECT id, email, display_name, role, password_hash, password_salt, google_sub, auth_provider FROM users WHERE google_sub = ?',
+      [googleSub]
+    );
+
+    if (!userRow) {
+      const byEmail = await c.env.DB.queryFirst<UserRow>(
+        'SELECT id, email, display_name, role, password_hash, password_salt, google_sub, auth_provider FROM users WHERE email = ?',
+        [email]
+      );
+      if (byEmail) {
+        if (byEmail.google_sub && byEmail.google_sub !== googleSub) {
+          return c.redirect('/?auth_error=google_conflict', 302);
+        }
+        await c.env.DB.execute(
+          `UPDATE users
+           SET google_sub = ?,
+               email_verified = 1,
+               auth_provider = CASE WHEN auth_provider = 'password' THEN 'both' ELSE auth_provider END
+           WHERE id = ?`,
+          [googleSub, byEmail.id]
+        );
+        userRow = byEmail;
+      }
+    }
+
+    let userId: string;
+    let role: UserRole;
+
+    if (!userRow) {
+      const globalRl = await checkAndConsumeRateLimit(
+        c.env.DB,
+        'reg_global_hourly',
+        60,
+        60 * 60 * 1000,
+        nowMs
+      );
+      if (!globalRl.allowed) {
+        c.header('Retry-After', String(globalRl.retryAfterSec));
+        return c.redirect('/?auth_error=google_rate_limited', 302);
+      }
+
+      userId = crypto.randomUUID();
+      role = adminAllowlist.has(email) ? 'admin' : 'reader';
+      const displayName = ((profile.name ?? '').trim() || email.split('@')[0] || 'Học viên')
+        .replace(/[<>]/g, '')
+        .slice(0, 60);
+      const dummySalt = generateSaltHex();
+      const dummyHash = generateSessionToken();
+
+      await c.env.DB.execute(
+        `INSERT INTO users (id, email, display_name, role, password_hash, password_salt, created_at, google_sub, email_verified, auth_provider)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'google')`,
+        [userId, email, displayName, role, dummyHash, dummySalt, nowIso, googleSub]
+      );
+      await saveUserProgress(c.env.DB, userId, createEmptyProgress(nowIso), nowIso);
+    } else {
+      userId = userRow.id;
+      role = normalizeUserRole(userRow.role);
+      if (adminAllowlist.has(email) && role !== 'admin') {
+        await c.env.DB.execute("UPDATE users SET role = 'admin' WHERE id = ?", [userId]);
+        role = 'admin';
+      }
+    }
+
+    const prevToken = readSessionCookie(c);
+    const rawSessionToken = await issueRotatedSession(c.env.DB, userId, prevToken, nowMs, role);
+    writeSessionCookie(c, rawSessionToken, role);
+
+    return c.redirect(sanitizeOAuthReturnTo(stateRow.return_to), 302);
   });
 
   app.post('/api/progress/sync', async (c) => {

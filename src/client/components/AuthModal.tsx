@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   changePasswordFormSchema,
   deleteAccountFormSchema,
+  deleteOAuthAccountFormSchema,
   extractZodFieldErrors,
   loginFormSchema,
   registerFormSchema,
@@ -92,6 +93,9 @@ interface AuthModalProps {
   syncStatus: string;
   theme: ThemeMode;
   turnstileSitekey: string | null;
+  googleAuthEnabled?: boolean;
+  initialError?: string | null;
+  oauthReturnPath?: string;
   onClose: () => void;
   onAuthSuccess: (
     user: AuthUser,
@@ -111,6 +115,9 @@ export function AuthModal({
   syncStatus,
   theme,
   turnstileSitekey,
+  googleAuthEnabled = false,
+  initialError = null,
+  oauthReturnPath = '/',
   onClose,
   onAuthSuccess,
   onLoggedOut,
@@ -148,6 +155,12 @@ export function AuthModal({
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (initialError) {
+      setError(initialError);
+    }
+  }, [initialError]);
 
   useEffect(() => {
     if (user || !turnstileSitekey) {
@@ -333,19 +346,43 @@ export function AuthModal({
     e.preventDefault();
     setError(null);
     setInfo(null);
-    const parsed = deleteAccountFormSchema.safeParse({
-      currentPassword: deleteOwnPwd,
+    const usesPassword = user?.hasPassword !== false;
+    if (usesPassword) {
+      const parsed = deleteAccountFormSchema.safeParse({
+        currentPassword: deleteOwnPwd,
+        confirmPhrase: deleteConfirmPhrase,
+      });
+      if (!parsed.success) {
+        setDelFieldErrors(extractZodFieldErrors(parsed.error));
+        return;
+      }
+      setDelFieldErrors({});
+      setBusy(true);
+      try {
+        await apiDeleteOwnAccount(parsed.data.currentPassword, parsed.data.confirmPhrase);
+        setDeleteOwnPwd('');
+        setDeleteConfirmPhrase('');
+        onLoggedOut();
+        onClose();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Không thể xóa tài khoản lúc này.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    const parsedOAuth = deleteOAuthAccountFormSchema.safeParse({
       confirmPhrase: deleteConfirmPhrase,
     });
-    if (!parsed.success) {
-      setDelFieldErrors(extractZodFieldErrors(parsed.error));
+    if (!parsedOAuth.success) {
+      setDelFieldErrors(extractZodFieldErrors(parsedOAuth.error));
       return;
     }
     setDelFieldErrors({});
     setBusy(true);
     try {
-      await apiDeleteOwnAccount(parsed.data.currentPassword, parsed.data.confirmPhrase);
-      setDeleteOwnPwd('');
+      await apiDeleteOwnAccount(undefined, parsedOAuth.data.confirmPhrase);
       setDeleteConfirmPhrase('');
       onLoggedOut();
       onClose();
@@ -409,6 +446,13 @@ export function AuthModal({
                   {user.role === 'admin' && <span className="brand-seal">管理</span>}
                 </div>
                 <div className="text-muted text-sm">{user.email}</div>
+                {user.authProvider && user.authProvider !== 'password' && (
+                  <div className="text-xs text-muted">
+                    {user.authProvider === 'google'
+                      ? 'Đăng nhập qua Google (được bảo mật bởi tài khoản Google)'
+                      : 'Đã liên kết đăng nhập qua Google & mật khẩu email'}
+                  </div>
+                )}
                 <div className="kicker text-success">{syncStatus}</div>
               </div>
               {user.role === 'admin' && (
@@ -425,23 +469,25 @@ export function AuthModal({
               )}
 
               <div className="row-wrap">
-                <button
-                  type="button"
-                  className="btn btn-soft btn-sm"
-                  onClick={() => {
-                    setShowPwdForm((v) => !v);
-                    setError(null);
-                    setInfo(null);
-                  }}
-                >
-                  {showPwdForm ? 'Ẩn đổi mật khẩu' : 'Đổi mật khẩu cá nhân'}
-                </button>
+                {user.hasPassword !== false && (
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => {
+                      setShowPwdForm((v) => !v);
+                      setError(null);
+                      setInfo(null);
+                    }}
+                  >
+                    {showPwdForm ? 'Ẩn đổi mật khẩu' : 'Đổi mật khẩu cá nhân'}
+                  </button>
+                )}
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={handleLogout}>
                   Đăng xuất về Trang chủ ngoài cổng
                 </button>
               </div>
 
-              {showPwdForm && (
+              {showPwdForm && user.hasPassword !== false && (
                 <form className="ruled-callout stack-sm" noValidate onSubmit={handleChangeOwnPassword}>
                   <div className="kicker">ĐỔI MẬT KHẨU TÀI KHOẢN</div>
                   <div className="field">
@@ -568,39 +614,41 @@ export function AuthModal({
                     <p className="text-xs text-danger">
                       Thao tác này xóa vĩnh viễn tài khoản, phiên đăng nhập và toàn bộ tiến độ đám mây. Hãy xuất tệp JSON phía trên trước nếu muốn giữ bản lưu.
                     </p>
-                    <div className="field">
-                      <label htmlFor="auth-delete-current-password">Mật khẩu hiện tại</label>
-                      <input
-                        id="auth-delete-current-password"
-                        className={`input ${delFieldErrors.currentPassword ? 'is-invalid' : ''}`}
-                        type="password"
-                        required
-                        autoComplete="current-password"
-                        aria-invalid={Boolean(delFieldErrors.currentPassword)}
-                        aria-describedby={
-                          delFieldErrors.currentPassword ? 'auth-delete-pwd-error' : undefined
-                        }
-                        value={deleteOwnPwd}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setDeleteOwnPwd(val);
-                          if (delFieldErrors.currentPassword) {
-                            const check = deleteAccountFormSchema.safeParse({
-                              currentPassword: val,
-                              confirmPhrase: deleteConfirmPhrase,
-                            });
-                            setDelFieldErrors(
-                              check.success ? {} : extractZodFieldErrors(check.error)
-                            );
+                    {user.hasPassword !== false && (
+                      <div className="field">
+                        <label htmlFor="auth-delete-current-password">Mật khẩu hiện tại</label>
+                        <input
+                          id="auth-delete-current-password"
+                          className={`input ${delFieldErrors.currentPassword ? 'is-invalid' : ''}`}
+                          type="password"
+                          required
+                          autoComplete="current-password"
+                          aria-invalid={Boolean(delFieldErrors.currentPassword)}
+                          aria-describedby={
+                            delFieldErrors.currentPassword ? 'auth-delete-pwd-error' : undefined
                           }
-                        }}
-                      />
-                      {delFieldErrors.currentPassword && (
-                        <div id="auth-delete-pwd-error" className="field-error" role="alert">
-                          {delFieldErrors.currentPassword}
-                        </div>
-                      )}
-                    </div>
+                          value={deleteOwnPwd}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDeleteOwnPwd(val);
+                            if (delFieldErrors.currentPassword) {
+                              const check = deleteAccountFormSchema.safeParse({
+                                currentPassword: val,
+                                confirmPhrase: deleteConfirmPhrase,
+                              });
+                              setDelFieldErrors(
+                                check.success ? {} : extractZodFieldErrors(check.error)
+                              );
+                            }
+                          }}
+                        />
+                        {delFieldErrors.currentPassword && (
+                          <div id="auth-delete-pwd-error" className="field-error" role="alert">
+                            {delFieldErrors.currentPassword}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="field">
                       <label htmlFor="auth-delete-confirm-phrase">
                         Gõ chính xác cụm XOA TAI KHOAN để xác nhận
@@ -619,10 +667,15 @@ export function AuthModal({
                           const val = e.target.value;
                           setDeleteConfirmPhrase(val);
                           if (delFieldErrors.confirmPhrase) {
-                            const check = deleteAccountFormSchema.safeParse({
-                              currentPassword: deleteOwnPwd,
-                              confirmPhrase: val,
-                            });
+                            const check =
+                              user.hasPassword !== false
+                                ? deleteAccountFormSchema.safeParse({
+                                    currentPassword: deleteOwnPwd,
+                                    confirmPhrase: val,
+                                  })
+                                : deleteOAuthAccountFormSchema.safeParse({
+                                    confirmPhrase: val,
+                                  });
                             setDelFieldErrors(
                               check.success ? {} : extractZodFieldErrors(check.error)
                             );
@@ -691,6 +744,38 @@ export function AuthModal({
                   Đăng ký miễn phí
                 </button>
               </div>
+
+              {googleAuthEnabled && (
+                <>
+                  <a
+                    className="oauth-google-btn"
+                    href={`/api/auth/google?next=${encodeURIComponent(oauthReturnPath)}`}
+                  >
+                    <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                      />
+                    </svg>
+                    <span>Tiếp tục với Google</span>
+                  </a>
+                  <div className="oauth-divider">
+                    <span>hoặc tiếp tục bằng email</span>
+                  </div>
+                </>
+              )}
 
               {tab === 'register' && (
                 <div className="field">

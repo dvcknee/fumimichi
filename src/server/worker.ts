@@ -18,6 +18,8 @@ export interface WorkerEnv {
   TURNSTILE_SECRET?: string;
   TURNSTILE_HOSTNAMES?: string;
   TURNSTILE_SITEKEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 const apiApp = createApiApp();
@@ -52,6 +54,8 @@ export async function handleWorkerFetch(
         TURNSTILE_SECRET: env.TURNSTILE_SECRET,
         TURNSTILE_HOSTNAMES: env.TURNSTILE_HOSTNAMES,
         TURNSTILE_SITEKEY: env.TURNSTILE_SITEKEY,
+        GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
+        GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
       },
       ctx
     );

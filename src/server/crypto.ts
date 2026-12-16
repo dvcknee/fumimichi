@@ -1,5 +1,13 @@
 const PBKDF2_ITERATIONS = 100_000;
 
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
 function bytesToHex(bytes: Uint8Array): string {
   let hex = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -77,4 +85,23 @@ export async function verifyPasswordPbkdf2(
 ): Promise<boolean> {
   const computedHex = await hashPasswordPbkdf2(password, saltHex);
   return constantTimeEqual(hexToBytes(computedHex), hexToBytes(expectedHashHex));
+}
+
+export function generatePkceVerifier(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return bytesToBase64Url(bytes);
+}
+
+export async function sha256Base64Url(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return bytesToBase64Url(new Uint8Array(digest));
+}
+
+export function constantTimeEqualStrings(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const aBytes = enc.encode(a);
+  const bBytes = enc.encode(b);
+  return constantTimeEqual(aBytes, bBytes);
 }
